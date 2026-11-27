@@ -90,3 +90,7 @@ export const isCurrentOn = (
 
 export const selectableOptions = <T extends { id: number; active: boolean }>(items: T[], currentId: number | null) =>
   items.filter((item) => item.active || item.id === currentId);
+
+/** Compares the ISO values; FormatFecha hands its rules the display label (15/DIC/2026), which does not sort. */
+export const endDateRule = (validFrom: string | null, validTo: string | null): true | string =>
+  !validFrom || !validTo || validTo >= validFrom || "La fecha de fin debe ser igual o posterior a la fecha de inicio.";

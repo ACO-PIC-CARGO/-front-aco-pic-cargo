@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   costPayload,
   emptyCostForm,
+  endDateRule,
   isCurrentOn,
   nextSale,
   selectableOptions,
@@ -71,5 +72,20 @@ describe("selectableOptions", () => {
 
     expect(selectableOptions(items, null).map((item) => item.id)).toEqual([1]);
     expect(selectableOptions(items, 2).map((item) => item.id)).toEqual([1, 2]);
+  });
+});
+
+describe("endDateRule", () => {
+  const END_BEFORE_START = "La fecha de fin debe ser igual o posterior a la fecha de inicio.";
+
+  test("compares the ISO dates, so an early-month end date after the start is accepted", () => {
+    expect(endDateRule("2026-11-27", "2026-12-15")).toBe(true);
+    expect(endDateRule("2026-11-27", "2026-11-27")).toBe(true);
+  });
+
+  test("an end before the start is refused, and an open end is fine", () => {
+    expect(endDateRule("2026-11-27", "2026-11-26")).toBe(END_BEFORE_START);
+    expect(endDateRule("2026-11-27", null)).toBe(true);
+    expect(endDateRule(null, "2026-01-01")).toBe(true);
   });
 });

@@ -9,6 +9,7 @@ import { nonNegativeAmount } from "@/components/Configuracion/Pricing/amountRule
 import {
   costFormFrom,
   emptyCostForm,
+  endDateRule,
   isCurrentOn,
   nextSale,
   saleFollowsCost,
@@ -121,13 +122,7 @@ const linesRules = [
 ];
 const amountRules = [nonNegativeAmount];
 const validFromRules = required("Elige la fecha de inicio de la vigencia.");
-const validToRules = [
-  (value: string | null) =>
-    !value ||
-    !draft.value.valid_from ||
-    value >= draft.value.valid_from ||
-    "La fecha de fin debe ser igual o posterior a la fecha de inicio.",
-];
+const validToRules = [() => endDateRule(draft.value.valid_from, draft.value.valid_to)];
 
 watch(
   () => [draft.value.cost, draft.value.billing_nature] as const,
