@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import Swal from "sweetalert2";
 import http from "@/api/http";
-import { hasFailed, notifySuccess, request } from "@/utils/request";
+import { hasFailed, notifySuccess, request, rowsOf } from "@/utils/request";
+import type { ApiResponse } from "@/types/api";
 
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
 vi.mock("sweetalert2", () => ({ default: { fire: vi.fn() } }));
@@ -52,5 +53,23 @@ describe("request helper", () => {
       showConfirmButton: false,
       timer: 3000,
     });
+  });
+});
+
+describe("rowsOf", () => {
+  test("answers the rows of a house answer, and of a legacy answer that carries no estadoflag", () => {
+    const house = { estadoflag: true, mensaje: "", tipomensaje: "", data: [{ id: 1 }] };
+    const legacy = { status: 200, statusBol: true, data: [{ id: 2 }] } as unknown as ApiResponse<{ id: number }[]>;
+
+    expect(rowsOf(house)).toEqual([{ id: 1 }]);
+    expect(rowsOf(legacy)).toEqual([{ id: 2 }]);
+  });
+
+  test("answers no rows for a failed answer or one without data", () => {
+    const failed = { estadoflag: false, mensaje: "Sin permiso", tipomensaje: "TMSGADV", data: [{ estadoflag: false }] };
+    const empty = { estadoflag: true, mensaje: "", tipomensaje: "", data: null } as unknown as ApiResponse<unknown[]>;
+
+    expect(rowsOf(failed)).toEqual([]);
+    expect(rowsOf(empty)).toEqual([]);
   });
 });

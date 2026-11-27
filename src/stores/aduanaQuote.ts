@@ -30,7 +30,7 @@ import type {
   QuoteService,
 } from "@/types/aduanaQuote";
 import { latestRequestTracker } from "@/utils/latestRequest";
-import { hasFailed, request } from "@/utils/request";
+import { hasFailed, request, rowsOf } from "@/utils/request";
 import { sessionBranchId } from "@/utils/sesion";
 import { listActiveQuotePriorities, type QuotePriority } from "@/views/Configuracion/Pricing/quotePriorityApi";
 
@@ -73,7 +73,6 @@ const emptyCargo = (): QuoteCargo => ({
 });
 const emptyNotes = (): QuoteNotes => ({ MAIN: [], INCLUDES: [], EXCLUDES: [] });
 const today = () => moment().format("YYYY-MM-DD");
-const rowsOf = <Row>(answer: { estadoflag: boolean; data: Row[] }) => (answer.estadoflag ? answer.data : []);
 const sameId = (a: Id | null, b: Id | null) => a !== null && b !== null && String(a) === String(b);
 
 export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
