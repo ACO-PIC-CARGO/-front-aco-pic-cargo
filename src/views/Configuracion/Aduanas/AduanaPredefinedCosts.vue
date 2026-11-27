@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted } from "vue";
-import CustomsPredefinedCostCatalog from "@/components/Configuracion/Aduanas/CustomsPredefinedCostCatalog.vue";
+import AduanaPredefinedCostCatalog from "@/components/Configuracion/Aduanas/AduanaPredefinedCostCatalog.vue";
 import { useAppStore } from "@/stores/app";
 
 const appStore = useAppStore();
@@ -12,6 +12,6 @@ onMounted(() => {
 
 <template>
   <v-container fluid>
-    <CustomsPredefinedCostCatalog />
+    <AduanaPredefinedCostCatalog />
   </v-container>
 </template>

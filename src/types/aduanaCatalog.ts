@@ -13,7 +13,7 @@ export const CHARGE_BASES: { value: ChargeBasis; title: string }[] = [
   { value: "TARIFF_LINE", title: "Por línea arancelaria" },
 ];
 
-export interface CustomsService {
+export interface AduanaService {
   id: number;
   name: string;
   position: number;
@@ -23,14 +23,14 @@ export interface CustomsService {
   updated_at: string | null;
 }
 
-export interface CustomsServiceForm {
+export interface AduanaServiceForm {
   id: number | null;
   name: string;
   position: number | string | null;
   active: boolean;
 }
 
-export interface CustomsRegime {
+export interface AduanaRegime {
   id: number;
   name: string;
   is_default: boolean;
@@ -40,19 +40,19 @@ export interface CustomsRegime {
   updated_at: string | null;
 }
 
-export interface CustomsRegimeForm {
+export interface AduanaRegimeForm {
   id: number | null;
   name: string;
   is_default: boolean;
   active: boolean;
 }
 
-export interface CustomsMultiplierCode {
+export interface AduanaMultiplierCode {
   code: string;
   name: string;
 }
 
-export interface CustomsPredefinedCost {
+export interface AduanaPredefinedCost {
   id: number;
   service_id: number;
   service: string;
@@ -88,7 +88,7 @@ export interface CustomsPredefinedCost {
 
 type Amount = number | string | null;
 
-export interface CustomsCostForm {
+export interface AduanaCostForm {
   id: number | null;
   service_id: number | null;
   concept: string;

@@ -1,0 +1,88 @@
+import { defineStore } from "pinia";
+import { ref } from "vue";
+import { costPayload } from "@/components/Configuracion/Aduanas/aduanaCostRules";
+import type {
+  AduanaCostForm,
+  AduanaMultiplierCode,
+  AduanaPredefinedCost,
+  AduanaRegime,
+  AduanaRegimeForm,
+  AduanaService,
+  AduanaServiceForm,
+} from "@/types/aduanaCatalog";
+import { request } from "@/utils/request";
+
+const JSON_HEADERS = { "Content-Type": "application/json" };
+const url = (path: string) => import.meta.env.VITE_URL_MAIN + path;
+
+const saveTo = (path: string, id: number | null, data: object) =>
+  id
+    ? request({ method: "put", url: url(`${path}/${id}`), headers: JSON_HEADERS, data })
+    : request({ method: "post", url: url(path), headers: JSON_HEADERS, data });
+
+export const useAduanaCatalogStore = defineStore("aduanaCatalog", () => {
+  const services = ref<AduanaService[]>([]);
+  const regimes = ref<AduanaRegime[]>([]);
+  const costs = ref<AduanaPredefinedCost[]>([]);
+  const multiplierCodes = ref<AduanaMultiplierCode[]>([]);
+
+  async function loadServices() {
+    const answer = await request<AduanaService>({ method: "get", url: url("aduana_catalog_services"), headers: JSON_HEADERS });
+    services.value = answer.estadoflag ? answer.data : [];
+    return answer;
+  }
+
+  async function loadRegimes() {
+    const answer = await request<AduanaRegime>({ method: "get", url: url("aduana_catalog_regimes"), headers: JSON_HEADERS });
+    regimes.value = answer.estadoflag ? answer.data : [];
+    return answer;
+  }
+
+  async function loadCosts() {
+    const answer = await request<AduanaPredefinedCost>({
+      method: "get",
+      url: url("aduana_predefined_costs"),
+      headers: JSON_HEADERS,
+    });
+    costs.value = answer.estadoflag ? answer.data : [];
+    return answer;
+  }
+
+  async function loadMultiplierCodes(shipmentId: number | null) {
+    const answer = await request<AduanaMultiplierCode>({
+      method: "get",
+      url: url("aduana_multiplier_codes"),
+      headers: JSON_HEADERS,
+      params: { shipment_id: shipmentId ?? undefined },
+    });
+    multiplierCodes.value = answer.estadoflag ? answer.data : [];
+    return answer;
+  }
+
+  const saveService = (form: AduanaServiceForm) =>
+    saveTo("aduana_catalog_services", form.id, { name: form.name, position: Number(form.position ?? 0), active: form.active });
+  const removeService = (id: number) =>
+    request({ method: "delete", url: url(`aduana_catalog_services/${id}`), headers: JSON_HEADERS });
+
+  const saveRegime = (form: AduanaRegimeForm) =>
+    saveTo("aduana_catalog_regimes", form.id, { name: form.name, is_default: form.is_default, active: form.active });
+  const removeRegime = (id: number) => request({ method: "delete", url: url(`aduana_catalog_regimes/${id}`), headers: JSON_HEADERS });
+
+  const saveCost = (form: AduanaCostForm) => saveTo("aduana_predefined_costs", form.id, costPayload(form));
+
+  return {
+    services,
+    regimes,
+    costs,
+    multiplierCodes,
+    loadServices,
+    loadRegimes,
+    loadCosts,
+    loadMultiplierCodes,
+    saveService,
+    removeService,
+    saveRegime,
+    removeRegime,
+    saveCost,
+  };
+});

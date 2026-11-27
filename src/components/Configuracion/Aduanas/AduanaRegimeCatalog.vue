@@ -5,21 +5,21 @@ import { useDisplay } from "vuetify";
 import Swal from "sweetalert2";
 import { useDialogSave } from "@/composables/useDialogSave";
 import { usePermissions } from "@/composables/usePermissions";
-import { useCustomsCatalogStore } from "@/stores/customsCatalog";
-import type { CustomsService, CustomsServiceForm } from "@/types/customsCatalog";
+import { useAduanaCatalogStore } from "@/stores/aduanaCatalog";
+import type { AduanaRegime, AduanaRegimeForm } from "@/types/aduanaCatalog";
 import { hasFailed, notifySuccess } from "@/utils/request";
 
-const SCREEN = "customsServices";
+const SCREEN = "aduanaRegimes";
 const NAME_MAX = 100;
 const headers = [
-  { title: "Orden", key: "position", width: "10%" },
-  { title: "Servicio", key: "name" },
+  { title: "Régimen", key: "name" },
+  { title: "Predeterminado", key: "is_default", width: "18%" },
   { title: "Estado", key: "active", width: "15%" },
   { title: "Acciones", key: "actions", sortable: false, align: "end" },
 ] as const;
 
-const store = useCustomsCatalogStore();
-const { services } = storeToRefs(store);
+const store = useAduanaCatalogStore();
+const { regimes } = storeToRefs(store);
 const { smAndDown, xs } = useDisplay();
 const { can } = usePermissions();
 const canCreate = can(SCREEN, "NUEVO");
@@ -28,53 +28,52 @@ const canDelete = can(SCREEN, "ELIMINAR");
 
 const loading = shallowRef(false);
 const dialog = shallowRef(false);
-const draft = ref<CustomsServiceForm>({ id: null, name: "", position: 0, active: true });
+const draft = ref<AduanaRegimeForm>({ id: null, name: "", is_default: false, active: true });
 const form = useTemplateRef("form");
 const { saving, serverError, save } = useDialogSave(dialog, form, persist);
 const isEditing = computed(() => Boolean(draft.value.id));
-const emptyText = computed(() =>
-  canCreate
-    ? "Aún no hay servicios de aduana. Crea el primero para poder registrar costos predefinidos."
-    : "Aún no hay servicios de aduana.",
-);
-const nameRules = [(value: string) => value.trim().length > 0 || "Escribe el nombre del servicio."];
+const nameRules = [(value: string) => value.trim().length > 0 || "Escribe el nombre del régimen."];
+const activeRules = [
+  (value: boolean) =>
+    value || !draft.value.is_default || "El régimen predeterminado debe estar activo. Actívalo o elige otro como predeterminado.",
+];
 
 async function load() {
   loading.value = true;
-  const answer = await store.loadServices();
+  const answer = await store.loadRegimes();
   loading.value = false;
   if (hasFailed(answer)) Swal.fire({ icon: "error", text: answer.mensaje });
 }
 
 async function persist() {
-  const answer = await store.saveService(draft.value);
+  const answer = await store.saveRegime(draft.value);
   if (!answer.estadoflag) return answer.mensaje;
   notifySuccess(answer.mensaje);
   await load();
   return null;
 }
 
-async function openDialog(service: CustomsService | null) {
-  draft.value = service
-    ? { id: service.id, name: service.name, position: service.position, active: service.active }
-    : { id: null, name: "", position: services.value.length + 1, active: true };
+async function openDialog(regime: AduanaRegime | null) {
+  draft.value = regime
+    ? { id: regime.id, name: regime.name, is_default: regime.is_default, active: regime.active }
+    : { id: null, name: "", is_default: false, active: true };
   serverError.value = "";
   dialog.value = true;
   await nextTick();
   form.value?.resetValidation();
 }
 
-async function remove(service: CustomsService) {
+async function remove(regime: AduanaRegime) {
   const { isConfirmed } = await Swal.fire({
     icon: "warning",
-    titleText: `¿Eliminar el servicio «${service.name}»?`,
+    titleText: `¿Eliminar el régimen «${regime.name}»?`,
     text: "Ya no podrás elegirlo en los costos predefinidos.",
     showCancelButton: true,
     confirmButtonText: "Eliminar",
     cancelButtonText: "Cancelar",
   });
   if (!isConfirmed) return;
-  const answer = await store.removeService(service.id);
+  const answer = await store.removeRegime(regime.id);
   if (answer.estadoflag) notifySuccess(answer.mensaje);
   else Swal.fire({ icon: "warning", text: answer.mensaje });
   await load();
@@ -94,20 +93,28 @@ onMounted(load);
         :block="xs"
         @click="openDialog(null)"
       >
-        Nuevo servicio
+        Nuevo régimen
       </v-btn>
     </div>
 
     <v-data-table
       :headers="headers"
-      :items="services"
+      :items="regimes"
       item-value="id"
       :loading="loading"
       :mobile="smAndDown"
-      loading-text="Cargando servicios de aduana…"
-      :no-data-text="emptyText"
+      loading-text="Cargando regímenes aduaneros…"
+      no-data-text="Aún no hay regímenes aduaneros."
       class="elevation-1"
     >
+      <template #[`item.is_default`]="{ item }">
+        <v-icon
+          v-if="item.is_default"
+          icon="mdi-check-circle"
+          color="success"
+          aria-label="Predeterminado"
+        />
+      </template>
       <template #[`item.active`]="{ item }">
         <v-chip
           :color="item.active ? 'success' : 'grey'"
@@ -129,7 +136,7 @@ onMounted(load);
             @click="openDialog(item)"
           />
           <v-btn
-            v-if="canDelete && !item.in_use"
+            v-if="canDelete && !item.in_use && !item.is_default"
             icon="mdi-delete"
             variant="text"
             size="small"
@@ -152,31 +159,28 @@ onMounted(load);
       >
         <v-card>
           <v-card-title class="pt-5 px-6">
-            {{ isEditing ? "Editar servicio de aduana" : "Nuevo servicio de aduana" }}
+            {{ isEditing ? "Editar régimen aduanero" : "Nuevo régimen aduanero" }}
           </v-card-title>
           <v-card-text class="px-6">
             <v-text-field
-              id="customs-service-name"
+              id="aduana-regime-name"
               v-model="draft.name"
               label="Nombre"
               :rules="nameRules"
               :counter="NAME_MAX"
               :maxlength="NAME_MAX"
             />
-            <v-text-field
-              id="customs-service-position"
-              v-model="draft.position"
-              label="Orden"
-              type="number"
-              min="0"
-              hint="Orden en que aparece en la cotización."
+            <v-checkbox
+              v-model="draft.is_default"
+              label="Predeterminado"
+              hint="Las cotizaciones nuevas lo eligen solo."
               persistent-hint
             />
             <v-switch
               v-model="draft.active"
               label="Activo"
               color="success"
-              hide-details
+              :rules="activeRules"
             />
             <v-alert
               v-if="serverError"
@@ -200,7 +204,7 @@ onMounted(load);
               variant="flat"
               :loading="saving"
             >
-              {{ isEditing ? "Guardar cambios" : "Crear servicio" }}
+              {{ isEditing ? "Guardar cambios" : "Crear régimen" }}
             </v-btn>
           </v-card-actions>
         </v-card>

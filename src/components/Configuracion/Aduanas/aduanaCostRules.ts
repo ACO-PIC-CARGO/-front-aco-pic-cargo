@@ -1,4 +1,4 @@
-import type { BillingNature, CustomsCostForm, CustomsPredefinedCost } from "@/types/customsCatalog";
+import type { BillingNature, AduanaCostForm, AduanaPredefinedCost } from "@/types/aduanaCatalog";
 
 /** Government fees and third-party charges are reimbursements: selling them above cost makes them taxable. */
 export const saleFollowsCost = (nature: BillingNature) => nature !== "AGENT_FEE";
@@ -9,7 +9,7 @@ export const nextSale = <T>(nature: BillingNature, cost: T, sale: T, saleEdited:
 const toNumber = (value: number | string | null | undefined) =>
   value === null || value === undefined || String(value).trim() === "" ? null : Number(value);
 
-export const emptyCostForm = (today: string): CustomsCostForm => ({
+export const emptyCostForm = (today: string): AduanaCostForm => ({
   id: null,
   service_id: null,
   concept: "",
@@ -34,7 +34,7 @@ export const emptyCostForm = (today: string): CustomsCostForm => ({
   active: true,
 });
 
-export const costFormFrom = (cost: CustomsPredefinedCost): CustomsCostForm => ({
+export const costFormFrom = (cost: AduanaPredefinedCost): AduanaCostForm => ({
   id: cost.id,
   service_id: cost.service_id,
   concept: cost.concept,
@@ -59,7 +59,7 @@ export const costFormFrom = (cost: CustomsPredefinedCost): CustomsCostForm => ({
   active: cost.active,
 });
 
-export const costPayload = (form: CustomsCostForm) => ({
+export const costPayload = (form: AduanaCostForm) => ({
   service_id: form.service_id,
   concept: form.concept.trim(),
   billing_nature: form.billing_nature,
@@ -84,7 +84,7 @@ export const costPayload = (form: CustomsCostForm) => ({
 });
 
 export const isCurrentOn = (
-  cost: Pick<CustomsPredefinedCost, "active" | "valid_from" | "valid_to">,
+  cost: Pick<AduanaPredefinedCost, "active" | "valid_from" | "valid_to">,
   day: string,
 ) => cost.active && cost.valid_from <= day && (!cost.valid_to || cost.valid_to >= day);
 

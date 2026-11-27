@@ -13,19 +13,19 @@ import {
   nextSale,
   saleFollowsCost,
   selectableOptions,
-} from "@/components/Configuracion/Aduanas/customsCostRules";
+} from "@/components/Configuracion/Aduanas/aduanaCostRules";
 import { useDialogSave } from "@/composables/useDialogSave";
 import { usePermissions } from "@/composables/usePermissions";
-import { useCustomsCatalogStore } from "@/stores/customsCatalog";
+import { useAduanaCatalogStore } from "@/stores/aduanaCatalog";
 import { usePricingStore } from "@/stores/pricing";
 import { useProveedorStore } from "@/stores/proveedor";
-import { BILLING_NATURES, CHARGE_BASES } from "@/types/customsCatalog";
-import type { CustomsCostForm, CustomsPredefinedCost } from "@/types/customsCatalog";
+import { BILLING_NATURES, CHARGE_BASES } from "@/types/aduanaCatalog";
+import type { AduanaCostForm, AduanaPredefinedCost } from "@/types/aduanaCatalog";
 import type { Puerto } from "@/types/cotizacion";
 import { shortDate } from "@/utils/dates";
 import { hasFailed, notifySuccess } from "@/utils/request";
 
-const SCREEN = "customsPredefinedCosts";
+const SCREEN = "aduanaPredefinedCosts";
 const CONCEPT_MAX = 150;
 const UNIT_MAX = 30;
 const IMPORT_CODE = "I";
@@ -46,7 +46,7 @@ const headers = [
   { title: "Acciones", key: "actions", sortable: false, align: "end" },
 ] as const;
 
-const store = useCustomsCatalogStore();
+const store = useAduanaCatalogStore();
 const pricingStore = usePricingStore();
 const proveedorStore = useProveedorStore();
 const { costs, services, regimes, multiplierCodes } = storeToRefs(store);
@@ -62,7 +62,7 @@ const serviceFilter = ref<number | null>(null);
 const shipmentFilter = ref<number | null>(null);
 const onlyCurrent = ref(true);
 const dialog = shallowRef(false);
-const draft = ref<CustomsCostForm>(emptyCostForm(today));
+const draft = ref<AduanaCostForm>(emptyCostForm(today));
 const saleEdited = shallowRef(false);
 const portItems = ref<Puerto[]>([]);
 const form = useTemplateRef("form");
@@ -96,12 +96,12 @@ const portEnabled = computed(() => Boolean(draft.value.modality_id && selectedSh
 
 const natureTitle = (value: string) => BILLING_NATURES.find((nature) => nature.value === value)?.title ?? value;
 const money = (value: number | string | null) => Number(value ?? 0).toFixed(2);
-const basisLabel = (cost: CustomsPredefinedCost) => {
+const basisLabel = (cost: AduanaPredefinedCost) => {
   if (cost.basis === "QUANTITY") return `Por ${cost.quantity_unit} (${Number(cost.default_quantity)})`;
   if (cost.basis === "TARIFF_LINE") return `Por línea arancelaria (${cost.included_lines} incluidas)`;
   return cost.multiplier ?? cost.multiplier_code ?? "";
 };
-const validity = (cost: CustomsPredefinedCost) =>
+const validity = (cost: AduanaPredefinedCost) =>
   `${shortDate(cost.valid_from)} – ${cost.valid_to ? shortDate(cost.valid_to) : "sin fin"}`;
 
 const filled = (value: unknown) => value !== null && value !== undefined && String(value).trim() !== "";
@@ -180,7 +180,7 @@ async function persist() {
   return null;
 }
 
-async function openDialog(cost: CustomsPredefinedCost | null) {
+async function openDialog(cost: AduanaPredefinedCost | null) {
   saleEdited.value = cost ? Number(cost.sale) !== Number(cost.cost) : false;
   draft.value = cost
     ? costFormFrom(cost)
@@ -198,7 +198,7 @@ async function openDialog(cost: CustomsPredefinedCost | null) {
   form.value?.resetValidation();
 }
 
-async function toggleActive(cost: CustomsPredefinedCost) {
+async function toggleActive(cost: AduanaPredefinedCost) {
   const answer = await store.saveCost({ ...costFormFrom(cost), active: !cost.active });
   if (answer.estadoflag) notifySuccess(answer.mensaje);
   else Swal.fire({ icon: "warning", text: answer.mensaje });
@@ -218,7 +218,7 @@ onMounted(() =>
   <v-card class="px-3 px-sm-5 py-4">
     <div class="d-flex flex-wrap align-center ga-3 mb-4">
       <v-select
-        id="customs-cost-modality-filter"
+        id="aduana-cost-modality-filter"
         v-model="modalityFilter"
         :items="pricingStore.listModality"
         item-title="name"
@@ -231,7 +231,7 @@ onMounted(() =>
         class="cost-filter"
       />
       <v-autocomplete
-        id="customs-cost-service-filter"
+        id="aduana-cost-service-filter"
         v-model="serviceFilter"
         :items="services"
         item-title="name"
@@ -244,7 +244,7 @@ onMounted(() =>
         class="cost-filter"
       />
       <v-autocomplete
-        id="customs-cost-shipment-filter"
+        id="aduana-cost-shipment-filter"
         v-model="shipmentFilter"
         :items="pricingStore.listShipment"
         item-title="embarque"
@@ -359,7 +359,7 @@ onMounted(() =>
                 sm="6"
               >
                 <v-autocomplete
-                  id="customs-cost-service"
+                  id="aduana-cost-service"
                   v-model="draft.service_id"
                   :items="serviceOptions"
                   item-title="name"
@@ -373,7 +373,7 @@ onMounted(() =>
                 sm="6"
               >
                 <v-combobox
-                  id="customs-cost-concept"
+                  id="aduana-cost-concept"
                   v-model="draft.concept"
                   :items="conceptOptions"
                   label="Concepto"
@@ -387,7 +387,7 @@ onMounted(() =>
                 sm="6"
               >
                 <v-select
-                  id="customs-cost-nature"
+                  id="aduana-cost-nature"
                   v-model="draft.billing_nature"
                   :items="BILLING_NATURES"
                   label="Naturaleza"
@@ -399,7 +399,7 @@ onMounted(() =>
                 sm="6"
               >
                 <v-select
-                  id="customs-cost-modality"
+                  id="aduana-cost-modality"
                   v-model="draft.modality_id"
                   :items="pricingStore.listModality"
                   item-title="name"
@@ -414,7 +414,7 @@ onMounted(() =>
                 sm="4"
               >
                 <v-autocomplete
-                  id="customs-cost-shipment"
+                  id="aduana-cost-shipment"
                   v-model="draft.shipment_id"
                   :items="pricingStore.listShipment"
                   item-title="embarque"
@@ -431,7 +431,7 @@ onMounted(() =>
                 sm="4"
               >
                 <v-autocomplete
-                  id="customs-cost-port"
+                  id="aduana-cost-port"
                   v-model="draft.port_id"
                   :items="portItems"
                   item-title="name"
@@ -451,7 +451,7 @@ onMounted(() =>
                 sm="4"
               >
                 <v-select
-                  id="customs-cost-regime"
+                  id="aduana-cost-regime"
                   v-model="draft.regime_id"
                   :items="regimeOptions"
                   item-title="name"
@@ -467,7 +467,7 @@ onMounted(() =>
                 sm="4"
               >
                 <v-select
-                  id="customs-cost-basis"
+                  id="aduana-cost-basis"
                   v-model="draft.basis"
                   :items="CHARGE_BASES"
                   label="Base de cobro"
@@ -480,7 +480,7 @@ onMounted(() =>
                 sm="8"
               >
                 <v-select
-                  id="customs-cost-multiplier"
+                  id="aduana-cost-multiplier"
                   v-model="draft.multiplier_code"
                   :items="multiplierCodes"
                   item-title="name"
@@ -495,7 +495,7 @@ onMounted(() =>
                   sm="4"
                 >
                   <v-text-field
-                    id="customs-cost-unit"
+                    id="aduana-cost-unit"
                     v-model="draft.quantity_unit"
                     label="Unidad"
                     placeholder="hora, día, permiso…"
@@ -509,7 +509,7 @@ onMounted(() =>
                   sm="4"
                 >
                   <v-text-field
-                    id="customs-cost-quantity"
+                    id="aduana-cost-quantity"
                     v-model="draft.default_quantity"
                     label="Cantidad por defecto"
                     type="number"
@@ -524,7 +524,7 @@ onMounted(() =>
                 sm="8"
               >
                 <v-text-field
-                  id="customs-cost-lines"
+                  id="aduana-cost-lines"
                   v-model="draft.included_lines"
                   label="Líneas arancelarias incluidas"
                   type="number"
@@ -539,7 +539,7 @@ onMounted(() =>
                 sm="4"
               >
                 <v-text-field
-                  id="customs-cost-cost"
+                  id="aduana-cost-cost"
                   v-model="draft.cost"
                   label="Costo"
                   type="number"
@@ -553,7 +553,7 @@ onMounted(() =>
                 sm="4"
               >
                 <v-text-field
-                  id="customs-cost-sale"
+                  id="aduana-cost-sale"
                   v-model="draft.sale"
                   label="Venta"
                   type="number"
@@ -574,7 +574,7 @@ onMounted(() =>
                 sm="4"
               >
                 <v-text-field
-                  id="customs-cost-minimum"
+                  id="aduana-cost-minimum"
                   v-model="draft.minimum"
                   label="Mínimo"
                   type="number"
@@ -588,7 +588,7 @@ onMounted(() =>
                 sm="6"
               >
                 <v-autocomplete
-                  id="customs-cost-provider"
+                  id="aduana-cost-provider"
                   v-model="draft.provider_id"
                   :items="proveedorStore.lstProveedores"
                   item-title="namelong"
@@ -604,7 +604,7 @@ onMounted(() =>
                 sm="3"
               >
                 <FormatFecha
-                  id="customs-cost-valid-from"
+                  id="aduana-cost-valid-from"
                   v-model="draft.valid_from"
                   label="Vigente desde"
                   :rules="validFromRules"
@@ -615,7 +615,7 @@ onMounted(() =>
                 sm="3"
               >
                 <FormatFecha
-                  id="customs-cost-valid-to"
+                  id="aduana-cost-valid-to"
                   v-model="draft.valid_to"
                   label="Vigente hasta"
                   :rules="validToRules"

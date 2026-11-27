@@ -962,18 +962,18 @@ const routes = [
       },
       {
         path: "configuracion/aduanas/costos_predefinidos",
-        name: "customsPredefinedCosts",
-        component: () => import("../views/Configuracion/Aduanas/CustomsPredefinedCosts.vue"),
+        name: "aduanaPredefinedCosts",
+        component: () => import("../views/Configuracion/Aduanas/AduanaPredefinedCosts.vue"),
       },
       {
         path: "configuracion/aduanas/servicios",
-        name: "customsServices",
-        component: () => import("../views/Configuracion/Aduanas/CustomsServices.vue"),
+        name: "aduanaServices",
+        component: () => import("../views/Configuracion/Aduanas/AduanaServices.vue"),
       },
       {
         path: "configuracion/aduanas/regimenes",
-        name: "customsRegimes",
-        component: () => import("../views/Configuracion/Aduanas/CustomsRegimes.vue"),
+        name: "aduanaRegimes",
+        component: () => import("../views/Configuracion/Aduanas/AduanaRegimes.vue"),
       },
       {
         path: "configuracion/sub_tipo_embarque",

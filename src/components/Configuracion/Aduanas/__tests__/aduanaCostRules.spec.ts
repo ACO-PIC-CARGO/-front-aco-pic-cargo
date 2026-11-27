@@ -5,7 +5,7 @@ import {
   isCurrentOn,
   nextSale,
   selectableOptions,
-} from "@/components/Configuracion/Aduanas/customsCostRules";
+} from "@/components/Configuracion/Aduanas/aduanaCostRules";
 
 describe("nextSale", () => {
   test("a reimbursement copies the cost until the user types a sale", () => {

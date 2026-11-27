@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { onMounted } from "vue";
-import CustomsRegimeCatalog from "@/components/Configuracion/Aduanas/CustomsRegimeCatalog.vue";
+import AduanaServiceCatalog from "@/components/Configuracion/Aduanas/AduanaServiceCatalog.vue";
 import { useAppStore } from "@/stores/app";
 
 const appStore = useAppStore();
 
 onMounted(() => {
-  appStore.mainTitle = "Regímenes aduaneros";
+  appStore.mainTitle = "Servicios de aduana";
 });
 </script>
 
 <template>
   <v-container fluid>
-    <CustomsRegimeCatalog />
+    <AduanaServiceCatalog />
   </v-container>
 </template>
