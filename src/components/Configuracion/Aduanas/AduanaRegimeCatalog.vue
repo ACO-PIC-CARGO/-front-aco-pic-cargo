@@ -108,12 +108,13 @@ onMounted(load);
       class="elevation-1"
     >
       <template #[`item.is_default`]="{ item }">
-        <v-icon
-          v-if="item.is_default"
-          icon="mdi-check-circle"
-          color="success"
-          aria-label="Predeterminado"
-        />
+        <template v-if="item.is_default">
+          <v-icon
+            icon="mdi-check-circle"
+            color="success"
+          />
+          <span class="d-sr-only">Predeterminado</span>
+        </template>
       </template>
       <template #[`item.active`]="{ item }">
         <v-chip
