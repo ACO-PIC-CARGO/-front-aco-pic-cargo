@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { costPayload } from "@/components/Configuracion/Aduanas/aduanaCostRules";
+import { taxPayload } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
 import type {
   AduanaCostForm,
   AduanaMultiplierCode,
@@ -9,13 +10,15 @@ import type {
   AduanaRegimeForm,
   AduanaService,
   AduanaServiceForm,
+  AduanaTax,
+  AduanaTaxForm,
 } from "@/types/aduanaCatalog";
 import { request } from "@/utils/request";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const url = (path: string) => import.meta.env.VITE_URL_MAIN + path;
 
-const saveTo = (path: string, id: number | null, data: object) =>
+const saveTo = (path: string, id: number | string | null, data: object) =>
   id
     ? request({ method: "put", url: url(`${path}/${id}`), headers: JSON_HEADERS, data })
     : request({ method: "post", url: url(path), headers: JSON_HEADERS, data });
@@ -25,6 +28,7 @@ export const useAduanaCatalogStore = defineStore("aduanaCatalog", () => {
   const regimes = ref<AduanaRegime[]>([]);
   const costs = ref<AduanaPredefinedCost[]>([]);
   const multiplierCodes = ref<AduanaMultiplierCode[]>([]);
+  const taxes = ref<AduanaTax[]>([]);
 
   async function loadServices() {
     const answer = await request<AduanaService>({ method: "get", url: url("aduana_catalog_services"), headers: JSON_HEADERS });
@@ -68,6 +72,16 @@ export const useAduanaCatalogStore = defineStore("aduanaCatalog", () => {
     saveTo("aduana_catalog_regimes", form.id, { name: form.name, is_default: form.is_default, active: form.active });
   const removeRegime = (id: number) => request({ method: "delete", url: url(`aduana_catalog_regimes/${id}`), headers: JSON_HEADERS });
 
+  async function loadTaxes() {
+    const answer = await request<AduanaTax>({ method: "get", url: url("aduana_taxes"), headers: JSON_HEADERS });
+    taxes.value = answer.estadoflag ? answer.data : [];
+    return answer;
+  }
+
+  const saveTax = (form: AduanaTaxForm) => saveTo("aduana_taxes", form.id, taxPayload(form));
+  const removeTax = (id: number | string) =>
+    request({ method: "delete", url: url(`aduana_taxes/${id}`), headers: JSON_HEADERS });
+
   const saveCost = (form: AduanaCostForm) => saveTo("aduana_predefined_costs", form.id, costPayload(form));
 
   return {
@@ -75,6 +89,10 @@ export const useAduanaCatalogStore = defineStore("aduanaCatalog", () => {
     regimes,
     costs,
     multiplierCodes,
+    taxes,
+    loadTaxes,
+    saveTax,
+    removeTax,
     loadServices,
     loadRegimes,
     loadCosts,

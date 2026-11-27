@@ -89,3 +89,9 @@ describe("endDateRule", () => {
     expect(endDateRule(null, "2026-01-01")).toBe(true);
   });
 });
+
+describe("costPayload taxes", () => {
+  test("sends the chosen tax ids as they are", () => {
+    expect(costPayload({ ...emptyCostForm("2026-11-27"), tax_ids: ["3", "5"] }).tax_ids).toEqual(["3", "5"]);
+  });
+});

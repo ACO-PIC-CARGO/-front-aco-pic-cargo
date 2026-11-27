@@ -84,6 +84,8 @@ export interface AduanaPredefinedCost {
   active: boolean;
   created_at: string | null;
   updated_at: string | null;
+  tax_ids: string[];
+  tax_codes: string | null;
 }
 
 type Amount = number | string | null;
@@ -110,5 +112,93 @@ export interface AduanaCostForm {
   preloaded: boolean;
   valid_from: string | null;
   valid_to: string | null;
+  active: boolean;
+  tax_ids: (string | number)[];
+}
+
+export type TaxScope = "CONCEPT" | "GOODS";
+export type TaxEffect = "ADD" | "WITHHOLD";
+export type TaxCalc = "PERCENT" | "FIXED" | "PER_UNIT";
+export type TaxComponent = "LINE_AMOUNT" | "FOB" | "FREIGHT" | "INSURANCE";
+
+export const TAX_SCOPES: { value: TaxScope; title: string }[] = [
+  { value: "CONCEPT", title: "Sobre el concepto" },
+  { value: "GOODS", title: "Sobre la mercancía" },
+];
+
+export const TAX_EFFECTS: { value: TaxEffect; title: string }[] = [
+  { value: "ADD", title: "Suma" },
+  { value: "WITHHOLD", title: "Retiene" },
+];
+
+export const TAX_CALCS: { value: TaxCalc; title: string }[] = [
+  { value: "PERCENT", title: "Porcentaje" },
+  { value: "FIXED", title: "Monto fijo" },
+  { value: "PER_UNIT", title: "Monto por cantidad" },
+];
+
+export const TAX_COMPONENTS: { value: TaxComponent; title: string; scope: TaxScope }[] = [
+  { value: "LINE_AMOUNT", title: "Monto de la línea", scope: "CONCEPT" },
+  { value: "FOB", title: "FOB", scope: "GOODS" },
+  { value: "FREIGHT", title: "Flete", scope: "GOODS" },
+  { value: "INSURANCE", title: "Seguro", scope: "GOODS" },
+];
+
+export interface AduanaTaxBaseRow {
+  component: TaxComponent | "TAX";
+  ref_tax_id: number | string | null;
+}
+
+export interface AduanaTax {
+  id: string;
+  code: string;
+  name: string;
+  scope: TaxScope;
+  effect: TaxEffect;
+  calc: TaxCalc;
+  rate: string | null;
+  inclusive: boolean;
+  amount: string | null;
+  unit: string | null;
+  default_quantity: string | null;
+  minimum: string;
+  sequence: number;
+  rate_editable: boolean;
+  applies_by_default: boolean;
+  suggested_nature: BillingNature | null;
+  modality_id: number | null;
+  modality: string | null;
+  regime_id: string | null;
+  regime: string | null;
+  base: AduanaTaxBaseRow[];
+  in_use: boolean;
+  active: boolean;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+type TaxAmount = number | string | null;
+
+export interface AduanaTaxForm {
+  id: string | null;
+  code: string;
+  name: string;
+  scope: TaxScope;
+  effect: TaxEffect;
+  calc: TaxCalc;
+  rate: TaxAmount;
+  inclusive: boolean;
+  amount: TaxAmount;
+  unit: string;
+  default_quantity: TaxAmount;
+  minimum: TaxAmount;
+  sequence: TaxAmount;
+  rate_editable: boolean;
+  applies_by_default: boolean;
+  suggested_nature: BillingNature | null;
+  modality_id: number | null;
+  regime_id: string | null;
+  components: TaxComponent[];
+  base_tax_ids: string[];
   active: boolean;
 }

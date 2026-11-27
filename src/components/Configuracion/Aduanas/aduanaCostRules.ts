@@ -32,6 +32,7 @@ export const emptyCostForm = (today: string): AduanaCostForm => ({
   valid_from: today,
   valid_to: null,
   active: true,
+  tax_ids: [],
 });
 
 export const costFormFrom = (cost: AduanaPredefinedCost): AduanaCostForm => ({
@@ -57,6 +58,7 @@ export const costFormFrom = (cost: AduanaPredefinedCost): AduanaCostForm => ({
   valid_from: cost.valid_from,
   valid_to: cost.valid_to,
   active: cost.active,
+  tax_ids: cost.tax_ids ?? [],
 });
 
 export const costPayload = (form: AduanaCostForm) => ({
@@ -81,6 +83,7 @@ export const costPayload = (form: AduanaCostForm) => ({
   valid_from: form.valid_from || null,
   valid_to: form.valid_to || null,
   active: form.active,
+  tax_ids: form.tax_ids,
 });
 
 export const isCurrentOn = (
