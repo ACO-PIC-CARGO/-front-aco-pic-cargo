@@ -986,6 +986,16 @@ const routes = [
         component: () => import("../views/Configuracion/Aduanas/AduanaNotes.vue"),
       },
       {
+        path: "aduana/cotizar",
+        name: "aduanaQuoteNew",
+        component: () => import("../views/AduanaQuote/AduanaQuoteNew.vue"),
+      },
+      {
+        path: "aduana/cotizaciones",
+        name: "aduanaQuoteList",
+        component: () => import("../views/AduanaQuote/AduanaQuoteList.vue"),
+      },
+      {
         path: "configuracion/sub_tipo_embarque",
         name: "lstShipmentSubtype",
         component: () => import("../views/Configuracion/Pricing/ShipmentSubtype.vue"),
