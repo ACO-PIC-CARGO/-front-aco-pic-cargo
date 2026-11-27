@@ -10,6 +10,7 @@ import {
   optionTotals,
   reloadCatalogLines,
   reloadGoodsTaxes,
+  serviceLineCount,
   servicesFromCandidates,
   sideTotal,
   taxResults,
@@ -211,5 +212,18 @@ describe("lineFromForm", () => {
     );
 
     expect(line).toMatchObject({ basis: "MULTIPLIER", multiplier_code: "2", quantity_unit: null, quantity: null, included_lines: null });
+  });
+});
+
+describe("serviceLineCount", () => {
+  test("counts a service's lines across every option, catalog and manual alike", () => {
+    const options = [
+      optionWith([lineFromCandidate(candidate(), TAXES), manualLine("1"), manualLine("2")]),
+      optionWith([manualLine("1")]),
+    ];
+
+    expect(serviceLineCount(options, "1")).toBe(3);
+    expect(serviceLineCount(options, 2)).toBe(1);
+    expect(serviceLineCount(options, "9")).toBe(0);
   });
 });

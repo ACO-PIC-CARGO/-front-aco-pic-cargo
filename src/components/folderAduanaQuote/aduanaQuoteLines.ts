@@ -171,6 +171,9 @@ export const copyOption = (option: QuoteOption, number: number, today: string): 
   goods_taxes: option.goods_taxes.map(cloneTax),
 });
 
+export const serviceLineCount = (options: QuoteOption[], serviceId: Id) =>
+  options.reduce((total, option) => total + option.lines.filter((line) => sameId(line.service_id, serviceId)).length, 0);
+
 export const toggleService = (
   options: QuoteOption[],
   serviceId: Id,

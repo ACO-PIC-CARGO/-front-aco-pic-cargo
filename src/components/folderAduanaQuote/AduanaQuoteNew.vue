@@ -47,6 +47,11 @@ async function syncRoute() {
   return true;
 }
 
+// Untouched notes are rebuilt each time the step opens, so they follow later changes to options and services.
+watch(step, (current) => {
+  if (current === "notes") store.ensureNotes();
+});
+
 watch(
   () => store.routeKey,
   () => {
@@ -75,7 +80,18 @@ async function afterData() {
   }
 }
 
+// Set before the first await, so a second click during the route sync or the checks cannot start another save.
 async function save(isComplete: boolean) {
+  if (saving.value) return;
+  saving.value = true;
+  try {
+    await checkAndSave(isComplete);
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function checkAndSave(isComplete: boolean) {
   if (!(await syncRoute())) return;
   if (isComplete) {
     if (!(await dataStep.value?.validate())) {
@@ -94,9 +110,7 @@ async function save(isComplete: boolean) {
     Swal.fire({ icon: "warning", text: amounts });
     return;
   }
-  saving.value = true;
   const answer = await store.save(isComplete);
-  saving.value = false;
   if (!answer.estadoflag) {
     Swal.fire({ icon: "warning", text: answer.mensaje });
     return;

@@ -15,6 +15,7 @@ import {
 import { defaultNotes } from "@/components/folderAduanaQuote/aduanaQuoteNotes";
 import { quotePayload } from "@/components/folderAduanaQuote/aduanaQuotePayload";
 import { containerIds, routeKeyOf } from "@/components/folderAduanaQuote/aduanaQuoteRules";
+import type { ApiResponse } from "@/types/api";
 import type { Marketing, Modalidad, TipoContenedor } from "@/types/catalogos";
 import type { EjecutivoCotizacion, EstadoCotizacion, Incoterm, Puerto, TipoCarga } from "@/types/cotizacion";
 import type {
@@ -95,8 +96,11 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   const options = ref<QuoteOption[]>([]);
   const notes = ref<QuoteNotes>(emptyNotes());
   const notesTouched = ref(false);
+  /** The generated notes the current ones started from, to tell when edited notes fall behind the quote. */
+  const notesBase = ref("");
   const loadedRoute = ref<string | null>(null);
   const loadingCosts = ref(false);
+  let pendingSave: Promise<ApiResponse<{ id: Id; number: number }[]>> | null = null;
 
   const shipment = computed(() => shipments.value.find((item) => String(item.id) === String(header.value.shipment_id)) ?? null);
   const fcl = computed(() => isFcl(shipment.value));
@@ -108,6 +112,11 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   const goodsTaxes = computed(() => goodsTaxesFor(setup.value.taxes, header.value.modality_id, header.value.regime_id));
   const routeKey = computed(() => routeKeyOf(header.value, cargo.value, fcl.value));
   const routeReady = computed(() => header.value.modality_id !== null && header.value.shipment_id !== null);
+  const notesOutdated = computed(
+    () =>
+      notesTouched.value &&
+      JSON.stringify(defaultNotes(services.value, setup.value.notes, options.value)) !== notesBase.value,
+  );
 
   const startPortOrigin = latestRequestTracker();
   const startPortDestination = latestRequestTracker();
@@ -124,6 +133,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     options.value = [];
     notes.value = emptyNotes();
     notesTouched.value = false;
+    notesBase.value = "";
     loadedRoute.value = null;
   }
 
@@ -253,7 +263,9 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   }
 
   function ensureNotes() {
-    if (!notesTouched.value) notes.value = defaultNotes(services.value, setup.value.notes, options.value);
+    if (notesTouched.value) return;
+    notes.value = defaultNotes(services.value, setup.value.notes, options.value);
+    notesBase.value = JSON.stringify(notes.value);
   }
 
   function resetNotes() {
@@ -262,8 +274,9 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   }
 
   function save(isComplete: boolean) {
+    if (pendingSave) return pendingSave;
     ensureNotes();
-    return request<{ id: Id; number: number }>({
+    pendingSave = request<{ id: Id; number: number }>({
       method: "post",
       url: url("aduana_quotes"),
       headers: JSON_HEADERS,
@@ -272,7 +285,10 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
         context.value,
         { isComplete, isFcl: fcl.value },
       ),
+    }).finally(() => {
+      pendingSave = null;
     });
+    return pendingSave;
   }
 
   function list(filters: AduanaQuoteListFilters) {
@@ -310,6 +326,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     options,
     notes,
     notesTouched,
+    notesOutdated,
     loadedRoute,
     loadingCosts,
     shipment,

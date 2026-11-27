@@ -1,9 +1,28 @@
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
+import Swal from "sweetalert2";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
+import type { QuoteService } from "@/types/aduanaQuote";
+import { serviceLineCount } from "./aduanaQuoteLines";
 
 const store = useAduanaQuoteStore();
-const { services, routeReady, loadingCosts } = storeToRefs(store);
+const { services, options, routeReady, loadingCosts } = storeToRefs(store);
+
+async function setIncluded(service: QuoteService, included: boolean) {
+  const count = included ? 0 : serviceLineCount(options.value, service.service_id);
+  if (count > 0) {
+    const { isConfirmed } = await Swal.fire({
+      icon: "warning",
+      titleText: `¿Quitar «${service.name}»?`,
+      text: `Se borran ${count === 1 ? "su costo" : `sus ${count} costos`} en todas las opciones, incluidos los que escribiste o editaste.`,
+      showCancelButton: true,
+      confirmButtonText: "Quitar servicio",
+      cancelButtonText: "Cancelar",
+    });
+    if (!isConfirmed) return;
+  }
+  store.setServiceIncluded(service.service_id, included);
+}
 </script>
 
 <template>
@@ -46,7 +65,7 @@ const { services, routeReady, loadingCosts } = storeToRefs(store);
         color="primary"
         hide-details
         density="compact"
-        @update:model-value="store.setServiceIncluded(service.service_id, Boolean($event))"
+        @update:model-value="setIncluded(service, Boolean($event))"
       />
     </div>
   </v-card>

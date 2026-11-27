@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { ref } from "vue";
 import { storeToRefs } from "pinia";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import type { NoteKind } from "@/types/aduanaQuote";
@@ -11,7 +11,7 @@ const SECTIONS: { kind: NoteKind; title: string; empty: string }[] = [
 ];
 
 const store = useAduanaQuoteStore();
-const { notes, notesTouched } = storeToRefs(store);
+const { notes, notesTouched, notesOutdated } = storeToRefs(store);
 const newText = ref<Record<NoteKind, string>>({ MAIN: "", INCLUDES: "", EXCLUDES: "" });
 
 function edit(kind: NoteKind, index: number, text: string) {
@@ -31,12 +31,17 @@ function add(kind: NoteKind) {
   newText.value[kind] = "";
   notesTouched.value = true;
 }
-
-onMounted(() => store.ensureNotes());
 </script>
 
 <template>
   <div>
+    <v-alert
+      v-if="notesOutdated"
+      type="warning"
+      variant="tonal"
+      class="mb-3"
+      text="Cambiaste servicios u opciones después de editar las notas. Revisa la vigencia y los servicios de estas listas, o usa Restablecer notas para generarlas de nuevo."
+    />
     <div class="d-flex justify-end mb-2">
       <v-btn
         variant="text"
