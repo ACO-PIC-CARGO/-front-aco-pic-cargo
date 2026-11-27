@@ -1,0 +1,59 @@
+import { describe, expect, test } from "vitest";
+import { amountsProblem, completeProblem, routeKeyOf } from "@/components/folderAduanaQuote/aduanaQuoteRules";
+import { manualTax, newOption } from "@/components/folderAduanaQuote/aduanaQuoteLines";
+import type { QuoteCargo, QuoteHeader, QuoteLine, QuoteOption } from "@/types/aduanaQuote";
+
+const TODAY = "2026-11-27";
+const cargo = (fields: Partial<QuoteCargo> = {}): QuoteCargo => ({
+  containers: [], packages: 1, weight_kg: 10, volume_m3: 1, tariff_lines: 1, fob: null, freight: null, insurance: null, ...fields,
+});
+const line = (fields: Partial<QuoteLine> = {}): QuoteLine => ({
+  key: "l1", service_id: 1, predefined_cost_id: null, concept: "Honorario", billing_nature: "AGENT_FEE", provider_id: null,
+  provider: null, basis: "QUANTITY", multiplier_code: null, quantity_unit: "trámite", included_lines: null, quantity: 1,
+  unit_cost: 0, unit_sale: 150, minimum: 0, use_minimum: false, taxes: [], ...fields,
+});
+const option = (fields: Partial<QuoteOption> = {}): QuoteOption => ({ ...newOption(1, TODAY), lines: [line()], ...fields });
+const goods = manualTax({ name: "IVA importación", effect: "ADD", calc: "PERCENT", rate: 16, amount: null, components: ["FOB"] }, "GOODS", 1);
+
+describe("completeProblem", () => {
+  test.each([
+    [[option({ selected: false })], "Deja al menos una opción marcada con Usar."],
+    [[option({ lines: [] })], "Agrega al menos un costo a la cotización antes de guardarla."],
+    [[option(), option({ number: 2, valid_until: "2026-11-26" })], "La vigencia de la opción 2 ya pasó. Elige una fecha desde hoy."],
+    [[option({ goods_taxes: [goods] })], "Escribe el FOB, el flete y el seguro: los necesita IVA importación."],
+    [[option({ lines: [line({ concept: "Comisión", basis: "MULTIPLIER", multiplier_code: "15" })] })], "Escribe el FOB, el flete y el seguro: los necesita Comisión."],
+  ])("%#: refuses with the matching message", (options, message) => {
+    expect(completeProblem(options, cargo(), TODAY)).toBe(message);
+  });
+
+  test("passes when the CIF is captured, a goods tax is off, or the needing option is unselected", () => {
+    expect(completeProblem([option({ goods_taxes: [goods] })], cargo({ fob: 1000, freight: 0, insurance: 0 }), TODAY)).toBeNull();
+    expect(completeProblem([option({ goods_taxes: [{ ...goods, applied: false }] })], cargo(), TODAY)).toBeNull();
+    expect(completeProblem([option(), option({ number: 2, selected: false, goods_taxes: [goods] })], cargo(), TODAY)).toBeNull();
+  });
+});
+
+describe("amountsProblem", () => {
+  test("refuses a negative cargo value, line price or tax override", () => {
+    const negative = "Los montos, cantidades y tasas no pueden ser negativos.";
+    expect(amountsProblem([option()], cargo({ fob: -1 }))).toBe(negative);
+    expect(amountsProblem([option({ lines: [line({ unit_sale: "-5" })] })], cargo())).toBe(negative);
+    expect(amountsProblem([option({ goods_taxes: [{ ...goods, manual_amount: -2 }] })], cargo())).toBe(negative);
+    expect(amountsProblem([option()], cargo())).toBeNull();
+  });
+});
+
+describe("routeKeyOf", () => {
+  const header = { modality_id: 1, shipment_id: 2, port_origin_id: 10, port_destination_id: 20, regime_id: "5" } as QuoteHeader;
+
+  test("container quantities never change the route; container types do, on FCL only", () => {
+    const two = cargo({ containers: [{ container_id: 1, quantity: 2 }] });
+    const five = cargo({ containers: [{ container_id: 1, quantity: 5 }] });
+    const other = cargo({ containers: [{ container_id: 4, quantity: 2 }] });
+
+    expect(routeKeyOf(header, two, true)).toBe(routeKeyOf(header, five, true));
+    expect(routeKeyOf(header, two, true)).not.toBe(routeKeyOf(header, other, true));
+    expect(routeKeyOf(header, two, false)).toBe(routeKeyOf(header, other, false));
+    expect(routeKeyOf(header, two, true)).not.toBe(routeKeyOf({ ...header, regime_id: 6 }, two, true));
+  });
+});
