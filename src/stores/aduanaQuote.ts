@@ -1,0 +1,338 @@
+import { defineStore } from "pinia";
+import { computed, ref } from "vue";
+import moment from "moment";
+import { goodsTaxesFor } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
+import { isFcl } from "@/components/folderAduanaQuote/aduanaQuoteCargo";
+import {
+  copyOption,
+  firstOption,
+  reloadCatalogLines,
+  reloadGoodsTaxes,
+  servicesFromCandidates,
+  toggleService,
+  type LineContext,
+} from "@/components/folderAduanaQuote/aduanaQuoteLines";
+import { defaultNotes } from "@/components/folderAduanaQuote/aduanaQuoteNotes";
+import { quotePayload } from "@/components/folderAduanaQuote/aduanaQuotePayload";
+import { containerIds, routeKeyOf } from "@/components/folderAduanaQuote/aduanaQuoteRules";
+import type { Marketing, Modalidad, TipoContenedor } from "@/types/catalogos";
+import type { EjecutivoCotizacion, EstadoCotizacion, Incoterm, Puerto, TipoCarga } from "@/types/cotizacion";
+import type {
+  AduanaQuoteListFilters,
+  AduanaQuoteListRow,
+  AduanaQuoteSetup,
+  CostCandidate,
+  Id,
+  QuoteCargo,
+  QuoteHeader,
+  QuoteNotes,
+  QuoteOption,
+  QuoteService,
+} from "@/types/aduanaQuote";
+import { latestRequestTracker } from "@/utils/latestRequest";
+import { hasFailed, request } from "@/utils/request";
+import { sessionBranchId } from "@/utils/sesion";
+import { listActiveQuotePriorities, type QuotePriority } from "@/views/Configuracion/Pricing/quotePriorityApi";
+
+const JSON_HEADERS = { "Content-Type": "application/json" };
+const url = (path: string) => import.meta.env.VITE_URL_MAIN + path;
+const SELLERS_MODULE = 6;
+
+const emptySetup = (): AduanaQuoteSetup => ({ services: [], regimes: [], taxes: [], notes: [], multipliers: [] });
+const emptyHeader = (): QuoteHeader => ({
+  status_id: null,
+  priority_id: null,
+  marketing_id: null,
+  client_id: null,
+  client_name: "",
+  client_phone: "",
+  seller_id: null,
+  pricing_user_id: null,
+  modality_id: null,
+  shipment_id: null,
+  shipment_subtype_id: null,
+  incoterm_id: null,
+  regime_id: null,
+  port_origin_id: null,
+  port_destination_id: null,
+  dangerous_goods: false,
+  goods_description: "",
+  supplier_name: "",
+  supplier_phone: "",
+  supplier_address: "",
+});
+const emptyCargo = (): QuoteCargo => ({
+  containers: [],
+  packages: null,
+  weight_kg: null,
+  volume_m3: null,
+  tariff_lines: 1,
+  fob: null,
+  freight: null,
+  insurance: null,
+});
+const emptyNotes = (): QuoteNotes => ({ MAIN: [], INCLUDES: [], EXCLUDES: [] });
+const today = () => moment().format("YYYY-MM-DD");
+const rowsOf = <Row>(answer: { estadoflag: boolean; data: Row[] }) => (answer.estadoflag ? answer.data : []);
+const sameId = (a: Id | null, b: Id | null) => a !== null && b !== null && String(a) === String(b);
+
+export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
+  const setup = ref<AduanaQuoteSetup>(emptySetup());
+  const marketing = ref<Marketing[]>([]);
+  const statuses = ref<EstadoCotizacion[]>([]);
+  const people = ref<EjecutivoCotizacion[]>([]);
+  const modalities = ref<Modalidad[]>([]);
+  const shipments = ref<TipoCarga[]>([]);
+  const incoterms = ref<Incoterm[]>([]);
+  const containerTypes = ref<TipoContenedor[]>([]);
+  const priorities = ref<QuotePriority[]>([]);
+  const portsOrigin = ref<Puerto[]>([]);
+  const portsDestination = ref<Puerto[]>([]);
+
+  const header = ref<QuoteHeader>(emptyHeader());
+  const cargo = ref<QuoteCargo>(emptyCargo());
+  const services = ref<QuoteService[]>([]);
+  const candidates = ref<CostCandidate[]>([]);
+  const options = ref<QuoteOption[]>([]);
+  const notes = ref<QuoteNotes>(emptyNotes());
+  const notesTouched = ref(false);
+  const loadedRoute = ref<string | null>(null);
+  const loadingCosts = ref(false);
+
+  const shipment = computed(() => shipments.value.find((item) => String(item.id) === String(header.value.shipment_id)) ?? null);
+  const fcl = computed(() => isFcl(shipment.value));
+  const context = computed<LineContext>(() => ({
+    cargo: cargo.value,
+    multipliers: setup.value.multipliers,
+    shipmentId: header.value.shipment_id,
+  }));
+  const goodsTaxes = computed(() => goodsTaxesFor(setup.value.taxes, header.value.modality_id, header.value.regime_id));
+  const routeKey = computed(() => routeKeyOf(header.value, cargo.value, fcl.value));
+  const routeReady = computed(() => header.value.modality_id !== null && header.value.shipment_id !== null);
+
+  const startPortOrigin = latestRequestTracker();
+  const startPortDestination = latestRequestTracker();
+  const startCostRequest = latestRequestTracker();
+
+  const post = <Row>(path: string, data: object = { id_branch: sessionBranchId() }) =>
+    request<Row>({ method: "post", url: url(path), headers: JSON_HEADERS, data });
+
+  function reset() {
+    header.value = emptyHeader();
+    cargo.value = emptyCargo();
+    services.value = [];
+    candidates.value = [];
+    options.value = [];
+    notes.value = emptyNotes();
+    notesTouched.value = false;
+    loadedRoute.value = null;
+  }
+
+  async function loadStatuses() {
+    const answer = await post<EstadoCotizacion>("getQuoteStatus", {});
+    statuses.value = rowsOf(answer);
+    return answer;
+  }
+
+  /** Every catalog the screen needs; the setup answer decides whether the screen can quote. */
+  async function loadCatalogs() {
+    const [setupAnswer, marketingAnswer, , peopleAnswer, modalityAnswer, shipmentAnswer, incotermAnswer, containerAnswer, priorityAnswer] =
+      await Promise.all([
+        request<AduanaQuoteSetup>({ method: "get", url: url("aduana_quote_setup"), headers: JSON_HEADERS }),
+        post<Marketing>("getMarketingList", {}),
+        loadStatuses(),
+        request<EjecutivoCotizacion>({
+          method: "get",
+          url: url("cargar_ejecutivo"),
+          headers: JSON_HEADERS,
+          params: { id_branch: sessionBranchId(), id_module: SELLERS_MODULE },
+        }),
+        post<Modalidad>("getModality"),
+        post<TipoCarga>("getShipment"),
+        post<Incoterm>("getIncoterms"),
+        post<TipoContenedor>("getContainersList"),
+        listActiveQuotePriorities(),
+      ]);
+    setup.value = rowsOf(setupAnswer)[0] ?? emptySetup();
+    marketing.value = rowsOf(marketingAnswer).filter((item) => Number(item.status) === 1);
+    people.value = rowsOf(peopleAnswer);
+    modalities.value = rowsOf(modalityAnswer);
+    shipments.value = rowsOf(shipmentAnswer);
+    incoterms.value = rowsOf(incotermAnswer);
+    containerTypes.value = rowsOf(containerAnswer);
+    priorities.value = rowsOf(priorityAnswer).filter((item) => item.active);
+    if (header.value.status_id === null) {
+      header.value.status_id = statuses.value.find((item) => Number(item.defaultstatus) === 1)?.id ?? null;
+    }
+    if (header.value.regime_id === null) {
+      header.value.regime_id = setup.value.regimes.find((item) => item.is_default)?.id ?? null;
+    }
+    return setupAnswer;
+  }
+
+  async function loadPorts(kind: "origin" | "destination", search: string | null) {
+    const isLatest = (kind === "origin" ? startPortOrigin : startPortDestination)();
+    const target = kind === "origin" ? portsOrigin : portsDestination;
+    const transport = shipment.value?.id_transport;
+    if (!transport) {
+      target.value = [];
+      return;
+    }
+    const answer = await post<Puerto>(kind === "origin" ? "getPortBegin" : "getPortEnd", {
+      id_branch: sessionBranchId(),
+      id_transport: transport,
+      id: kind === "origin" ? header.value.port_origin_id : header.value.port_destination_id,
+      search,
+    });
+    if (isLatest()) target.value = rowsOf(answer);
+  }
+
+  async function loadCosts() {
+    const isLatest = startCostRequest();
+    const key = routeKey.value;
+    const { modality_id, shipment_id, port_origin_id, port_destination_id, regime_id } = header.value;
+    loadingCosts.value = true;
+    const answer = await request<CostCandidate>({
+      method: "get",
+      url: url("aduana_quote_costs"),
+      headers: JSON_HEADERS,
+      params: {
+        modality_id,
+        shipment_id,
+        port_origin_id: port_origin_id ?? undefined,
+        port_destination_id: port_destination_id ?? undefined,
+        regime_id: regime_id ?? undefined,
+        container_ids: fcl.value ? containerIds(cargo.value).join(",") || undefined : undefined,
+      },
+    });
+    if (!isLatest()) return answer;
+    loadingCosts.value = false;
+    if (hasFailed(answer)) return answer;
+    candidates.value = rowsOf(answer);
+    services.value = servicesFromCandidates(candidates.value, services.value);
+    loadedRoute.value = key;
+    return answer;
+  }
+
+  function startCosts() {
+    if (options.value.length) return;
+    options.value = [firstOption(candidates.value, services.value, setup.value.taxes, goodsTaxes.value, today())];
+  }
+
+  function reloadFromCatalog() {
+    options.value = reloadGoodsTaxes(
+      reloadCatalogLines(options.value, candidates.value, services.value, setup.value.taxes),
+      goodsTaxes.value,
+    );
+  }
+
+  function setServiceIncluded(serviceId: Id, included: boolean) {
+    services.value = services.value.map((service) => (sameId(service.service_id, serviceId) ? { ...service, included } : service));
+    options.value = toggleService(options.value, serviceId, included, candidates.value, setup.value.taxes);
+  }
+
+  /** A cost typed by hand turns its service on without loading that service's catalog costs. */
+  function includeService(serviceId: Id) {
+    if (services.value.some((service) => sameId(service.service_id, serviceId))) {
+      services.value = services.value.map((service) => (sameId(service.service_id, serviceId) ? { ...service, included: true } : service));
+      return;
+    }
+    const catalog = setup.value.services.find((service) => sameId(service.id, serviceId));
+    if (!catalog) return;
+    services.value = [...services.value, { service_id: catalog.id, name: catalog.name, position: catalog.position, included: true }].sort(
+      (a, b) => a.position - b.position || a.name.localeCompare(b.name),
+    );
+  }
+
+  function addOption(from: QuoteOption) {
+    const number = Math.max(0, ...options.value.map((option) => option.number)) + 1;
+    options.value = [...options.value, copyOption(from, number, today())];
+  }
+
+  function removeOption(number: number) {
+    options.value = options.value.filter((option) => option.number !== number);
+  }
+
+  function ensureNotes() {
+    if (!notesTouched.value) notes.value = defaultNotes(services.value, setup.value.notes, options.value);
+  }
+
+  function resetNotes() {
+    notesTouched.value = false;
+    ensureNotes();
+  }
+
+  function save(isComplete: boolean) {
+    ensureNotes();
+    return request<{ id: Id; number: number }>({
+      method: "post",
+      url: url("aduana_quotes"),
+      headers: JSON_HEADERS,
+      data: quotePayload(
+        { header: header.value, cargo: cargo.value, services: services.value, options: options.value, notes: notes.value },
+        context.value,
+        { isComplete, isFcl: fcl.value },
+      ),
+    });
+  }
+
+  function list(filters: AduanaQuoteListFilters) {
+    return request<AduanaQuoteListRow>({
+      method: "get",
+      url: url("aduana_quotes"),
+      headers: JSON_HEADERS,
+      params: {
+        from: filters.from ?? undefined,
+        to: filters.to ?? undefined,
+        status_id: filters.status_id ?? undefined,
+        search: filters.search.trim() || undefined,
+        limit: filters.itemsPerPage,
+        offset: (filters.page - 1) * filters.itemsPerPage,
+      },
+    });
+  }
+
+  return {
+    setup,
+    marketing,
+    statuses,
+    people,
+    modalities,
+    shipments,
+    incoterms,
+    containerTypes,
+    priorities,
+    portsOrigin,
+    portsDestination,
+    header,
+    cargo,
+    services,
+    candidates,
+    options,
+    notes,
+    notesTouched,
+    loadedRoute,
+    loadingCosts,
+    shipment,
+    fcl,
+    context,
+    goodsTaxes,
+    routeKey,
+    routeReady,
+    reset,
+    loadStatuses,
+    loadCatalogs,
+    loadPorts,
+    loadCosts,
+    startCosts,
+    reloadFromCatalog,
+    setServiceIncluded,
+    includeService,
+    addOption,
+    removeOption,
+    ensureNotes,
+    resetNotes,
+    save,
+    list,
+  };
+});
