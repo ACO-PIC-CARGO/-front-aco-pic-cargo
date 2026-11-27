@@ -961,6 +961,21 @@ const routes = [
           import("../views/PricingProfit/RegistroProfitPricing.vue"),
       },
       {
+        path: "configuracion/aduanas/costos_predefinidos",
+        name: "customsPredefinedCosts",
+        component: () => import("../views/Configuracion/Aduanas/CustomsPredefinedCosts.vue"),
+      },
+      {
+        path: "configuracion/aduanas/servicios",
+        name: "customsServices",
+        component: () => import("../views/Configuracion/Aduanas/CustomsServices.vue"),
+      },
+      {
+        path: "configuracion/aduanas/regimenes",
+        name: "customsRegimes",
+        component: () => import("../views/Configuracion/Aduanas/CustomsRegimes.vue"),
+      },
+      {
         path: "configuracion/sub_tipo_embarque",
         name: "lstShipmentSubtype",
         component: () => import("../views/Configuracion/Pricing/ShipmentSubtype.vue"),
