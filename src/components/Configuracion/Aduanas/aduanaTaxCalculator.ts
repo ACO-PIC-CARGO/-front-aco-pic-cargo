@@ -105,8 +105,10 @@ export function computeTaxes(
       );
       const rate = toNumber(filled(override.rate) ? override.rate : tax.rate);
       const share = rate / 100;
-      value = Math.max(tax.inclusive ? (base * share) / (1 - share) : base * share, toNumber(tax.minimum));
-      formula = `${rate}%${tax.inclusive ? " por dentro" : ""} × ${MONEY.format(base)} (${baseLabel(tax.base, (id) => codes.get(id) ?? id)})`;
+      const computed = tax.inclusive ? (base * share) / (1 - share) : base * share;
+      const minimum = toNumber(tax.minimum);
+      value = Math.max(computed, minimum);
+      formula = `${rate}%${tax.inclusive ? " por dentro" : ""} × ${MONEY.format(base)} (${baseLabel(tax.base, (id) => codes.get(id) ?? id)})${minimum > computed ? ", mínimo" : ""}`;
     } else if (tax.calc === "FIXED") {
       value = toNumber(tax.amount);
       formula = "Monto fijo";

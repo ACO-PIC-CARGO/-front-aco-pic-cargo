@@ -86,10 +86,27 @@ export const taxPayload = (form: AduanaTaxForm) => {
   };
 };
 
-/** Taxes this one may add to its base: same scope, lower sequence, not itself. */
-export const earlierTaxes = (taxes: AduanaTax[], form: Pick<AduanaTaxForm, "id" | "scope" | "sequence">) =>
+/** Taxes this one may add to its base: same scope, lower sequence, not itself, active unless already chosen. */
+export const earlierTaxes = (
+  taxes: AduanaTax[],
+  form: Pick<AduanaTaxForm, "id" | "scope" | "sequence" | "base_tax_ids">,
+) =>
   taxes.filter(
-    (tax) => tax.scope === form.scope && String(tax.id) !== String(form.id) && tax.sequence < Number(form.sequence ?? 0),
+    (tax) =>
+      tax.scope === form.scope &&
+      String(tax.id) !== String(form.id) &&
+      tax.sequence < Number(form.sequence ?? 0) &&
+      (tax.active || form.base_tax_ids.includes(String(tax.id))),
+  );
+
+/** Goods taxes that load for a direction and regime: a tax with either key empty applies to every value. */
+export const goodsTaxesFor = (taxes: AduanaTax[], modalityId: number | null, regimeId: number | string | null) =>
+  taxes.filter(
+    (tax) =>
+      tax.active &&
+      tax.scope === "GOODS" &&
+      (tax.modality_id === null || String(tax.modality_id) === String(modalityId)) &&
+      (tax.regime_id === null || String(tax.regime_id) === String(regimeId)),
   );
 
 export const suggestedTaxIds = (taxes: AduanaTax[], nature: BillingNature) =>

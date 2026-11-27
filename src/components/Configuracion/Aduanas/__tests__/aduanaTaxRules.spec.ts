@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   earlierTaxes,
   emptyTaxForm,
+  goodsTaxesFor,
   suggestedTaxIds,
   taxPayload,
 } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
@@ -89,6 +90,17 @@ describe("earlierTaxes", () => {
 
     expect(earlierTaxes(taxes, form).map((item) => item.id)).toEqual(["1"]);
   });
+
+  test("hides inactive taxes unless the base already uses them", () => {
+    const taxes = [
+      tax({ id: "1", sequence: 10, scope: "GOODS" }),
+      tax({ id: "5", sequence: 10, scope: "GOODS", active: false }),
+      tax({ id: "6", sequence: 10, scope: "GOODS", active: false }),
+    ];
+    const form = { ...emptyTaxForm(30), scope: "GOODS" as const, base_tax_ids: ["6"] };
+
+    expect(earlierTaxes(taxes, form).map((item) => item.id)).toEqual(["1", "6"]);
+  });
 });
 
 describe("suggestedTaxIds", () => {
@@ -101,5 +113,21 @@ describe("suggestedTaxIds", () => {
     ];
 
     expect(suggestedTaxIds(taxes, "AGENT_FEE")).toEqual(["1"]);
+  });
+});
+
+describe("goodsTaxesFor", () => {
+  test("keeps the active goods taxes whose direction and regime match or are left open", () => {
+    const taxes = [
+      tax({ id: "1", scope: "GOODS", suggested_nature: null }),
+      tax({ id: "2", scope: "GOODS", suggested_nature: null, modality_id: 1 }),
+      tax({ id: "3", scope: "GOODS", suggested_nature: null, modality_id: 2 }),
+      tax({ id: "4", scope: "GOODS", suggested_nature: null, regime_id: "9" }),
+      tax({ id: "5", scope: "GOODS", suggested_nature: null, active: false }),
+      tax({ id: "6", scope: "CONCEPT" }),
+    ];
+
+    expect(goodsTaxesFor(taxes, 1, "7").map((item) => item.id)).toEqual(["1", "2"]);
+    expect(goodsTaxesFor(taxes, 1, "9").map((item) => item.id)).toEqual(["1", "2", "4"]);
   });
 });

@@ -131,15 +131,17 @@ describe("quote overrides", () => {
     percent(3, "IGV", 16, 40, CIF, [1, 2]),
   ];
 
-  test("an edited rate, a manual amount and a switched-off tax all feed the later bases", () => {
-    const results = computeTaxes(
-      peru,
-      { FOB: 10000, FREIGHT: 0, INSURANCE: 0 },
-      { "1": { rate: 15 }, "2": { applied: false }, "3": { manualAmount: 1700 } },
-    );
+  test("an edited rate and a switched-off tax feed the later bases", () => {
+    const results = computeTaxes(peru, { FOB: 10000, FREIGHT: 0, INSURANCE: 0 }, { "1": { rate: 15 }, "2": { applied: false } });
 
-    expect(amounts(results)).toEqual({ ARANCEL: 1500, IPM: 0, IGV: 1700 });
+    expect(amounts(results)).toEqual({ ARANCEL: 1500, IPM: 0, IGV: 1840 });
     expect(results.find((result) => result.code === "IPM")?.applied).toBe(false);
+  });
+
+  test("a manual amount replaces the computed one", () => {
+    const igv = computeTaxes(peru, { FOB: 10000, FREIGHT: 0, INSURANCE: 0 }, { "3": { manualAmount: 1700 } })[2];
+
+    expect(igv).toMatchObject({ amount: 1700, formula: "Monto manual = 1,700.00" });
   });
 
   test("a per-unit quantity can be changed in the quote", () => {
@@ -148,6 +150,24 @@ describe("quote overrides", () => {
     ];
 
     expect(amounts(computeTaxes(taxes, {}, { "1": { quantity: 50 } }))).toEqual({ IEPS: 154 });
+  });
+});
+
+describe("rounding and minimums", () => {
+  test("every amount is rounded to cents before it feeds another base", () => {
+    const taxes = [
+      percent(1, "A1", 0.1004, 10, ["LINE_AMOUNT"]),
+      percent(2, "A2", 0.1004, 20, ["LINE_AMOUNT"]),
+      percent(3, "B", 100, 30, [], [1, 2]),
+    ];
+
+    expect(amounts(computeTaxes(taxes, { LINE_AMOUNT: 1000 }))).toEqual({ A1: 1, A2: 1, B: 2 });
+  });
+
+  test("the formula says when the minimum was charged", () => {
+    const [dta] = computeTaxes([percent(1, "DTA", 0.8, 10, CIF, [], { minimum: 461.61 })], { FOB: 10000, FREIGHT: 0, INSURANCE: 0 });
+
+    expect(dta?.formula).toBe("0.8% × 10,000.00 (CIF), mínimo = 461.61");
   });
 });
 

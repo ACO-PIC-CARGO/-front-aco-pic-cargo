@@ -11,6 +11,7 @@ import {
   calcLabel,
   earlierTaxes,
   emptyTaxForm,
+  goodsTaxesFor,
   taxFormFrom,
 } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
 import { useDialogSave } from "@/composables/useDialogSave";
@@ -98,20 +99,30 @@ const inclusiveRules = [
   (value: boolean) => !value || Number(draft.value.rate) < 100 || "Una tasa por dentro debe ser menor que 100.",
 ];
 
-const simulation = ref({ fob: 9000, freight: 850, insurance: 150, line: 1000 });
+const simulation = ref({
+  fob: 9000,
+  freight: 850,
+  insurance: 150,
+  line: 1000,
+  modality_id: null as number | null,
+  regime_id: null as number | string | null,
+});
 const cif = computed(() => Number(simulation.value.fob) + Number(simulation.value.freight) + Number(simulation.value.insurance));
 const byDefault = (list: AduanaTax[]) =>
   Object.fromEntries(list.map((tax): [string, TaxOverride] => [String(tax.id), { applied: tax.applies_by_default }]));
 const activeOf = (scope: TaxScope) => taxes.value.filter((tax) => tax.active && tax.scope === scope);
+const simulatedGoods = computed(() =>
+  goodsTaxesFor(taxes.value, simulation.value.modality_id, simulation.value.regime_id),
+);
 const goodsResults = computed(() =>
   computeTaxes(
-    activeOf("GOODS"),
+    simulatedGoods.value,
     {
       FOB: Number(simulation.value.fob),
       FREIGHT: Number(simulation.value.freight),
       INSURANCE: Number(simulation.value.insurance),
     },
-    byDefault(activeOf("GOODS")),
+    byDefault(simulatedGoods.value),
   ).filter((result) => result.applied),
 );
 const conceptResults = computed(() =>
@@ -173,7 +184,11 @@ async function remove(tax: AduanaTax) {
   await load();
 }
 
-onMounted(() => Promise.all([load(), pricingStore.listModality.length ? null : pricingStore.getModality()]));
+onMounted(async () => {
+  await Promise.all([load(), pricingStore.listModality.length ? null : pricingStore.getModality()]);
+  simulation.value.modality_id ??= pricingStore.listModality[0]?.id ?? null;
+  simulation.value.regime_id ??= regimes.value.find((regime) => regime.is_default)?.id ?? null;
+});
 </script>
 
 <template>
@@ -284,6 +299,34 @@ onMounted(() => Promise.all([load(), pricingStore.listModality.length ? null : p
       <v-card-subtitle class="px-0 pb-3 text-wrap">
         Prueba los impuestos activos con valores de ejemplo y compáralos con una liquidación real.
       </v-card-subtitle>
+      <v-row density="compact">
+        <v-col
+          cols="12"
+          sm="6"
+        >
+          <v-select
+            id="aduana-tax-sim-modality"
+            v-model="simulation.modality_id"
+            :items="pricingStore.listModality"
+            item-title="name"
+            item-value="id"
+            label="Sentido"
+          />
+        </v-col>
+        <v-col
+          cols="12"
+          sm="6"
+        >
+          <v-select
+            id="aduana-tax-sim-regime"
+            v-model="simulation.regime_id"
+            :items="regimes"
+            item-title="name"
+            item-value="id"
+            label="Régimen"
+          />
+        </v-col>
+      </v-row>
       <v-row density="compact">
         <v-col
           cols="6"
