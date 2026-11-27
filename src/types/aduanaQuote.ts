@@ -1,0 +1,231 @@
+import type { TaxBaseRow } from "@/components/Configuracion/Aduanas/aduanaTaxCalculator";
+import type { AduanaTax, BillingNature, ChargeBasis, TaxCalc, TaxEffect, TaxScope } from "@/types/aduanaCatalog";
+
+/** Postgres bigint ids arrive as strings, ids inside jsonb as numbers: compare them with String(). */
+export type Id = number | string;
+export type Amount = number | string | null;
+export type NoteKind = "MAIN" | "INCLUDES" | "EXCLUDES";
+
+export const NOTE_KINDS: { value: NoteKind; title: string }[] = [
+  { value: "MAIN", title: "Nota principal" },
+  { value: "INCLUDES", title: "Se incluye" },
+  { value: "EXCLUDES", title: "No incluye" },
+];
+
+export interface AduanaNote {
+  id: Id;
+  kind: NoteKind;
+  text: string;
+  position: number;
+  active: boolean;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface AduanaNoteForm {
+  id: Id | null;
+  kind: NoteKind;
+  text: string;
+  position: Amount;
+  active: boolean;
+}
+
+export interface SetupService {
+  id: Id;
+  name: string;
+  position: number;
+}
+
+export interface SetupRegime {
+  id: Id;
+  name: string;
+  is_default: boolean;
+}
+
+export interface QuoteMultiplier {
+  code: string;
+  name: string;
+  id_shipment: Id;
+  id_container: Id | null;
+  valor: Amount;
+}
+
+export interface AduanaQuoteSetup {
+  services: SetupService[];
+  regimes: SetupRegime[];
+  taxes: AduanaTax[];
+  notes: AduanaNote[];
+  multipliers: QuoteMultiplier[];
+}
+
+export interface CostCandidate {
+  id: Id;
+  service_id: Id;
+  service: string;
+  service_position: number;
+  concept: string;
+  billing_nature: BillingNature;
+  provider_id: number | null;
+  provider: string | null;
+  basis: ChargeBasis;
+  multiplier_code: string | null;
+  quantity_unit: string | null;
+  default_quantity: Amount;
+  included_lines: number | null;
+  cost: Amount;
+  sale: Amount;
+  minimum: Amount;
+  use_minimum: boolean;
+  preloaded: boolean;
+  tax_ids: Id[];
+}
+
+/** The engine's input plus what a later phase needs to rebuild the tax without the catalog. */
+export interface QuoteTaxDefinition {
+  id: Id;
+  code: string;
+  name: string;
+  scope: TaxScope;
+  effect: TaxEffect;
+  calc: TaxCalc;
+  rate: Amount;
+  inclusive: boolean;
+  amount: Amount;
+  unit: string | null;
+  default_quantity: Amount;
+  minimum: Amount;
+  sequence: number;
+  rate_editable: boolean;
+  base: TaxBaseRow[];
+}
+
+export interface QuoteTax {
+  key: string;
+  tax_id: Id | null;
+  definition: QuoteTaxDefinition;
+  applied: boolean;
+  rate: Amount;
+  quantity: Amount;
+  manual_amount: Amount;
+}
+
+export interface QuoteLine {
+  key: string;
+  service_id: Id;
+  predefined_cost_id: Id | null;
+  concept: string;
+  billing_nature: BillingNature;
+  provider_id: number | null;
+  provider: string | null;
+  basis: ChargeBasis;
+  multiplier_code: string | null;
+  quantity_unit: string | null;
+  included_lines: number | null;
+  /** Typed only on the QUANTITY basis; the other bases compute it from the cargo. */
+  quantity: Amount;
+  unit_cost: Amount;
+  unit_sale: Amount;
+  minimum: Amount;
+  use_minimum: boolean;
+  taxes: QuoteTax[];
+}
+
+export interface QuoteLineForm {
+  service_id: Id | null;
+  concept: string;
+  billing_nature: BillingNature;
+  provider_id: number | null;
+  basis: ChargeBasis;
+  multiplier_code: string | null;
+  quantity_unit: string;
+  quantity: Amount;
+  included_lines: Amount;
+  unit_cost: Amount;
+  unit_sale: Amount;
+  minimum: Amount;
+  use_minimum: boolean;
+  tax_ids: string[];
+}
+
+export interface QuoteOption {
+  number: number;
+  valid_until: string;
+  transit_days: Amount;
+  selected: boolean;
+  lines: QuoteLine[];
+  goods_taxes: QuoteTax[];
+}
+
+export interface QuoteService {
+  service_id: Id;
+  name: string;
+  position: number;
+  included: boolean;
+}
+
+export interface QuoteContainer {
+  container_id: Id | null;
+  quantity: Amount;
+}
+
+export interface QuoteHeader {
+  status_id: Id | null;
+  priority_id: Id | null;
+  marketing_id: Id | null;
+  client_id: Id | null;
+  client_name: string;
+  client_phone: string;
+  seller_id: Id | null;
+  pricing_user_id: Id | null;
+  modality_id: number | null;
+  shipment_id: Id | null;
+  shipment_subtype_id: Id | null;
+  incoterm_id: Id | null;
+  regime_id: Id | null;
+  port_origin_id: Id | null;
+  port_destination_id: Id | null;
+  dangerous_goods: boolean;
+  goods_description: string;
+  supplier_name: string;
+  supplier_phone: string;
+  supplier_address: string;
+}
+
+export interface QuoteCargo {
+  containers: QuoteContainer[];
+  packages: Amount;
+  weight_kg: Amount;
+  volume_m3: Amount;
+  tariff_lines: Amount;
+  fob: Amount;
+  freight: Amount;
+  insurance: Amount;
+}
+
+export type QuoteNotes = Record<NoteKind, string[]>;
+
+export interface AduanaQuoteListRow {
+  id: Id;
+  number: number;
+  created_on: string;
+  client: string;
+  modality: string;
+  shipment: string;
+  regime: string | null;
+  customs_port: string | null;
+  status: string;
+  priority: string | null;
+  seller: string | null;
+  sale_total: Amount;
+  is_complete: boolean;
+  total_count: Id;
+}
+
+export interface AduanaQuoteListFilters {
+  from: string | null;
+  to: string | null;
+  status_id: Id | null;
+  search: string;
+  page: number;
+  itemsPerPage: number;
+}
