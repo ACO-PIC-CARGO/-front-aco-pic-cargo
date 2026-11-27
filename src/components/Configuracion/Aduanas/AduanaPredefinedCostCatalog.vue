@@ -15,14 +15,14 @@ import {
   saleFollowsCost,
   selectableOptions,
 } from "@/components/Configuracion/Aduanas/aduanaCostRules";
-import { suggestedTaxIds } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
+import { suggestedTaxIds, taxOptionTitle } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
 import { useDialogSave } from "@/composables/useDialogSave";
 import { usePermissions } from "@/composables/usePermissions";
 import { useAduanaCatalogStore } from "@/stores/aduanaCatalog";
 import { usePricingStore } from "@/stores/pricing";
 import { useProveedorStore } from "@/stores/proveedor";
 import { BILLING_NATURES, CHARGE_BASES } from "@/types/aduanaCatalog";
-import type { AduanaCostForm, AduanaPredefinedCost, AduanaTax } from "@/types/aduanaCatalog";
+import type { AduanaCostForm, AduanaPredefinedCost } from "@/types/aduanaCatalog";
 import type { Puerto } from "@/types/cotizacion";
 import { shortDate } from "@/utils/dates";
 import { hasFailed, notifySuccess } from "@/utils/request";
@@ -148,9 +148,10 @@ watch(
 
 async function load() {
   loading.value = true;
-  const [answer] = await Promise.all([store.loadCosts(), store.loadServices(), store.loadRegimes(), store.loadTaxes()]);
+  const answers = await Promise.all([store.loadCosts(), store.loadServices(), store.loadRegimes(), store.loadTaxes()]);
   loading.value = false;
-  if (hasFailed(answer)) Swal.fire({ icon: "error", text: answer.mensaje });
+  const failed = answers.find(hasFailed);
+  if (failed) Swal.fire({ icon: "error", text: failed.mensaje });
 }
 
 async function searchPorts(search: string | null) {
@@ -193,14 +194,15 @@ async function persist() {
 async function openDialog(cost: AduanaPredefinedCost | null) {
   saleEdited.value = cost ? Number(cost.sale) !== Number(cost.cost) : false;
   taxesEdited.value = Boolean(cost);
+  const blank = emptyCostForm(today);
   draft.value = cost
     ? costFormFrom(cost)
     : {
-        ...emptyCostForm(today),
+        ...blank,
         modality_id: modalityFilter.value,
         service_id: serviceFilter.value,
         shipment_id: shipmentFilter.value,
-        tax_ids: suggestedTaxIds(taxes.value, "AGENT_FEE"),
+        tax_ids: suggestedTaxIds(taxes.value, blank.billing_nature),
       };
   portItems.value = cost?.port_id ? [{ id_port: cost.port_id, name: cost.port ?? "" }] : [];
   serverError.value = "";
@@ -603,7 +605,7 @@ onMounted(() =>
                   id="aduana-cost-taxes"
                   v-model="draft.tax_ids"
                   :items="taxOptions"
-                  :item-title="(tax: AduanaTax) => `${tax.code} · ${tax.name}`"
+                  :item-title="taxOptionTitle"
                   item-value="id"
                   label="Impuestos"
                   hint="Impuestos sobre el concepto. Al crear un costo se sugieren según la naturaleza."

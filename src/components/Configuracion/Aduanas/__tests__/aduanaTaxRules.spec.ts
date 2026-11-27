@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest";
 import {
+  amountRule,
   earlierTaxes,
   emptyTaxForm,
   goodsTaxesFor,
+  taxOptionTitle,
   suggestedTaxIds,
   taxPayload,
 } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
@@ -129,5 +131,29 @@ describe("goodsTaxesFor", () => {
 
     expect(goodsTaxesFor(taxes, 1, "7").map((item) => item.id)).toEqual(["1", "2"]);
     expect(goodsTaxesFor(taxes, 1, "9").map((item) => item.id)).toEqual(["1", "2", "4"]);
+  });
+});
+
+describe("minor rules", () => {
+  test("a fixed tax never sends an editable rate", () => {
+    const form = { ...emptyTaxForm(10), calc: "FIXED" as const, amount: "5", rate_editable: true };
+
+    expect(taxPayload(form).rate_editable).toBe(false);
+  });
+
+  test("an inactive tax says so in its option title", () => {
+    expect(taxOptionTitle(tax({ code: "IVA", name: "IVA 16%" }))).toBe("IVA · IVA 16%");
+    expect(taxOptionTitle(tax({ code: "IVA", name: "IVA 16%", active: false }))).toBe("IVA · IVA 16% (inactivo)");
+  });
+
+  test("an amount rule names the empty field, or lets an optional one stay empty", () => {
+    const rate = amountRule("Escribe la tasa del impuesto.");
+    const minimum = amountRule(null);
+
+    expect(rate("")).toBe("Escribe la tasa del impuesto.");
+    expect(rate("-1")).toBe("Escribe un número de 0 o más.");
+    expect(rate("16")).toBe(true);
+    expect(minimum("")).toBe(true);
+    expect(minimum("abc")).toBe("Escribe un número de 0 o más.");
   });
 });

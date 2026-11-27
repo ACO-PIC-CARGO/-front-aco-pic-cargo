@@ -71,7 +71,7 @@ export const taxPayload = (form: AduanaTaxForm) => {
     default_quantity: form.calc === "PER_UNIT" ? toNumber(form.default_quantity) : null,
     minimum: percent ? (toNumber(form.minimum) ?? 0) : 0,
     sequence: toNumber(form.sequence),
-    rate_editable: form.rate_editable,
+    rate_editable: form.calc !== "FIXED" && form.rate_editable,
     applies_by_default: form.applies_by_default,
     suggested_nature: form.scope === "CONCEPT" ? form.suggested_nature : null,
     modality_id: form.scope === "GOODS" ? form.modality_id : null,
@@ -111,6 +111,19 @@ export const goodsTaxesFor = (taxes: AduanaTax[], modalityId: number | null, reg
 
 export const suggestedTaxIds = (taxes: AduanaTax[], nature: BillingNature) =>
   taxes.filter((tax) => tax.active && tax.scope === "CONCEPT" && tax.suggested_nature === nature).map((tax) => String(tax.id));
+
+export const taxOptionTitle = (tax: AduanaTax) => `${tax.code} · ${tax.name}${tax.active ? "" : " (inactivo)"}`;
+
+const AMOUNT = /^(\d+(\.\d*)?|\.\d+)$/;
+
+/** A rule for a 0-or-more number; an empty value gets emptyMessage, or passes when it is null. */
+export const amountRule =
+  (emptyMessage: string | null) =>
+  (value: unknown): true | string => {
+    const text = String(value ?? "").trim();
+    if (text === "") return emptyMessage ?? true;
+    return AMOUNT.test(text) || "Escribe un número de 0 o más.";
+  };
 
 export const calcLabel = (tax: AduanaTax) => {
   if (tax.calc === "PERCENT") return `${Number(tax.rate)}%${tax.inclusive ? " por dentro" : ""}`;

@@ -91,8 +91,10 @@ export const isCurrentOn = (
   day: string,
 ) => cost.active && cost.valid_from <= day && (!cost.valid_to || cost.valid_to >= day);
 
-export const selectableOptions = <T extends { id: number; active: boolean }>(items: T[], currentId: number | null) =>
-  items.filter((item) => item.active || item.id === currentId);
+export const selectableOptions = <T extends { id: number | string; active: boolean }>(
+  items: T[],
+  currentId: number | string | null,
+) => items.filter((item) => item.active || (currentId !== null && String(item.id) === String(currentId)));
 
 /** Compares the ISO values; FormatFecha hands its rules the display label (15/DIC/2026), which does not sort. */
 export const endDateRule = (validFrom: string | null, validTo: string | null): true | string =>

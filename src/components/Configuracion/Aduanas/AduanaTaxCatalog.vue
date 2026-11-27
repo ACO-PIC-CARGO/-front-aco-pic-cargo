@@ -3,16 +3,18 @@ import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef } from "
 import { storeToRefs } from "pinia";
 import { useDisplay } from "vuetify";
 import Swal from "sweetalert2";
-import { nonNegativeAmount } from "@/components/Configuracion/Pricing/amountRule";
+import { selectableOptions } from "@/components/Configuracion/Aduanas/aduanaCostRules";
 import { baseLabel, computeTaxes, sumTaxes } from "@/components/Configuracion/Aduanas/aduanaTaxCalculator";
 import type { TaxOverride } from "@/components/Configuracion/Aduanas/aduanaTaxCalculator";
 import {
   allowedComponents,
+  amountRule,
   calcLabel,
   earlierTaxes,
   emptyTaxForm,
   goodsTaxesFor,
   taxFormFrom,
+  taxOptionTitle,
 } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
 import { useDialogSave } from "@/composables/useDialogSave";
 import { usePermissions } from "@/composables/usePermissions";
@@ -88,7 +90,10 @@ const codeRules = [
   (value: string) => CODE.test(value.trim()) || "El código admite letras, números y guion bajo, hasta 20 caracteres.",
 ];
 const nameRules = required("Escribe el nombre del impuesto.");
-const amountRules = [nonNegativeAmount];
+const rateRules = [amountRule("Escribe la tasa del impuesto.")];
+const amountRules = [amountRule("Escribe el monto del impuesto.")];
+const minimumRules = [amountRule(null)];
+const regimeOptions = computed(() => selectableOptions(regimes.value, draft.value.regime_id));
 const unitRules = required("Escribe la unidad, por ejemplo litro o par.");
 const quantityRules = [(value: unknown) => Number(value) > 0 || "La cantidad por defecto debe ser mayor que cero."];
 const sequenceRules = [
@@ -134,9 +139,9 @@ const money = (value: number) => value.toLocaleString("en-US", { minimumFraction
 
 async function load() {
   loading.value = true;
-  const [answer] = await Promise.all([store.loadTaxes(), store.loadRegimes()]);
+  const failed = (await Promise.all([store.loadTaxes(), store.loadRegimes()])).find(hasFailed);
   loading.value = false;
-  if (hasFailed(answer)) Swal.fire({ icon: "error", text: answer.mensaje });
+  if (failed) Swal.fire({ icon: "error", text: failed.mensaje });
 }
 
 async function persist() {
@@ -532,7 +537,7 @@ onMounted(async () => {
                     type="number"
                     min="0"
                     suffix="%"
-                    :rules="amountRules"
+                    :rules="rateRules"
                   />
                 </v-col>
                 <v-col
@@ -546,7 +551,7 @@ onMounted(async () => {
                     type="number"
                     min="0"
                     prefix="$"
-                    :rules="amountRules"
+                    :rules="minimumRules"
                   />
                 </v-col>
                 <v-col
@@ -628,7 +633,7 @@ onMounted(async () => {
                   id="aduana-tax-base-taxes"
                   v-model="draft.base_tax_ids"
                   :items="earlierOptions"
-                  :item-title="(tax: AduanaTax) => `${tax.code} · ${tax.name}`"
+                  :item-title="taxOptionTitle"
                   item-value="id"
                   label="Más estos impuestos"
                   hint="Solo impuestos del mismo ámbito con una secuencia menor."
@@ -699,7 +704,7 @@ onMounted(async () => {
                   <v-select
                     id="aduana-tax-regime"
                     v-model="draft.regime_id"
-                    :items="regimes"
+                    :items="regimeOptions"
                     item-title="name"
                     item-value="id"
                     label="Régimen"
@@ -710,6 +715,7 @@ onMounted(async () => {
                 </v-col>
               </template>
               <v-col
+                v-if="draft.calc !== 'FIXED'"
                 cols="12"
                 sm="4"
               >
