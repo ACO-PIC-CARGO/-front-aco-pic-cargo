@@ -13,6 +13,7 @@ import type {
   AduanaTax,
   AduanaTaxForm,
 } from "@/types/aduanaCatalog";
+import type { AduanaNote, AduanaNoteForm, Id } from "@/types/aduanaQuote";
 import { request } from "@/utils/request";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
@@ -29,6 +30,7 @@ export const useAduanaCatalogStore = defineStore("aduanaCatalog", () => {
   const costs = ref<AduanaPredefinedCost[]>([]);
   const multiplierCodes = ref<AduanaMultiplierCode[]>([]);
   const taxes = ref<AduanaTax[]>([]);
+  const notes = ref<AduanaNote[]>([]);
 
   async function loadServices() {
     const answer = await request<AduanaService>({ method: "get", url: url("aduana_catalog_services"), headers: JSON_HEADERS });
@@ -84,7 +86,26 @@ export const useAduanaCatalogStore = defineStore("aduanaCatalog", () => {
 
   const saveCost = (form: AduanaCostForm) => saveTo("aduana_predefined_costs", form.id, costPayload(form));
 
+  async function loadNotes() {
+    const answer = await request<AduanaNote>({ method: "get", url: url("aduana_catalog_notes"), headers: JSON_HEADERS });
+    notes.value = answer.estadoflag ? answer.data : [];
+    return answer;
+  }
+
+  const saveNote = (form: AduanaNoteForm) =>
+    saveTo("aduana_catalog_notes", form.id, {
+      kind: form.kind,
+      text: form.text,
+      position: Number(form.position ?? 0),
+      active: form.active,
+    });
+  const removeNote = (id: Id) => request({ method: "delete", url: url(`aduana_catalog_notes/${id}`), headers: JSON_HEADERS });
+
   return {
+    notes,
+    loadNotes,
+    saveNote,
+    removeNote,
     services,
     regimes,
     costs,
