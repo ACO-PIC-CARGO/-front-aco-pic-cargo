@@ -19,10 +19,10 @@ const TABS: { valor: TabBandejaSolicitudPago; titulo: string; icono: string; col
   { valor: "REC", titulo: "Rechazadas", icono: "mdi-close-circle-outline", color: "error" },
   { valor: "HIS", titulo: "Histórico", icono: "mdi-history", color: "grey-darken-1" },
   // 4.ª pestaña: pasaron las validaciones y solo falta registrarlas en Bancos
-  // 4.ª pestaña "Pendiente por Registrar en banco" (PPG): oculta por ahora (la bandeja la sigue soportando)
-  // { valor: "PPG", titulo: "Pendiente por Registrar en banco", icono: "mdi-cash-clock", color: "warning" },
+  { valor: "PPG", titulo: "Pendiente por Registrar en banco", icono: "mdi-cash-clock", color: "warning" },
   // 5.ª pestaña: ya pasaron por Bancos (salida / ingreso registrado)
-  { valor: "PAG", titulo: "Solicitudes Pagadas", icono: "mdi-cash-check", color: "success" },
+  // "Solicitudes Pagadas" (PAG): oculta por ahora (la bandeja la sigue soportando)
+  // { valor: "PAG", titulo: "Solicitudes Pagadas", icono: "mdi-cash-check", color: "success" },
 ];
 
 // Al entrar se cargan las cuatro pestañas. Cualquier acción (aprobar, rechazar, editar, eliminar,

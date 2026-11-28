@@ -140,6 +140,12 @@ function recargarCostos() {
 
 function actualizarCostoTransporte(idTown: unknown) {
   const { datosPrincipales } = pricingStore;
+  // El tarifario de transporte solo aplica a LCL; FCL / Aéreo conservan el costo predefinido.
+  const tipoCarga = datosPrincipales.idtipocarga;
+  const idTipoCarga = typeof tipoCarga === "object" ? tipoCarga?.id : tipoCarga;
+  const esLCL =
+    pricingStore.listShipment.find((v) => v.id == idTipoCarga)?.code === "LCL";
+  if (!esLCL) return;
   const opcionTransporte = datosPrincipales.esindividualflag
     ? 1
     : datosPrincipales.esgrupalflag

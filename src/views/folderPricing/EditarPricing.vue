@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  computed,
   defineAsyncComponent,
   onBeforeUnmount,
   onMounted,
@@ -43,7 +44,13 @@ const QuoteClientHistoryPanel = defineAsyncComponent(
     )
 );
 
+// Reused by the "Solicitud de Operaciones" view: it passes the quote and skips the approved-quote prompt,
+// because saving there registers a new quote instead of editing this one.
+const props = defineProps<{ quoteId?: number | null; operationsUpdate?: boolean }>();
+const emit = defineEmits<{ loaded: [] }>();
+
 const route = useRoute();
+const quoteId = computed(() => props.quoteId ?? (Number(route.params.id) || null));
 const appStore = useAppStore();
 const pricingStore = usePricingStore();
 const calculadorasStore = useCalculadorasStore();
@@ -79,7 +86,7 @@ onMounted(async () => {
   let quoteProblem: string | null = null;
   try {
     [quoteProblem] = await Promise.all([
-      pricingStore.getQuote({ id: route.params.id as string }),
+      pricingStore.getQuote({ id: quoteId.value! }),
       pricingStore.getShipment(),
     ]);
   } finally {
@@ -89,7 +96,7 @@ onMounted(async () => {
     await returnToQuoteList(quoteProblem);
     return;
   }
-  if (isApprovedQuote({ aprobadoflag: pricingStore.aprobadoflag })) {
+  if (!props.operationsUpdate && isApprovedQuote({ aprobadoflag: pricingStore.aprobadoflag })) {
     const admin = await askAdminCredentials(
       "Esta cotización ya está aprobada. Para editarla, escribe el usuario y la clave de un administrador. Al guardar quedará pendiente de aprobar otra vez.",
       PERMISOS_AUTORIZA.pricingEditar
@@ -101,7 +108,9 @@ onMounted(async () => {
     pricingStore.approvedEditAdmin = admin;
   }
 
-  appStore.mainTitle = `EDITAR  COTIZACIÓN - ${pricingStore.nro_quote}`;
+  appStore.mainTitle = props.operationsUpdate
+    ? `SOLICITUD DE OPERACIONES - COTIZACIÓN ${pricingStore.nro_quote}`
+    : `EDITAR  COTIZACIÓN - ${pricingStore.nro_quote}`;
 
   const idTransport = pricingStore.listShipment.find(
     (v) => v.id == pricingStore.datosPrincipales.idtipocarga
@@ -187,6 +196,7 @@ onMounted(async () => {
   }
 
   pricingStore.actualizarComparativa = !pricingStore.actualizarComparativa;
+  emit("loaded");
 });
 
 async function recargar() {
@@ -623,7 +633,7 @@ function irANotas() {
               />
               <ImportantNoteField
                 class="mt-4"
-                :quote-id="Number(route.params.id) || null"
+                :quote-id="quoteId"
               />
             </v-col>
           </v-row>
@@ -664,7 +674,7 @@ function irANotas() {
       </v-stepper-window>
     </v-stepper>
     <BottomBarsSpacer />
-    <InternalCommunicationBar :quote-id="Number(route.params.id) || null" />
+    <InternalCommunicationBar :quote-id="quoteId" />
     <QuoteClientHistoryPanel
       :client-id="pricingStore.datosPrincipales.id_entitie"
     />

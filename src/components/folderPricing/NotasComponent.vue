@@ -4,6 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import { useAppStore } from "@/stores/app";
 import Swal from "sweetalert2";
 import { getNombreCotizacion, usePricingStore } from "@/stores/pricing";
+import { OPERATIONS_UPDATE_ROUTE, useQuoteUpdateRequestStore } from "@/stores/quoteUpdateRequest";
 import { usePermissions } from "@/composables/usePermissions";
 import { FOLDER_NOT_CREATED, blockedQuoteSave, defaultQuoteStatus } from "@/components/folderPricing/quoteRules";
 import type {
@@ -200,6 +201,9 @@ async function anidarNota() {
 
 async function guardarCotizacion() {
   if (route.name == "editQuote") return pricingStore.updateQuote();
+  if (route.name == OPERATIONS_UPDATE_ROUTE) {
+    return useQuoteUpdateRequestStore().saveFromOperations(Number(route.params.requestId));
+  }
   const respuesta = await pricingStore.registrarQuote({ fullflag: true });
   if (!respuesta.estadoflag) {
     Swal.fire({ icon: "error", title: "No se guardó la cotización", text: respuesta.mensaje });
@@ -279,10 +283,13 @@ async function generar({ validarTipoReporte = true }: { validarTipoReporte?: boo
       }
 
       // 4. Redirección final
-      const destino = {
-        name: "verQuote",
-        params: { id: pricingStore.id },
-      };
+      const destino =
+        name == OPERATIONS_UPDATE_ROUTE
+          ? { name: "lstQuote", query: { tab: "operations" } }
+          : {
+              name: "verQuote",
+              params: { id: pricingStore.id },
+            };
       if (
         router.resolve(destino).fullPath !==
         route.fullPath

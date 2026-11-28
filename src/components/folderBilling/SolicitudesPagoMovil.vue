@@ -4,7 +4,13 @@ import ExpedienteVarios from "@/components/folderRequests/ExpedienteVarios.vue";
 import SolicitudOrigenNota from "@/components/comun/SolicitudOrigenNota.vue";
 // Vista móvil de solicitudes de pago: grupos por estado (se pliegan) y tarjetas que se despliegan.
 // La usan Control de Gastos > Pagos Pendientes y Bancos > Solicitudes de Pago (cada pestaña).
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
+import { useSolicitudesMasterStore } from "@/stores/solicitudesMaster";
+import { usePermissions } from "@/composables/usePermissions";
+import { filasPorSoporte } from "@/composables/useSolicitudCobro";
+import ConfirmarCobroDialog from "./ConfirmarCobroDialog.vue";
+import type { SolicitudConfirmar } from "./ConfirmarCobroDialog.vue";
+import SolicitudCobroVerDialog from "./SolicitudCobroVerDialog.vue";
 import Swal from "sweetalert2";
 import { tienePerfilRevision } from "@/composables/useRevisionSolicitudPago";
 import type { AreaRevision } from "@/composables/useRevisionSolicitudPago";
@@ -20,6 +26,7 @@ export interface SolicitudPagoMovilItem extends SolicitudPagoAccion {
   expediente: string;
   codigo_estado: string;
   estado: string;
+  id_master?: number | null;
   banco: string | null;
   beneficiario?: string | null;
   tipopago: string | null;
@@ -191,6 +198,51 @@ async function copiar(texto: string | null) {
 // celular: el soporte se ve en un modal (imagen o visor PDF); en la web, otra pestaña
 function abrir(url: string | null | undefined) {
   abrirArchivo(url);
+}
+
+// ---------- Pago del cliente (solicitudes de cobro del expediente) ----------
+// "Ver Pago del Cliente" y "Confirmar Ingresos" funcionan igual que en Ingresos pendientes por confirmar
+const solicitudesMaster = useSolicitudesMasterStore();
+const { can } = usePermissions();
+const puedeConfirmarCobro = computed(() => can("ingresosPendientesConfirmar", "MODIFICAR") || can("listControlGastos", "MODIFICAR"));
+const mastersCobro = computed(() =>
+  [...new Set(props.items.filter((s) => !s.multiexpedienteflag && Number(s.id_master) > 0).map((s) => Number(s.id_master)))].join(","));
+watch(mastersCobro, (ids) => {
+  ids.split(",").filter(Boolean).forEach((id) => void solicitudesMaster.asegurarCobros(Number(id)));
+}, { immediate: true });
+const cobrosDe = (s: SolicitudPagoMovilItem) =>
+  s.multiexpedienteflag || !s.id_master
+    ? []
+    : (solicitudesMaster.cobros[Number(s.id_master)] ?? []).filter((c) => !["ELIMINADA", "RECHAZADA", "BORRADOR"].includes(c.codigo_estado));
+// la solicitud de cobro a mostrar: la pendiente por confirmar primero, luego la que tiene voucher
+const cobroDe = (s: SolicitudPagoMovilItem) => {
+  const lista = cobrosDe(s);
+  return lista.find((c) => c.codigo_estado === "LISTO") ?? lista.find((c) => c.voucher_path) ?? lista[0];
+};
+// el pago (soporte) pendiente por confirmar, como la fila de Ingresos pendientes por confirmar
+const pagoPorConfirmar = (s: SolicitudPagoMovilItem) =>
+  filasPorSoporte(cobrosDe(s)).find((f) => f.codigo_estado === "LISTO" && !f.soporte_confirmacion_path);
+
+const dialogPagoCliente = ref(false);
+const codigoPagoCliente = ref<string | null>(null);
+function verPagoCliente(s: SolicitudPagoMovilItem) {
+  const cobro = cobroDe(s);
+  if (!cobro) return;
+  codigoPagoCliente.value = cobro.codigo;
+  dialogPagoCliente.value = true;
+}
+const dialogConfirmarCobro = ref(false);
+const cobroConfirmar = ref<SolicitudConfirmar | null>(null);
+const masterConfirmar = ref<number | null>(null);
+function confirmarIngreso(s: SolicitudPagoMovilItem) {
+  const fila = pagoPorConfirmar(s);
+  if (!fila) return;
+  cobroConfirmar.value = fila;
+  masterConfirmar.value = Number(s.id_master);
+  dialogConfirmarCobro.value = true;
+}
+function cobroConfirmado() {
+  if (masterConfirmar.value) void solicitudesMaster.cargarCobros(masterConfirmar.value);
 }
 </script>
 
@@ -380,8 +432,39 @@ function abrir(url: string | null | undefined) {
                     </v-btn>
                   </div>
 
+                  <!-- pago del cliente: mismos botones que Ingresos pendientes por confirmar -->
                   <div
-                    v-if="s.cliente_pago"
+                    v-if="cobroDe(s)"
+                    class="mov__clibtns"
+                  >
+                    <button
+                      type="button"
+                      class="mov__clibtn mov__clibtn--ver"
+                      data-modo-ver="permitido"
+                      @click="verPagoCliente(s)"
+                    >
+                      <v-icon size="30">
+                        mdi-cash-sync
+                      </v-icon>
+                      <span class="mov__clibtnsep" />
+                      <span>Ver Pago del Cliente</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="mov__clibtn mov__clibtn--ok"
+                      :disabled="!pagoPorConfirmar(s) || !puedeConfirmarCobro"
+                      :title="pagoPorConfirmar(s) ? 'Confirmar el ingreso del pago del cliente' : 'No hay pagos del cliente pendientes por confirmar'"
+                      @click="confirmarIngreso(s)"
+                    >
+                      <v-icon size="30">
+                        mdi-check-circle
+                      </v-icon>
+                      <span class="mov__clibtnsep" />
+                      <span>Confirmar Ingresos</span>
+                    </button>
+                  </div>
+                  <div
+                    v-else-if="s.cliente_pago"
                     class="mov__xcenter"
                   >
                     <span
@@ -852,10 +935,55 @@ function abrir(url: string | null | undefined) {
         </div>
       </v-expand-transition>
     </div>
+    <SolicitudCobroVerDialog
+      v-model="dialogPagoCliente"
+      :codigo="codigoPagoCliente"
+      tab-inicial="voucher"
+    />
+    <ConfirmarCobroDialog
+      v-model="dialogConfirmarCobro"
+      :solicitud="cobroConfirmar"
+      @guardado="cobroConfirmado"
+    />
   </div>
 </template>
 
 <style scoped>
+/* pago del cliente: "Ver Pago del Cliente" (azul) y "Confirmar Ingresos" (verde) */
+.mov__clibtns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.mov__clibtn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  color: #fff;
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1.15;
+  text-align: left;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+}
+.mov__clibtn--ver {
+  background: linear-gradient(180deg, #1d6fe8, #0b4fc4);
+}
+.mov__clibtn--ok {
+  background: linear-gradient(180deg, #16a34a, #0d7f36);
+}
+.mov__clibtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.mov__clibtnsep {
+  align-self: stretch;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.55);
+}
 .mov {
   --sp-primary: #1e3a8a;
   --sp-accent: #1e5bd8;

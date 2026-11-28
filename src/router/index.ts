@@ -525,6 +525,12 @@ const routes = [
         component: () => import("../views/folderPricing/EditarPricing.vue"),
       },
       {
+        path: "folderPricing/operacionesQuote/:requestId",
+        name: "operacionesQuote",
+        meta: { menuRoute: "lstQuote" },
+        component: () => import("../views/folderPricing/OperacionesQuote.vue"),
+      },
+      {
         path: "folterCargaMasiva/carga_calculadora",
         name: "cargaMasivaCalc",
         component: () =>

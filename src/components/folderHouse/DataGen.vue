@@ -15,6 +15,7 @@ import { generateIdempotencyKey } from "@/utils/idempotencia";
 import { usePermissions } from "@/composables/usePermissions";
 import type { BegEndHouseRaiz, TipoEmbarqueRaiz } from "@/types/app";
 import { isoFromDayMonthYear } from "@/components/HouseFile/houseEditForm";
+import HouseQuoteHistoryLink from "@/components/HouseFile/HouseQuoteHistoryLink.vue";
 
 const SAVE_ERROR = "No pudimos guardar los cambios del house. Revisa tu conexión e intenta de nuevo.";
 
@@ -736,7 +737,9 @@ onMounted(async () => {
           @update:model-value="asignarDatos()"
           clearable
           :disabled="bloquearQuote || !canAssociateQuote"
+          hide-details
         />
+        <HouseQuoteHistoryLink :house-id="Number(route.params.id) || null" />
       </v-col>
       <v-col
         cols="12"

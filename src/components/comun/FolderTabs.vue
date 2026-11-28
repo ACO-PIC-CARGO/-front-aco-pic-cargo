@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="T extends string | number">
-defineProps<{ items: { value: T; title: string; subtitle?: string; icon?: string }[] }>();
+defineProps<{ items: { value: T; title: string; subtitle?: string; icon?: string; badge?: number; color?: string }[] }>();
 
 const selected = defineModel<T>({ required: true });
 </script>
@@ -18,6 +18,7 @@ const selected = defineModel<T>({ required: true });
         :value="item.value"
         :ripple="false"
         class="folder-tabs__tab"
+        :style="item.color ? { '--folder-tabs-active': item.color } : undefined"
       >
         <v-icon
           v-if="item.icon"
@@ -32,6 +33,11 @@ const selected = defineModel<T>({ required: true });
             class="folder-tabs__subtitle"
           >{{ item.subtitle }}</span>
         </span>
+        <span
+          v-if="item.badge"
+          class="folder-tabs__badge"
+          :aria-label="`${item.badge} pendientes`"
+        >{{ item.badge }}</span>
       </v-tab>
     </v-tabs>
   </div>
@@ -130,6 +136,22 @@ const selected = defineModel<T>({ required: true });
   font-size: 12px;
   font-weight: 500;
   color: var(--folder-tabs-muted);
+}
+
+.folder-tabs__badge {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: #e53935;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
 }
 
 .folder-tabs__tab.v-tab--selected {
