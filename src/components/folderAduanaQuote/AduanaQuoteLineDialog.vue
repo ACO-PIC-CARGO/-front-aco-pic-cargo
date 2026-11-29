@@ -87,6 +87,7 @@ async function submit() {
                 :items="setup.services"
                 item-title="name"
                 item-value="id"
+                :value-comparator="(a, b) => String(a) === String(b)"
                 label="Servicio"
                 :rules="required('Elige el servicio.')"
               />

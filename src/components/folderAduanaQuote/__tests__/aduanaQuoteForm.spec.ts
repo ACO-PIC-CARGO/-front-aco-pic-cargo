@@ -171,6 +171,20 @@ describe("editing", () => {
     expect(field!.querySelector("input")!.readOnly).toBe(true);
   });
 
+  test("a cost loaded from the catalog, whose service id arrives as text, names its service when edited", async () => {
+    const quote = editable();
+    quote.options.flatMap((option) => option.lines).forEach((line) => (line.service_id = "1"));
+    await open(quote);
+    await openStep("Costos de la Cotización");
+    await openPanels();
+
+    every<HTMLElement>('[aria-label^="Editar costo"]')[0]!.click();
+    await flushPromises();
+
+    const service = every<HTMLElement>(".v-dialog .v-select").find((field) => field.querySelector("label")?.textContent === "Servicio");
+    expect(service!.querySelector(".v-select__selection")!.textContent).toBe("Despacho");
+  });
+
   test("a complete quote offers no way back to a draft", async () => {
     await open(editable());
 
