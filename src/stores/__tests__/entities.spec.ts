@@ -388,9 +388,9 @@ describe("entities store", () => {
     expect(router.push).toHaveBeenCalledWith({ name: "listProveedor" });
   });
 
-  test("guardarProveedor from a quote screen saves without any dialog", async () => {
+  test.each(["editQuote", "aduanaQuoteNew"])("guardarProveedor from %s saves without leaving the quote", async (route) => {
     respond({ registrar_proveedor: accepted([{ id_entitie: 40 }]) });
-    currentRoute.value.name = "editQuote";
+    currentRoute.value.name = route;
 
     await useEntitiesStore().guardarProveedor();
     await flushPromises();
