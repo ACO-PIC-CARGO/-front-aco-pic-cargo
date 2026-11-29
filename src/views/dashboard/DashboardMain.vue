@@ -58,6 +58,7 @@ import type {
 } from "@/types/entidades";
 import type { SucursalSesion, UsuarioSesion } from "@/types/sesion";
 import { useAduanaStore } from "@/stores/aduana";
+import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import { useHousesStore } from "@/stores/houses";
 import { useFilesStore } from "@/stores/files";
 import { usePermissions } from "@/composables/usePermissions";
@@ -74,6 +75,7 @@ const appStore = useAppStore();
 const filesStore = useFilesStore();
 const housesStore = useHousesStore();
 const aduanaStore = useAduanaStore();
+const aduanaQuoteStore = useAduanaQuoteStore();
 const pricingStore = usePricingStore();
 const townStore = useTownStore();
 const calculadorasStore = useCalculadorasStore();
@@ -805,6 +807,9 @@ function colorBar() {
   if (Url.includes(getNameUrl())) {
     color = obtenerTipoAlert();
   }
+  if (getNameUrl() === "aduanaQuoteNew") {
+    color = aduanaQuoteStore.barColor;
+  }
   return color;
 }
 function ira(ruta: string, id: string | string[] | undefined) {
@@ -1480,6 +1485,8 @@ watch(idRole, async () => {
       </b>
       <!-- QUOTE -->
       <v-spacer />
+
+      <div id="quote-bar-slot" style="display: contents" />
 
       <!-- nuevo -->
       <label class="monto monto--profit" v-if="getNameUrl() == 'newQuote'">

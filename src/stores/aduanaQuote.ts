@@ -3,9 +3,11 @@ import { computed, ref } from "vue";
 import moment from "moment";
 import { goodsTaxesFor } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
 import { isFcl } from "@/components/folderAduanaQuote/aduanaQuoteCargo";
+import { profitColor } from "@/components/folderAduanaQuote/aduanaQuoteFormat";
 import {
   copyOption,
   firstOption,
+  optionTotals,
   reloadCatalogLines,
   reloadGoodsTaxes,
   servicesFromCandidates,
@@ -34,7 +36,7 @@ import type {
 } from "@/types/aduanaQuote";
 import { latestRequestTracker } from "@/utils/latestRequest";
 import { hasFailed, request, rowsOf } from "@/utils/request";
-import { sessionBranchId } from "@/utils/sesion";
+import { sessionBranchId, sessionUser } from "@/utils/sesion";
 import { listActiveQuotePriorities, type QuotePriority } from "@/views/Configuracion/Pricing/quotePriorityApi";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
@@ -58,7 +60,7 @@ const emptyHeader = (): QuoteHeader => ({
   regime_id: null,
   port_origin_id: null,
   port_destination_id: null,
-  dangerous_goods: false,
+  dangerous_goods: null,
   goods_description: "",
   supplier_name: "",
   supplier_phone: "",
@@ -102,6 +104,9 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   const notesBase = ref("");
   const loadedRoute = ref<string | null>(null);
   const loadingCosts = ref(false);
+  const currentNumber = ref(1);
+  /** The client sale view, which only shows the options marked as used. */
+  const selling = ref(false);
   let pendingSync: Promise<string | null> | null = null;
   let pendingSave: Promise<ApiResponse<{ id: Id; number: number }[]>> | null = null;
 
@@ -113,6 +118,13 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     shipmentId: header.value.shipment_id,
   }));
   const goodsTaxes = computed(() => goodsTaxesFor(setup.value.taxes, header.value.modality_id, header.value.regime_id));
+  const usedOptions = computed(() => options.value.filter((option) => option.selected));
+  const currentOption = computed(() => {
+    const shown = selling.value ? usedOptions.value : options.value;
+    return shown.find((option) => option.number === currentNumber.value) ?? shown[0] ?? null;
+  });
+  const currentTotals = computed(() => (currentOption.value ? optionTotals(currentOption.value, context.value) : null));
+  const barColor = computed(() => profitColor(currentTotals.value?.profit ?? 0));
   const routeKey = computed(() => routeKeyOf(header.value, cargo.value, fcl.value));
   const routeReady = computed(() => header.value.modality_id !== null && header.value.shipment_id !== null);
   const notesOutdated = computed(
@@ -137,6 +149,8 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     notesTouched.value = false;
     notesBase.value = "";
     loadedRoute.value = null;
+    currentNumber.value = 1;
+    selling.value = false;
   }
 
   async function loadStatuses() {
@@ -175,6 +189,9 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     priorities.value = rowsOf(priorityAnswer).filter((item) => item.active);
     if (header.value.status_id === null) {
       header.value.status_id = statuses.value.find((item) => Number(item.defaultstatus) === 1)?.id ?? null;
+    }
+    if (header.value.seller_id === null) {
+      header.value.seller_id = people.value.find((person) => String(person.id) === String(sessionUser().id))?.id ?? null;
     }
     if (header.value.regime_id === null) {
       header.value.regime_id = setup.value.regimes.find((item) => item.is_default)?.id ?? null;
@@ -277,7 +294,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     }
     const catalog = setup.value.services.find((service) => sameId(service.id, serviceId));
     if (!catalog) return;
-    services.value = [...services.value, { service_id: catalog.id, name: catalog.name, position: catalog.position, included: true, by_user: true }].sort(
+    services.value = [...services.value, { service_id: catalog.id, name: catalog.name, position: catalog.position, included: true, by_user: true, added: true }].sort(
       (a, b) => a.position - b.position || a.name.localeCompare(b.name),
     );
   }
@@ -285,10 +302,14 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   function addOption(from: QuoteOption) {
     const number = Math.max(0, ...options.value.map((option) => option.number)) + 1;
     options.value = [...options.value, copyOption(from, number, today())];
+    currentNumber.value = number;
   }
 
   function removeOption(number: number) {
     options.value = withoutOption(options.value, number);
+    if (currentNumber.value === number) {
+      currentNumber.value = Math.max(0, ...options.value.map((option) => option.number).filter((other) => other < number));
+    }
   }
 
   function ensureNotes() {
@@ -358,6 +379,12 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     notesOutdated,
     loadedRoute,
     loadingCosts,
+    currentNumber,
+    selling,
+    usedOptions,
+    currentOption,
+    currentTotals,
+    barColor,
     shipment,
     fcl,
     context,

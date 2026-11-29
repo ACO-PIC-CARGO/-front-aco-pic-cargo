@@ -21,6 +21,15 @@ export interface LineContext {
   shipmentId: Id | null;
 }
 
+export interface OptionSection {
+  service: QuoteService;
+  lines: QuoteLine[];
+  /** Catalog concepts that are not preloaded and the option does not have yet. */
+  optional: CostCandidate[];
+  cost: number;
+  sale: number;
+}
+
 export interface OptionTotals {
   cost: number;
   sale: number;
@@ -128,8 +137,8 @@ export const serviceLineCount = (options: QuoteOption[], serviceId: Id) =>
   options.reduce((total, option) => total + option.lines.filter((line) => sameId(line.service_id, serviceId)).length, 0);
 
 /**
- * The route's services, plus the ones off the route that still have costs. A service with costs is always checked;
- * the rest keep the user's choice or are checked when they preload costs.
+ * The route's services, plus the ones off the route that still have costs or were added by hand. A service with costs
+ * is always checked; the rest keep the user's choice or are checked when they preload costs.
  */
 export const servicesFromCandidates = (
   candidates: CostCandidate[],
@@ -152,7 +161,9 @@ export const servicesFromCandidates = (
     return { ...chosen, included: chosen.included || serviceLineCount(options, service.service_id) > 0 };
   });
   const offRoute = previous.filter(
-    (service) => !found.has(String(service.service_id)) && serviceLineCount(options, service.service_id) > 0,
+    (service) =>
+      !found.has(String(service.service_id)) &&
+      ((service.added && service.included) || serviceLineCount(options, service.service_id) > 0),
   );
   return [...fromRoute, ...offRoute].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name));
 };
@@ -162,11 +173,12 @@ export const servicesWithLines = (services: QuoteService[], options: QuoteOption
     service.by_user ? service : { ...service, included: serviceLineCount(options, service.service_id) > 0 },
   );
 
+/** As in Pricing, only the first option starts marked as used; the comparison decides on the rest. */
 export const newOption = (number: number, today: string): QuoteOption => ({
   number,
   valid_until: addDays(today, DEFAULT_VALIDITY_DAYS),
   transit_days: DEFAULT_TRANSIT_DAYS,
-  selected: true,
+  selected: number === 1,
   lines: [],
   goods_taxes: [],
 });
@@ -240,6 +252,33 @@ export const lineTotals = (line: QuoteLine, context: LineContext) => {
   };
 };
 
+export const optionSections = (
+  option: QuoteOption,
+  services: QuoteService[],
+  candidates: CostCandidate[],
+  context: LineContext,
+): OptionSection[] => {
+  const present = new Set(option.lines.map((line) => String(line.predefined_cost_id)));
+  return services
+    .filter((service) => service.included)
+    .map((service) => {
+      const lines = option.lines.filter((line) => sameId(line.service_id, service.service_id));
+      const totals = lines.map((line) => lineTotals(line, context));
+      return {
+        service,
+        lines,
+        optional: candidates.filter(
+          (candidate) => !candidate.preloaded && sameId(candidate.service_id, service.service_id) && !present.has(String(candidate.id)),
+        ),
+        cost: roundMoney(totals.reduce((total, line) => total + line.cost_total, 0)),
+        sale: roundMoney(totals.reduce((total, line) => total + line.sale_total, 0)),
+      };
+    });
+};
+
+export const optionProviders = (option: QuoteOption) =>
+  [...new Set(option.lines.map((line) => line.provider).filter(Boolean))].join(", ");
+
 export const taxResults = (taxes: QuoteTax[], components: TaxComponents): TaxResult[] =>
   computeTaxes(
     taxes.map((tax) => tax.definition as TaxDefinition),
@@ -257,6 +296,9 @@ export const goodsComponents = (cargo: QuoteCargo): TaxComponents => ({
   FREIGHT: toNumber(cargo.freight),
   INSURANCE: toNumber(cargo.insurance),
 });
+
+export const cifOf = (cargo: QuoteCargo) =>
+  roundMoney(toNumber(cargo.fob) + toNumber(cargo.freight) + toNumber(cargo.insurance));
 
 export const optionTotals = (option: QuoteOption, context: LineContext): OptionTotals => {
   let cost = 0;

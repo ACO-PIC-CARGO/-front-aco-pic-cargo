@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import http from "@/api/http";
-import { newOption } from "@/components/folderAduanaQuote/aduanaQuoteLines";
+import { lineFromCandidate, newOption } from "@/components/folderAduanaQuote/aduanaQuoteLines";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import type { CostCandidate } from "@/types/aduanaQuote";
 
@@ -115,6 +115,73 @@ describe("aduanaQuote store", () => {
     });
   });
 
+  describe("the option on screen", () => {
+    const withLine = (number: number, unit_cost: number, unit_sale: number) => ({
+      ...newOption(number, "2026-11-27"),
+      lines: [{ ...lineFromCandidate(candidate(), []), unit_cost, unit_sale }],
+    });
+
+    test("a new option is shown, and removing it goes back to the one before it", () => {
+      const store = useAduanaQuoteStore();
+      store.options = [newOption(1, "2026-11-27")];
+
+      store.addOption(store.currentOption!);
+      store.addOption(store.currentOption!);
+      expect(store.currentOption!.number).toBe(3);
+
+      store.removeOption(3);
+      expect(store.currentOption!.number).toBe(2);
+      store.removeOption(1);
+      expect(store.currentOption!.number).toBe(2);
+    });
+
+    test("the client sale only shows the options marked as used", () => {
+      const store = useAduanaQuoteStore();
+      store.options = [newOption(1, "2026-11-27"), newOption(2, "2026-11-27")];
+      store.currentNumber = 2;
+      expect(store.currentOption!.number).toBe(2);
+
+      store.selling = true;
+      expect(store.currentOption!.number).toBe(1);
+    });
+
+    test("the bar color follows that option's profit and starts red without options", () => {
+      const store = useAduanaQuoteStore();
+      expect(store.barColor).toBe("red");
+
+      store.options = [withLine(1, 100, 150), withLine(2, 100, 60)];
+      expect(store.barColor).toBe("success");
+      store.currentNumber = 2;
+      expect(store.barColor).toBe("error");
+    });
+
+    test("starting another quote leaves the sale view", () => {
+      const store = useAduanaQuoteStore();
+      store.options = [newOption(1, "2026-11-27"), newOption(2, "2026-11-27")];
+      store.currentNumber = 2;
+      store.selling = true;
+
+      store.reset();
+      store.startCosts();
+
+      expect(store.selling).toBe(false);
+      expect(store.currentOption!.number).toBe(1);
+    });
+  });
+
+  test("a catalog service added by hand survives a route change without costs", async () => {
+    const store = useAduanaQuoteStore();
+    store.header.modality_id = 1;
+    store.header.shipment_id = 3;
+    store.setup.services = [{ id: 9, name: "Peritaje", position: 9 }];
+    httpMock.mockResolvedValue(answered([candidate()]));
+    store.includeService(9);
+
+    await store.syncRoute(vi.fn());
+
+    expect(store.services.map((service) => [service.name, service.included])).toEqual([["Despacho", true], ["Peritaje", true]]);
+  });
+
   test("a person with several users appears once in the staff list", async () => {
     httpMock.mockImplementation(async (config) =>
       answered(
@@ -128,6 +195,43 @@ describe("aduanaQuote store", () => {
     await store.loadCatalogs();
 
     expect(store.people.map((person) => person.nombrecompleto)).toEqual(["ANA", "LUIS"]);
+  });
+
+  describe("the seller", () => {
+    const loadPeople = async (sellerId: string | null = null) => {
+      sessionStorage.setItem("dataUser", JSON.stringify([{ id_branch: 1, id: 8 }]));
+      httpMock.mockImplementation(async (config) =>
+        answered(
+          (config as { url: string }).url.endsWith("cargar_ejecutivo")
+            ? [{ id: "7", nombrecompleto: "ANA" }, { id: "8", nombrecompleto: "LUIS" }]
+            : [],
+        ),
+      );
+      const store = useAduanaQuoteStore();
+      store.header.seller_id = sellerId;
+      await store.loadCatalogs();
+      return store.header;
+    };
+
+    test("starts as the person signed in, and the Pricing user starts empty", async () => {
+      expect(await loadPeople()).toMatchObject({ seller_id: "8", pricing_user_id: null });
+    });
+
+    test("already chosen is kept", async () => {
+      expect((await loadPeople("7")).seller_id).toBe("7");
+    });
+
+    test("stays empty when the person signed in is not on the staff list", async () => {
+      sessionStorage.setItem("dataUser", JSON.stringify([{ id_branch: 1, id: 99 }]));
+      httpMock.mockImplementation(async (config) =>
+        answered((config as { url: string }).url.endsWith("cargar_ejecutivo") ? [{ id: "7", nombrecompleto: "ANA" }] : []),
+      );
+      const store = useAduanaQuoteStore();
+
+      await store.loadCatalogs();
+
+      expect(store.header.seller_id).toBeNull();
+    });
   });
 
   test("untouched notes follow later option changes; edited notes are flagged when they fall behind", () => {

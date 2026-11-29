@@ -6,12 +6,10 @@ import { useAppStore } from "@/stores/app";
 const appStore = useAppStore();
 
 onMounted(() => {
-  appStore.mainTitle = "Cotizar aduana";
+  appStore.mainTitle = "Nueva Cotización de Aduana";
 });
 </script>
 
 <template>
-  <v-container fluid>
-    <AduanaQuoteNew />
-  </v-container>
+  <AduanaQuoteNew />
 </template>

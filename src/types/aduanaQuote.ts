@@ -163,6 +163,8 @@ export interface QuoteService {
   included: boolean;
   /** The user checked or unchecked it, so a route change keeps that choice instead of the catalog's default. */
   by_user?: boolean;
+  /** Added from the catalog although the route has no costs for it, so it stays until it is unchecked. */
+  added?: boolean;
 }
 
 export interface QuoteContainer {
@@ -186,7 +188,8 @@ export interface QuoteHeader {
   regime_id: Id | null;
   port_origin_id: Id | null;
   port_destination_id: Id | null;
-  dangerous_goods: boolean;
+  /** Null until the question is answered. */
+  dangerous_goods: boolean | null;
   goods_description: string;
   supplier_name: string;
   supplier_phone: string;

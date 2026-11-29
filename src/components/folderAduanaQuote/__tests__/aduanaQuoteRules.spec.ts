@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { completeProblem, routeKeyOf, valuesProblem } from "@/components/folderAduanaQuote/aduanaQuoteRules";
+import { cargoProblem, completeProblem, routeKeyOf, valuesProblem } from "@/components/folderAduanaQuote/aduanaQuoteRules";
 import { manualTax, newOption } from "@/components/folderAduanaQuote/aduanaQuoteLines";
 import type { QuoteCargo, QuoteHeader, QuoteLine, QuoteOption } from "@/types/aduanaQuote";
 
@@ -48,6 +48,38 @@ describe("valuesProblem", () => {
     );
     expect(valuesProblem([option(), option({ number: 2, valid_until: "" })], cargo())).toBe("Elige la vigencia de la opción 2.");
     expect(valuesProblem([option({ transit_days: "" })], cargo())).toBeNull();
+  });
+});
+
+describe("a cost without a concept", () => {
+  test("blocks the save and names its option", () => {
+    const blank = option({ number: 2, lines: [line(), line({ key: "l2", concept: "  " })] });
+
+    expect(valuesProblem([option(), blank], cargo())).toBe("Escribe el concepto de todos los costos de la opción 2.");
+  });
+});
+
+describe("cargoProblem", () => {
+  const PIECES = "Ingresa bultos, peso y volumen y pulsa AGREGAR antes de continuar.";
+
+  test.each([
+    [{}, null],
+    [{ packages: "12", weight_kg: "850", volume_m3: "4.2" }, null],
+    [{ packages: null, weight_kg: null, volume_m3: null }, PIECES],
+    [{ packages: 1.5 }, PIECES],
+    [{ weight_kg: 0 }, PIECES],
+    [{ volume_m3: -1 }, PIECES],
+  ])("%#: loose cargo needs whole packages, weight and volume", (fields, expected) => {
+    expect(cargoProblem(cargo(fields), false)).toBe(expected);
+  });
+
+  test("FCL needs a container and ignores packages", () => {
+    const empty = { packages: null, weight_kg: null, volume_m3: null };
+
+    expect(cargoProblem(cargo(empty), true)).toBe(
+      "Agrega al menos un contenedor con el botón Agregar Contenedor antes de continuar.",
+    );
+    expect(cargoProblem(cargo({ ...empty, containers: [{ container_id: 1, quantity: 2 }] }), true)).toBeNull();
   });
 });
 

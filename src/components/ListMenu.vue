@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAppStore } from "@/stores/app";
 import { usePricingStore } from "@/stores/pricing";
@@ -11,6 +11,8 @@ import { clearSession } from "@/utils/sesion";
 import { logoutSession } from "@/api/sessionRefresh";
 import SesionesActivas from "@/components/comun/SesionesActivas.vue";
 import { chosenOptionTitle } from "@/utils/selectOptions";
+
+const AduanaQuoteSummary = defineAsyncComponent(() => import("@/components/folderAduanaQuote/AduanaQuoteSummary.vue"));
 
 const route = useRoute();
 const router = useRouter();
@@ -461,6 +463,7 @@ watch(actualizarCostosFlag, () => {
         </v-card>
       </v-row>
     </div>
+    <AduanaQuoteSummary v-if="route.name === 'aduanaQuoteNew'" />
     <div
       class="centrado"
       v-if="Number(branch.porcentaje_config) < 100"

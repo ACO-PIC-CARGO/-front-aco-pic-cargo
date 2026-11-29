@@ -7,6 +7,8 @@ import {
   lineFromForm,
   manualTax,
   newOption,
+  optionProviders,
+  optionSections,
   optionTotals,
   reloadCatalogLines,
   reloadGoodsTaxes,
@@ -120,6 +122,17 @@ describe("servicesFromCandidates", () => {
   });
 });
 
+describe("services added by hand", () => {
+  const added: QuoteService = { service_id: 9, name: "Agregado", position: 9, included: true, by_user: true, added: true };
+
+  test("stay after a route change even without costs, until they are unchecked", () => {
+    const names = (service: QuoteService) => servicesFromCandidates([candidate()], [service], []).map((item) => item.name);
+
+    expect(names(added)).toEqual(["Despacho", "Agregado"]);
+    expect(names({ ...added, included: false })).toEqual(["Despacho"]);
+  });
+});
+
 describe("servicesWithLines", () => {
   test("unchecks the services without costs, except the ones the user checked", () => {
     const services: QuoteService[] = [
@@ -173,7 +186,7 @@ describe("options", () => {
     const copy = copyOption(original, 2, TODAY);
     copy.lines[0]!.unit_sale = "1";
 
-    expect(copy.number).toBe(2);
+    expect(copy).toMatchObject({ number: 2, selected: false });
     expect(original.lines[0]!.unit_sale).toBe("1000");
     expect(copy.lines[0]!.key).not.toBe(original.lines[0]!.key);
   });
@@ -204,6 +217,48 @@ describe("options", () => {
       ["A nueva ruta", "200"],
     ]);
     expect(reloaded[0]!.goods_taxes.map((item) => item.definition.name)).toEqual(["Tasa", "IGV"]);
+  });
+});
+
+describe("optionSections", () => {
+  const services: QuoteService[] = [
+    { service_id: "1", name: "Despacho", position: 1, included: true },
+    { service_id: 2, name: "Almacén", position: 2, included: true },
+    { service_id: "3", name: "Desmarcado", position: 3, included: false },
+  ];
+  const candidates = [
+    candidate({ id: "100", cost: "40", sale: "100" }),
+    candidate({ id: "101", concept: "Opcional", preloaded: false }),
+    candidate({ id: "102", concept: "Opcional ya agregado", preloaded: false }),
+    candidate({ id: "103", service_id: "3", preloaded: false }),
+  ];
+
+  test("one section per checked service with its lines, totals and the optional concepts still to add", () => {
+    const option = optionWith([
+      lineFromCandidate(candidates[0]!, TAXES),
+      { ...manualLine("1"), unit_cost: 5, unit_sale: 7.5 },
+      { ...lineFromCandidate(candidates[2]!, TAXES), unit_cost: 0, unit_sale: 0 },
+    ]);
+
+    const sections = optionSections(option, services, candidates, context);
+
+    expect(sections.map(({ service, lines, cost, sale }) => [service.name, lines.length, cost, sale])).toEqual([
+      ["Despacho", 3, 45, 107.5],
+      ["Almacén", 0, 0, 0],
+    ]);
+    expect(sections[0]!.optional.map((item) => item.concept)).toEqual(["Opcional"]);
+    expect(sections[1]!.optional).toEqual([]);
+  });
+});
+
+describe("optionProviders", () => {
+  test("names each provider once and skips costs without one", () => {
+    const from = (provider: string | null) => ({ ...manualLine("1"), provider });
+
+    expect(optionProviders(optionWith([from("AGENCIA A"), from(null), from("AGENCIA B"), from("AGENCIA A")]))).toBe(
+      "AGENCIA A, AGENCIA B",
+    );
+    expect(optionProviders(optionWith([from(null)]))).toBe("");
   });
 });
 

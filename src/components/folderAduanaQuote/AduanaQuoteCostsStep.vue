@@ -1,59 +1,104 @@
 <script setup lang="ts">
-import { computed, shallowRef } from "vue";
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { storeToRefs } from "pinia";
 import Swal from "sweetalert2";
-import FormatFecha from "@/components/comun/FormatFecha.vue";
-import { amountRule } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
+import moment from "moment";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
-import { BILLING_NATURES, type BillingNature } from "@/types/aduanaCatalog";
 import type { CostCandidate, QuoteLine, QuoteTax } from "@/types/aduanaQuote";
+import { currencyFormat } from "@/utils/cotizacion";
+import AduanaQuoteCostPanels from "./AduanaQuoteCostPanels.vue";
 import AduanaQuoteLineDialog from "./AduanaQuoteLineDialog.vue";
+import AduanaQuoteSalePanels from "./AduanaQuoteSalePanels.vue";
 import AduanaQuoteTaxesDialog from "./AduanaQuoteTaxesDialog.vue";
-import { optionalWholeFrom } from "./aduanaQuoteFieldRules";
-import { money } from "./aduanaQuoteFormat";
-import { goodsComponents, lineFromCandidate, lineTotals, optionTotals, taxResults } from "./aduanaQuoteLines";
-import { multiplierFor, toNumber } from "./aduanaQuoteQuantity";
+import AduanaQuoteTaxTable from "./AduanaQuoteTaxTable.vue";
+import { optionalWholeFrom, required } from "./aduanaQuoteFieldRules";
+import { cifOf, goodsComponents, lineFromCandidate, optionSections } from "./aduanaQuoteLines";
+import { toNumber } from "./aduanaQuoteQuantity";
+
+const emit = defineEmits<{ compare: []; notes: [] }>();
 
 const store = useAduanaQuoteStore();
-const { options, services, candidates, setup, context, cargo, header } = storeToRefs(store);
-const tab = shallowRef(0);
-const option = computed(() => options.value[tab.value] ?? options.value[0] ?? null);
-const priceRules = [amountRule("Escribe un número de 0 o más.")];
+const { options, usedOptions, currentOption: option, currentTotals: totals, currentNumber, selling, cargo, setup } =
+  storeToRefs(store);
+const optionForm = useTemplateRef("optionForm");
+const taxesBlock = useTemplateRef<HTMLElement>("taxesBlock");
+/** Options whose costs were opened, and the ones whose sections were all shown. */
+const openedOptions = ref<number[]>([]);
+const reviewedOptions = ref<number[]>([]);
+const taxesShown = shallowRef(false);
+
+const validityRules = [
+  ...required("Elige la vigencia."),
+  (value: unknown) => String(value) >= moment().format("YYYY-MM-DD") || "Elige una fecha desde hoy.",
+];
 const transitRules = optionalWholeFrom(0, "Escribe los días como un número entero de 0 o más, o deja el campo vacío.");
-const validityRules = [(value: unknown) => Boolean(value) || "Elige la vigencia."];
 
-const natureTitle = (value: BillingNature) => BILLING_NATURES.find((item) => item.value === value)?.title ?? value;
-const basisLabel = (line: QuoteLine) => {
-  if (line.basis === "QUANTITY") return line.quantity_unit ?? "Cantidad";
-  if (line.basis === "TARIFF_LINE") return `Línea arancelaria (incluye ${line.included_lines ?? 0})`;
-  return multiplierFor(setup.value.multipliers, String(line.multiplier_code), header.value.shipment_id)?.name ?? `Multiplicador ${line.multiplier_code}`;
-};
-const totalsOf = (line: QuoteLine) => lineTotals(line, context.value);
-const appliedTaxes = (line: QuoteLine) =>
-  taxResults(line.taxes, { LINE_AMOUNT: totalsOf(line).sale_total }).filter((result) => result.applied);
-
-const groups = computed(() => {
-  const current = option.value;
-  if (!current) return [];
-  return services.value
-    .filter((service) => service.included)
-    .map((service) => ({
-      service,
-      lines: current.lines.filter((line) => String(line.service_id) === String(service.service_id)),
-      optional: candidates.value.filter(
-        (candidate) =>
-          !candidate.preloaded &&
-          String(candidate.service_id) === String(service.service_id) &&
-          !current.lines.some((line) => String(line.predefined_cost_id) === String(candidate.id)),
-      ),
-    }));
+const isOpened = computed(() => openedOptions.value.includes(option.value?.number ?? 0));
+const isReviewed = computed(() => reviewedOptions.value.includes(option.value?.number ?? 0));
+const sections = computed(() =>
+  option.value ? optionSections(option.value, store.services, store.candidates, store.context) : [],
+);
+const page = computed({
+  get: () => usedOptions.value.findIndex((item) => item.number === option.value?.number) + 1,
+  set: (value) => {
+    currentNumber.value = usedOptions.value[value - 1]?.number ?? currentNumber.value;
+  },
 });
-const totals = computed(() => (option.value ? optionTotals(option.value, context.value) : null));
+const isLastPage = computed(() => page.value === usedOptions.value.length);
+const baseRows = computed(() => [
+  { code: "FOB", description: "FOB", amount: toNumber(cargo.value.fob) },
+  { code: "FLETE", description: "FLETE", amount: toNumber(cargo.value.freight) },
+  { code: "SEGURO", description: "SEGURO", amount: toNumber(cargo.value.insurance) },
+  { code: "CIF", description: "TOTAL CIF", amount: cifOf(cargo.value) },
+]);
+
+// A removed option's number can be given to a new one, which starts from its first step.
+watch(
+  () => options.value.map((item) => item.number),
+  (numbers) => {
+    openedOptions.value = openedOptions.value.filter((number) => numbers.includes(number));
+    reviewedOptions.value = reviewedOptions.value.filter((number) => numbers.includes(number));
+  },
+);
+
+async function openCosts() {
+  if (!option.value || !(await optionForm.value?.validate())?.valid) return;
+  openedOptions.value.push(option.value.number);
+}
+
+async function chooseNext() {
+  const current = option.value;
+  if (!current) return;
+  const single = options.value.length === 1;
+  const nextNumber = Math.max(...options.value.map((item) => item.number)) + 1;
+  const choice = await Swal.fire({
+    icon: "question",
+    width: 1000,
+    html: "<h1>¿Quieres agregar una nueva opción de costos o ir a la venta al cliente final?</h1>",
+    allowEnterKey: false,
+    allowOutsideClick: false,
+    confirmButtonColor: "green",
+    denyButtonColor: "#3363A2",
+    confirmButtonText: `<h1>Agregar Costos - Opción ${nextNumber}</h1>`,
+    denyButtonText: single ? "<h1>Ir a la venta del cliente final</h1>" : "<h1>Ir a la comparativa</h1>",
+    showDenyButton: true,
+    showCloseButton: true,
+  });
+  if (choice.isConfirmed) store.addOption(current);
+  else if (choice.isDenied && single) selling.value = true;
+  else if (choice.isDenied) emit("compare");
+}
+
+async function showTaxes() {
+  taxesShown.value = true;
+  await nextTick();
+  taxesBlock.value?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
 
 const lineDialog = shallowRef(false);
 const editingLine = shallowRef<QuoteLine | null>(null);
 
-function openLine(line: QuoteLine | null) {
+function editLine(line: QuoteLine | null) {
   editingLine.value = line;
   lineDialog.value = true;
 }
@@ -67,7 +112,7 @@ function saveLine(line: QuoteLine) {
     : [...current.lines, line];
 }
 
-function addFromCatalog(candidate: CostCandidate) {
+function addOptional(candidate: CostCandidate) {
   const current = option.value;
   if (current) current.lines = [...current.lines, lineFromCandidate(candidate, setup.value.taxes)];
 }
@@ -75,8 +120,8 @@ function addFromCatalog(candidate: CostCandidate) {
 async function removeLine(line: QuoteLine) {
   const { isConfirmed } = await Swal.fire({
     icon: "warning",
-    titleText: `¿Quitar el costo «${line.concept}»?`,
-    text: "Solo se quita de esta opción.",
+    titleText: `¿Quitar «${line.concept}»?`,
+    text: "Se quita de los costos y de las ventas de esta opción.",
     showCancelButton: true,
     confirmButtonText: "Quitar",
     cancelButtonText: "Cancelar",
@@ -85,381 +130,251 @@ async function removeLine(line: QuoteLine) {
   if (isConfirmed && current) current.lines = current.lines.filter((item) => item.key !== line.key);
 }
 
-const taxDialog = shallowRef(false);
-const taxLine = shallowRef<QuoteLine | null>(null);
-const dialogTaxes = computed<QuoteTax[]>({
-  get: () => (taxLine.value ? taxLine.value.taxes : (option.value?.goods_taxes ?? [])),
-  set: (taxes) => {
-    if (taxLine.value) taxLine.value.taxes = taxes;
-    else if (option.value) option.value.goods_taxes = taxes;
-  },
-});
-const dialogTitle = computed(() => (taxLine.value ? `Impuestos de «${taxLine.value.concept}»` : "Impuestos a la mercancía"));
-const dialogComponents = computed(() =>
-  taxLine.value ? { LINE_AMOUNT: totalsOf(taxLine.value).sale_total } : goodsComponents(cargo.value),
-);
+const taxesDialog = shallowRef(false);
+const taxedLine = shallowRef<QuoteLine | null>(null);
 
-function openTaxes(line: QuoteLine | null) {
-  taxLine.value = line;
-  taxDialog.value = true;
+function editTaxes(line: QuoteLine) {
+  taxedLine.value = line;
+  taxesDialog.value = true;
 }
 
-function addOption() {
-  if (!option.value) return;
-  store.addOption(option.value);
-  tab.value = options.value.length - 1;
-}
-
-async function removeOption() {
-  const current = option.value;
-  if (!current) return;
-  const { isConfirmed } = await Swal.fire({
-    icon: "warning",
-    titleText: `¿Quitar la opción ${current.number}?`,
-    text: "Se pierden sus costos e impuestos.",
-    showCancelButton: true,
-    confirmButtonText: "Quitar opción",
-    cancelButtonText: "Cancelar",
-  });
-  if (!isConfirmed) return;
-  store.removeOption(current.number);
-  tab.value = 0;
+function changeTaxes(taxes: QuoteTax[]) {
+  if (taxedLine.value) taxedLine.value.taxes = taxes;
 }
 </script>
 
 <template>
-  <div v-if="option">
-    <div class="d-flex flex-wrap align-center ga-2 mb-3">
-      <v-tabs
-        v-model="tab"
-        color="primary"
-        density="compact"
-      >
-        <v-tab
-          v-for="(item, index) in options"
-          :key="item.number"
-          :value="index"
-        >
-          Opción {{ item.number }}
-        </v-tab>
-      </v-tabs>
-      <v-spacer />
-      <v-btn
-        color="primary"
-        variant="tonal"
-        prepend-icon="mdi-content-copy"
-        @click="addOption"
-      >
-        Nueva opción
-      </v-btn>
-      <v-btn
-        v-if="options.length > 1"
-        color="error"
-        variant="text"
-        prepend-icon="mdi-delete"
-        @click="removeOption"
-      >
-        Quitar opción
-      </v-btn>
-    </div>
-
-    <v-row
-      density="compact"
-      class="mb-2"
-    >
-      <v-col
-        cols="12"
-        sm="4"
-      >
-        <FormatFecha
-          v-model="option.valid_until"
-          label="Vigencia hasta"
-          :rules="validityRules"
-          outlined
-          dense
-        />
-      </v-col>
-      <v-col
-        cols="12"
-        sm="4"
-      >
-        <v-text-field
-          v-model="option.transit_days"
-          label="Tiempo de tránsito (días)"
-          type="number"
-          min="0"
-          :rules="transitRules"
-          variant="outlined"
-          density="compact"
-        />
-      </v-col>
-      <v-col
-        cols="12"
-        sm="4"
-        class="d-flex flex-wrap justify-end ga-2"
-      >
-        <v-btn
-          color="primary"
-          variant="tonal"
-          prepend-icon="mdi-percent-outline"
-          @click="openTaxes(null)"
-        >
-          Impuestos a la mercancía
-        </v-btn>
-        <v-btn
-          color="success"
-          prepend-icon="mdi-plus"
-          @click="openLine(null)"
-        >
-          Nuevo costo
-        </v-btn>
-      </v-col>
-    </v-row>
-
-    <v-alert
-      v-if="!groups.length"
-      type="info"
-      variant="tonal"
-      class="mb-3"
-      text="No hay servicios marcados. Marca servicios en Datos de la carga o agrega un costo con Nuevo costo."
-    />
-
+  <v-container fluid>
     <v-card
-      v-for="group in groups"
-      :key="String(group.service.service_id)"
-      variant="outlined"
-      class="mb-3"
+      v-if="option && totals"
+      class="px-5 pb-4"
     >
-      <div class="d-flex flex-wrap align-center ga-2 px-4 pt-3">
-        <div class="text-title-small">
-          {{ group.service.name }}
-        </div>
-        <v-spacer />
-        <v-menu v-if="group.optional.length">
-          <template #activator="{ props: menu }">
-            <v-btn
-              v-bind="menu"
-              size="small"
-              variant="tonal"
-              prepend-icon="mdi-plus"
-            >
-              Agregar concepto del catálogo
-            </v-btn>
-          </template>
-          <v-list density="compact">
-            <v-list-item
-              v-for="candidate in group.optional"
-              :key="String(candidate.id)"
-              :title="candidate.concept"
-              @click="addFromCatalog(candidate)"
-            />
-          </v-list>
-        </v-menu>
-      </div>
-      <p
-        v-if="!group.lines.length"
-        class="text-body-small text-medium-emphasis px-4 py-3"
-      >
-        Este servicio aún no tiene costos en esta opción.
-      </p>
-      <v-table
-        v-else
-        density="compact"
-      >
-        <thead>
-          <tr>
-            <th>Concepto</th>
-            <th>Base</th>
-            <th>Cantidad</th>
-            <th>Costo unit.</th>
-            <th>Venta unit.</th>
-            <th class="text-end">
-              Mínimo
-            </th>
-            <th class="text-end">
-              Costo
-            </th>
-            <th class="text-end">
-              Venta
-            </th>
-            <th>Impuestos</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="line in group.lines"
-            :key="line.key"
+      <h1>OPCIÓN COSTOS {{ option.number }}</h1>
+      <v-form ref="optionForm">
+        <v-row>
+          <v-col
+            cols="12"
+            sm="6"
+            :lg="selling ? 4 : 2"
           >
-            <td>
-              <div>{{ line.concept }}</div>
-              <div class="text-body-small text-medium-emphasis">
-                {{ natureTitle(line.billing_nature) }}<span v-if="line.provider"> · {{ line.provider }}</span>
-              </div>
-            </td>
-            <td class="text-body-small">
-              {{ basisLabel(line) }}
-            </td>
-            <td style="min-width: 110px">
-              <v-text-field
-                v-if="line.basis === 'QUANTITY'"
-                v-model="line.quantity"
-                type="number"
-                min="0"
-                :rules="priceRules"
-                hide-details="auto"
-                density="compact"
-                variant="outlined"
-              />
-              <span v-else>{{ totalsOf(line).quantity }}</span>
-            </td>
-            <td style="min-width: 120px">
-              <v-text-field
-                v-model="line.unit_cost"
-                type="number"
-                min="0"
-                :rules="priceRules"
-                hide-details="auto"
-                density="compact"
-                variant="outlined"
-              />
-            </td>
-            <td style="min-width: 120px">
-              <v-text-field
-                v-model="line.unit_sale"
-                type="number"
-                min="0"
-                :rules="priceRules"
-                hide-details="auto"
-                density="compact"
-                variant="outlined"
-              />
-            </td>
-            <td class="text-end">
-              {{ line.use_minimum ? money(toNumber(line.minimum)) : "—" }}
-            </td>
-            <td class="text-end">
-              {{ money(totalsOf(line).cost_total) }}
-            </td>
-            <td class="text-end">
-              {{ money(totalsOf(line).sale_total) }}
-            </td>
-            <td>
-              <v-chip
-                v-for="result in appliedTaxes(line)"
-                :key="result.id"
-                size="x-small"
-                class="me-1"
-                :color="result.amount < 0 ? 'warning' : 'primary'"
-                variant="tonal"
-                @click="openTaxes(line)"
-              >
-                {{ result.code }} {{ money(result.amount) }}
-              </v-chip>
-              <v-btn
-                size="x-small"
-                variant="text"
-                icon="mdi-percent-outline"
-                aria-label="Editar impuestos del costo"
-                @click="openTaxes(line)"
-              />
-            </td>
-            <td class="text-end text-no-wrap">
-              <v-btn
-                icon="mdi-pencil"
-                variant="text"
-                size="small"
-                color="warning"
-                aria-label="Editar costo"
-                @click="openLine(line)"
-              />
-              <v-btn
-                icon="mdi-delete"
-                variant="text"
-                size="small"
-                color="error"
-                aria-label="Quitar costo"
-                @click="removeLine(line)"
-              />
-            </td>
-          </tr>
-        </tbody>
-      </v-table>
-    </v-card>
+            <v-text-field
+              v-model="option.valid_until"
+              type="date"
+              :label="`Fecha Validez de la Opción ${option.number}`"
+              :rules="validityRules"
+            />
+          </v-col>
+          <v-col
+            cols="12"
+            sm="6"
+            :lg="selling ? 4 : 2"
+          >
+            <v-text-field
+              v-model="option.transit_days"
+              type="number"
+              min="0"
+              :label="`Tiempo en tránsito de la Opción ${option.number}`"
+              :rules="transitRules"
+            />
+          </v-col>
+          <v-col
+            v-if="!selling && !isOpened"
+            cols="12"
+            lg="8"
+          >
+            <v-btn
+              class="costs-step__button ma-1"
+              color="#3363A2"
+              size="x-large"
+              @click="openCosts"
+            >
+              INGRESAR COSTOS OPCIÓN {{ option.number }}
+            </v-btn>
+            <v-btn
+              v-if="options.length > 1"
+              class="costs-step__button ma-1"
+              color="red"
+              size="x-large"
+              @click="store.removeOption(option.number)"
+            >
+              CANCELAR
+            </v-btn>
+          </v-col>
+        </v-row>
+      </v-form>
 
-    <v-card
-      v-if="totals"
-      variant="tonal"
-      class="pa-4"
-    >
-      <v-row density="compact">
-        <v-col
-          cols="6"
-          sm="2"
+      <v-container
+        v-if="!selling && isOpened"
+        fluid
+      >
+        <AduanaQuoteCostPanels
+          :key="option.number"
+          :sections="sections"
+          :total="totals.cost"
+          :step-by-step="!isReviewed"
+          @create="editLine(null)"
+          @edit="editLine"
+          @remove="removeLine"
+          @add-optional="addOptional"
+          @reviewed="reviewedOptions.push(option.number)"
+        />
+        <div
+          v-if="isReviewed || !sections.length"
+          class="text-end"
         >
-          <div class="text-body-small">
-            Costo
-          </div>
-          <div class="text-title-small">
-            {{ money(totals.cost) }}
-          </div>
-        </v-col>
-        <v-col
-          cols="6"
-          sm="2"
+          <v-btn
+            color="#3363A2"
+            @click="chooseNext"
+          >
+            GUARDAR COSTOS OPCIÓN {{ option.number }}
+          </v-btn>
+        </div>
+      </v-container>
+
+      <template v-else-if="selling">
+        <v-pagination
+          v-model="page"
+          :length="usedOptions.length"
+          rounded
+        />
+        <v-row>
+          <v-col
+            cols="12"
+            lg="6"
+          >
+            <AduanaQuoteCostPanels
+              :key="`costs-${option.number}`"
+              :sections="sections"
+              :total="totals.cost"
+              :step-by-step="false"
+              @create="editLine(null)"
+              @edit="editLine"
+              @remove="removeLine"
+              @add-optional="addOptional"
+            />
+          </v-col>
+          <v-col
+            cols="12"
+            lg="6"
+          >
+            <AduanaQuoteSalePanels
+              :key="`sales-${option.number}`"
+              :sections="sections"
+              :total="totals.sale"
+              @create="editLine(null)"
+              @remove="removeLine"
+              @taxes="editTaxes"
+            />
+          </v-col>
+        </v-row>
+        <div
+          v-if="!taxesShown"
+          class="text-end"
         >
-          <div class="text-body-small">
-            Venta
-          </div>
-          <div class="text-title-small">
-            {{ money(totals.sale) }}
-          </div>
-        </v-col>
-        <v-col
-          cols="6"
-          sm="2"
+          <v-btn
+            color="#3363A2"
+            @click="showTaxes"
+          >
+            Continuar Impuesto
+          </v-btn>
+        </div>
+        <div
+          v-else
+          ref="taxesBlock"
         >
-          <div class="text-body-small">
-            Ganancia
-          </div>
-          <div class="text-title-small">
-            {{ money(totals.profit) }}
-          </div>
-        </v-col>
-        <v-col
-          cols="6"
-          sm="2"
-        >
-          <div class="text-body-small">
-            Impuestos de conceptos
-          </div>
-          <div class="text-title-small">
-            {{ money(totals.conceptTaxes) }}
-          </div>
-        </v-col>
-        <v-col
-          cols="6"
-          sm="2"
-        >
-          <div class="text-body-small">
-            Impuestos a la mercancía
-          </div>
-          <div class="text-title-small">
-            {{ money(totals.goodsTaxes) }}
-          </div>
-        </v-col>
-        <v-col
-          cols="6"
-          sm="2"
-        >
-          <div class="text-body-small">
-            Total a pagar
-          </div>
-          <div class="text-title-small">
-            {{ money(totals.total) }}
-          </div>
-        </v-col>
-      </v-row>
+          <v-row>
+            <v-col
+              cols="12"
+              lg="8"
+            >
+              <h3 class="text-center mb-3">
+                Impuestos de Aduana
+              </h3>
+              <v-expansion-panels
+                :key="`taxes-${option.number}`"
+                class="my-1"
+                :model-value="0"
+              >
+                <v-expansion-panel>
+                  <v-expansion-panel-title color="#90CAF9">
+                    <span>
+                      Impuestos Opción - {{ option.number }} : <b>{{ currencyFormat(totals.goodsTaxes) }}</b>
+                    </span>
+                  </v-expansion-panel-title>
+                  <v-expansion-panel-text>
+                    <AduanaQuoteTaxTable
+                      v-model="option.goods_taxes"
+                      scope="GOODS"
+                      :components="goodsComponents(cargo)"
+                      :base-rows="baseRows"
+                    />
+                  </v-expansion-panel-text>
+                </v-expansion-panel>
+              </v-expansion-panels>
+            </v-col>
+            <v-col
+              cols="12"
+              lg="4"
+            >
+              <h3 class="text-center mb-3">
+                Total a Pagar
+              </h3>
+              <v-table
+                density="compact"
+                class="elevation-1 my-1"
+              >
+                <tbody>
+                  <tr>
+                    <td>Ventas</td>
+                    <td class="text-end">
+                      {{ currencyFormat(totals.sale) }}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Impuestos de los conceptos</td>
+                    <td class="text-end">
+                      {{ currencyFormat(totals.conceptTaxes) }}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Impuestos de aduana</td>
+                    <td class="text-end">
+                      {{ currencyFormat(totals.goodsTaxes) }}
+                    </td>
+                  </tr>
+                  <tr class="costs-step__total">
+                    <td><b>TOTAL</b></td>
+                    <td class="text-end">
+                      <b>{{ currencyFormat(totals.total) }}</b>
+                    </td>
+                  </tr>
+                </tbody>
+              </v-table>
+            </v-col>
+          </v-row>
+        </div>
+        <div class="d-flex flex-wrap justify-space-between ga-2 mt-4">
+          <v-btn
+            v-if="options.length > 1"
+            @click="emit('compare')"
+          >
+            Regresar a la comparativa
+          </v-btn>
+          <v-btn
+            v-else
+            @click="selling = false"
+          >
+            Regresar a los costos
+          </v-btn>
+          <v-btn
+            v-if="taxesShown && isLastPage"
+            color="success"
+            @click="emit('notes')"
+          >
+            IR A NOTAS DE COSTOS
+          </v-btn>
+        </div>
+      </template>
     </v-card>
 
     <AduanaQuoteLineDialog
@@ -468,12 +383,20 @@ async function removeOption() {
       @save="saveLine"
     />
     <AduanaQuoteTaxesDialog
-      v-model="taxDialog"
-      v-model:taxes="dialogTaxes"
-      :title="dialogTitle"
-      :scope="taxLine ? 'CONCEPT' : 'GOODS'"
-      :components="dialogComponents"
-      :catalog="setup.taxes"
+      v-model="taxesDialog"
+      :line="taxedLine"
+      @change="changeTaxes"
     />
-  </div>
+  </v-container>
 </template>
+
+<style scoped>
+.costs-step__button {
+  font-size: 1.5rem;
+}
+
+.costs-step__total {
+  background: #bbdefb;
+  color: #0d47a1;
+}
+</style>

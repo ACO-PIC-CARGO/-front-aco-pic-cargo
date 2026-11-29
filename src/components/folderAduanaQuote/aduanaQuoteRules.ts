@@ -35,7 +35,16 @@ export const needsCif = (options: QuoteOption[]): string | null => {
 
 const taxNegative = (tax: QuoteTax) => negative(tax.rate) || negative(tax.quantity) || negative(tax.manual_amount);
 
-/** What blocks any save, draft or complete: negative values, decimal transit days or an option without validity. */
+/** What keeps step 1 from continuing once its fields are valid. */
+export const cargoProblem = (cargo: QuoteCargo, fcl: boolean): string | null => {
+  if (fcl) {
+    return cargo.containers.length ? null : "Agrega al menos un contenedor con el botón Agregar Contenedor antes de continuar.";
+  }
+  const captured = isWhole(cargo.packages) && [cargo.packages, cargo.weight_kg, cargo.volume_m3].every((value) => toNumber(value) > 0);
+  return captured ? null : "Ingresa bultos, peso y volumen y pulsa AGREGAR antes de continuar.";
+};
+
+/** What blocks any save, draft or complete: negative values, or an option with decimal transit days, no validity or a blank concept. */
 export const valuesProblem = (options: QuoteOption[], cargo: QuoteCargo): string | null => {
   const cargoValues = [cargo.packages, cargo.weight_kg, cargo.volume_m3, cargo.fob, cargo.freight, cargo.insurance];
   const lineNegative = options.some((option) =>
@@ -49,7 +58,9 @@ export const valuesProblem = (options: QuoteOption[], cargo: QuoteCargo): string
   const decimalTransit = options.find((option) => filled(option.transit_days) && !isWhole(option.transit_days));
   if (decimalTransit) return `El tiempo de tránsito de la opción ${decimalTransit.number} debe ser un número entero de días.`;
   const undated = options.find((option) => !filled(option.valid_until));
-  return undated ? `Elige la vigencia de la opción ${undated.number}.` : null;
+  if (undated) return `Elige la vigencia de la opción ${undated.number}.`;
+  const unnamed = options.find((option) => option.lines.some((line) => !filled(line.concept)));
+  return unnamed ? `Escribe el concepto de todos los costos de la opción ${unnamed.number}.` : null;
 };
 
 export const completeProblem = (options: QuoteOption[], cargo: QuoteCargo, today: string): string | null => {

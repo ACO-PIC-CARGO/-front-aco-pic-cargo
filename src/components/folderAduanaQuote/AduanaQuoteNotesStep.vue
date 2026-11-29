@@ -1,40 +1,60 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, nextTick, shallowRef, useTemplateRef } from "vue";
 import { storeToRefs } from "pinia";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import type { NoteKind } from "@/types/aduanaQuote";
+import { required } from "./aduanaQuoteFieldRules";
 
-const SECTIONS: { kind: NoteKind; title: string; empty: string }[] = [
-  { kind: "MAIN", title: "Notas principales", empty: "Sin notas principales." },
-  { kind: "INCLUDES", title: "Se incluye", empty: "Nada marcado como incluido." },
-  { kind: "EXCLUDES", title: "No incluye", empty: "Nada marcado como no incluido." },
+const SECTIONS: { kind: NoteKind; title: string }[] = [
+  { kind: "MAIN", title: "Notas Principales" },
+  { kind: "INCLUDES", title: "Se incluye" },
+  { kind: "EXCLUDES", title: "No Se Incluye" },
 ];
 
 const store = useAduanaQuoteStore();
 const { notes, notesTouched, notesOutdated } = storeToRefs(store);
-const newText = ref<Record<NoteKind, string>>({ MAIN: "", INCLUDES: "", EXCLUDES: "" });
+const opened = shallowRef<NoteKind[]>([]);
+const adding = shallowRef(false);
+const kind = shallowRef<NoteKind>("MAIN");
+const text = shallowRef("");
+const form = useTemplateRef("form");
+const kindTitle = computed(() => SECTIONS.find((section) => section.kind === kind.value)?.title);
 
-function edit(kind: NoteKind, index: number, text: string) {
-  notes.value[kind] = notes.value[kind].map((item, position) => (position === index ? text : item));
+function change(target: NoteKind, texts: string[]) {
+  notes.value[target] = texts;
   notesTouched.value = true;
 }
 
-function remove(kind: NoteKind, index: number) {
-  notes.value[kind] = notes.value[kind].filter((_, position) => position !== index);
-  notesTouched.value = true;
+const edit = (target: NoteKind, index: number, value: string) =>
+  change(
+    target,
+    notes.value[target].map((item, position) => (position === index ? value : item)),
+  );
+
+const remove = (target: NoteKind, index: number) =>
+  change(
+    target,
+    notes.value[target].filter((_, position) => position !== index),
+  );
+
+async function openNew(target: NoteKind) {
+  kind.value = target;
+  text.value = "";
+  adding.value = true;
+  await nextTick();
+  form.value?.resetValidation();
 }
 
-function add(kind: NoteKind) {
-  const text = newText.value[kind].trim();
-  if (!text) return;
-  notes.value[kind] = [...notes.value[kind], text];
-  newText.value[kind] = "";
-  notesTouched.value = true;
+async function add() {
+  if (!(await form.value?.validate())?.valid) return;
+  change(kind.value, [...notes.value[kind.value], text.value.trim()]);
+  if (!opened.value.includes(kind.value)) opened.value = [...opened.value, kind.value];
+  adding.value = false;
 }
 </script>
 
 <template>
-  <div>
+  <v-card class="pa-4">
     <v-alert
       v-if="notesOutdated"
       type="warning"
@@ -42,7 +62,18 @@ function add(kind: NoteKind) {
       class="mb-3"
       text="Cambiaste servicios u opciones después de editar las notas. Revisa la vigencia y los servicios de estas listas, o usa Restablecer notas para generarlas de nuevo."
     />
-    <div class="d-flex justify-end mb-2">
+    <div class="d-flex flex-wrap align-center mb-3">
+      Añadir nueva Nota
+      <v-btn
+        variant="text"
+        icon
+        color="primary"
+        aria-label="Añadir una nota principal"
+        @click="openNew('MAIN')"
+      >
+        <v-icon>mdi-plus</v-icon>
+      </v-btn>
+      <v-spacer />
       <v-btn
         variant="text"
         prepend-icon="mdi-restore"
@@ -51,69 +82,135 @@ function add(kind: NoteKind) {
         Restablecer notas
       </v-btn>
     </div>
-    <v-row>
-      <v-col
+    <v-expansion-panels
+      v-model="opened"
+      multiple
+    >
+      <v-expansion-panel
         v-for="section in SECTIONS"
         :key="section.kind"
-        cols="12"
-        md="4"
+        :value="section.kind"
+        class="my-2"
       >
-        <v-card
-          variant="outlined"
-          class="pa-4 h-100"
-        >
-          <div class="text-title-small mb-3">
+        <v-expansion-panel-title>
+          <span class="d-inline-flex align-center">
             {{ section.title }}
-          </div>
-          <p
-            v-if="!notes[section.kind].length"
-            class="text-body-small text-medium-emphasis mb-2"
-          >
-            {{ section.empty }}
-          </p>
-          <div
-            v-for="(text, index) in notes[section.kind]"
-            :key="`${section.kind}-${index}`"
-            class="d-flex ga-1 align-start"
-          >
-            <v-textarea
-              :model-value="text"
-              rows="1"
-              auto-grow
-              counter="500"
-              maxlength="500"
-              variant="outlined"
-              density="compact"
-              @update:model-value="edit(section.kind, index, $event)"
-            />
             <v-btn
-              icon="mdi-delete"
+              v-if="section.kind !== 'MAIN'"
               variant="text"
-              size="small"
-              color="error"
-              aria-label="Quitar nota"
-              @click="remove(section.kind, index)"
-            />
-          </div>
-          <div class="d-flex ga-1 align-start mt-2">
-            <v-text-field
-              v-model="newText[section.kind]"
-              label="Agregar nota"
-              maxlength="500"
-              variant="outlined"
-              density="compact"
-              @keydown.enter.prevent="add(section.kind)"
-            />
+              icon
+              color="success"
+              size="x-small"
+              class="ml-2"
+              :aria-label="`Añadir una nota en ${section.title}`"
+              @click.stop="openNew(section.kind)"
+            >
+              <v-icon>mdi-plus</v-icon>
+            </v-btn>
+          </span>
+        </v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <p v-if="!notes[section.kind].length">
+            Aún no hay notas en esta sección. Añádelas con el botón +.
+          </p>
+          <v-table
+            v-else
+            density="compact"
+          >
+            <thead>
+              <tr>
+                <th>#</th>
+                <th class="text-center">
+                  Descripción
+                </th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="(note, index) in notes[section.kind]"
+                :key="`${section.kind}-${index}`"
+              >
+                <td class="notes__number">
+                  {{ index + 1 }}
+                </td>
+                <td>
+                  <v-textarea
+                    :model-value="note"
+                    density="compact"
+                    rows="1"
+                    auto-grow
+                    maxlength="500"
+                    :aria-label="`Nota ${index + 1} de ${section.title}`"
+                    @update:model-value="edit(section.kind, index, $event)"
+                  />
+                </td>
+                <td class="notes__number">
+                  <v-btn
+                    variant="text"
+                    icon
+                    color="red"
+                    size="x-small"
+                    aria-label="Quitar nota"
+                    @click="remove(section.kind, index)"
+                  >
+                    <v-icon>mdi-delete</v-icon>
+                  </v-btn>
+                </td>
+              </tr>
+            </tbody>
+          </v-table>
+        </v-expansion-panel-text>
+      </v-expansion-panel>
+    </v-expansion-panels>
+
+    <v-dialog
+      v-model="adding"
+      persistent
+      max-width="460"
+    >
+      <v-form
+        ref="form"
+        @submit.prevent="add"
+      >
+        <v-card>
+          <v-card-title class="d-flex align-center flex-wrap">
+            Registro de nueva nota - {{ kindTitle }}
+            <v-spacer />
             <v-btn
-              icon="mdi-plus"
-              variant="tonal"
-              color="primary"
-              aria-label="Agregar nota"
-              @click="add(section.kind)"
+              variant="text"
+              icon
+              aria-label="Cerrar"
+              @click="adding = false"
+            >
+              <v-icon>mdi-close</v-icon>
+            </v-btn>
+          </v-card-title>
+          <v-card-text>
+            <v-text-field
+              v-model="text"
+              label="Descripción Nota Nueva"
+              maxlength="500"
+              :rules="required('Escribe la nota.')"
             />
-          </div>
+          </v-card-text>
+          <v-card-actions>
+            <v-spacer />
+            <v-btn
+              type="submit"
+              color="success"
+            >
+              Agregar Nueva nota
+            </v-btn>
+          </v-card-actions>
         </v-card>
-      </v-col>
-    </v-row>
-  </div>
+      </v-form>
+    </v-dialog>
+  </v-card>
 </template>
+
+<style scoped>
+.notes__number {
+  width: 60px;
+}
+</style>

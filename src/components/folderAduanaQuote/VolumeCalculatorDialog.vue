@@ -1,24 +1,27 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from "vue";
-import { useDisplay } from "vuetify";
-import { LENGTH_UNITS, WEIGHT_UNITS, pieceTotals, type PieceRow } from "./aduanaQuoteCargo";
-import { positive, wholeFrom } from "./aduanaQuoteFieldRules";
+import { computed, ref, useTemplateRef, watch } from "vue";
+import type { Amount } from "@/types/aduanaQuote";
+import { LENGTH_UNITS, WEIGHT_UNITS, pieceTotals, sumPieces, type CargoTotals } from "./aduanaQuoteCargo";
+import { positive, required, wholeFrom } from "./aduanaQuoteFieldRules";
 
-type Measure = string | number | null;
 interface PieceDraft {
-  packages: Measure;
-  length: Measure;
-  width: Measure;
-  height: Measure;
-  weightPerPackage: Measure;
+  packages: Amount;
+  length: Amount;
+  width: Amount;
+  height: Amount;
+  weightPerPackage: Amount;
   lengthUnit: number;
   weightUnit: number;
 }
 
-const open = defineModel<boolean>({ required: true });
-const emit = defineEmits<{ apply: [totals: ReturnType<typeof pieceTotals>] }>();
+interface MeasuredRow extends Record<keyof CargoTotals, Amount> {
+  measures: string;
+  perPackage: string;
+}
 
-const { xs } = useDisplay();
+const open = defineModel<boolean>({ required: true });
+const emit = defineEmits<{ apply: [totals: CargoTotals] }>();
+
 const emptyPiece = (lengthUnit = 1, weightUnit = 1): PieceDraft => ({
   packages: null,
   length: null,
@@ -29,39 +32,52 @@ const emptyPiece = (lengthUnit = 1, weightUnit = 1): PieceDraft => ({
   weightUnit,
 });
 const draft = ref<PieceDraft>(emptyPiece());
-const rows = ref<PieceRow[]>([]);
-const form = useTemplateRef("form");
-const totals = computed(() => pieceTotals(rows.value));
+const rows = ref<MeasuredRow[]>([]);
+const pieceForm = useTemplateRef("pieceForm");
+const rowsForm = useTemplateRef("rowsForm");
+const totals = computed(() => sumPieces(rows.value));
+const unitRules = required("Elige la unidad.");
 const packagesRules = wholeFrom(1, "Escribe un número entero de 1 o más.");
-const measureRules = positive("Escribe un número mayor que cero.");
-const titleOf = (units: { value: number; title: string }[], value: number) => units.find((unit) => unit.value === value)?.title ?? "";
+const measureRules = positive("Escribe un número mayor que 0.");
+const titleOf = (units: typeof LENGTH_UNITS, value: number) => units.find((unit) => unit.value === value)?.title ?? "";
 
-async function add() {
-  if (!(await form.value?.validate())?.valid) return;
-  const piece = draft.value;
+watch(open, (isOpen) => {
+  if (!isOpen) return;
+  draft.value = emptyPiece();
+  rows.value = [];
+});
+
+async function calculate() {
+  if (!(await pieceForm.value?.validate())?.valid) return;
+  const { lengthUnit, weightUnit, ...piece } = draft.value;
+  const measured = pieceTotals({
+    packages: Number(piece.packages),
+    length: Number(piece.length),
+    width: Number(piece.width),
+    height: Number(piece.height),
+    weightPerPackage: Number(piece.weightPerPackage),
+    lengthUnit,
+    weightUnit,
+  });
   rows.value = [
     ...rows.value,
     {
-      packages: Number(piece.packages),
-      length: Number(piece.length),
-      width: Number(piece.width),
-      height: Number(piece.height),
-      weightPerPackage: Number(piece.weightPerPackage),
-      lengthUnit: piece.lengthUnit,
-      weightUnit: piece.weightUnit,
+      ...measured,
+      measures: `${piece.length} x ${piece.width} x ${piece.height} ${titleOf(LENGTH_UNITS, lengthUnit)}`,
+      perPackage: `${piece.weightPerPackage} ${titleOf(WEIGHT_UNITS, weightUnit)}`,
     },
   ];
-  draft.value = emptyPiece(piece.lengthUnit, piece.weightUnit);
-  form.value?.resetValidation();
+  draft.value = emptyPiece(lengthUnit, weightUnit);
+  pieceForm.value?.resetValidation();
 }
 
-function remove(index: number) {
+function removeRow(index: number) {
   rows.value = rows.value.filter((_, position) => position !== index);
 }
 
-function apply() {
+async function accept() {
+  if (!(await rowsForm.value?.validate())?.valid) return;
   emit("apply", totals.value);
-  rows.value = [];
   open.value = false;
 }
 </script>
@@ -69,171 +85,239 @@ function apply() {
 <template>
   <v-dialog
     v-model="open"
-    max-width="900"
-    :fullscreen="xs"
+    max-width="720"
   >
     <v-card>
-      <v-card-title class="pt-5 px-6">
-        Calculadora volumétrica
+      <v-card-title class="calculator-title text-center">
+        <h3>CALCULADORA VOLUMÉTRICA</h3>
       </v-card-title>
-      <v-card-text class="px-6">
-        <v-form
-          ref="form"
-          @submit.prevent="add"
-        >
-          <v-row density="compact">
-            <v-col
-              cols="6"
-              sm="2"
-            >
-              <v-text-field
-                v-model="draft.packages"
-                label="Bultos"
-                type="number"
-                min="1"
-                :rules="packagesRules"
-              />
-            </v-col>
-            <v-col
-              cols="6"
-              sm="2"
-            >
-              <v-text-field
-                v-model="draft.length"
-                label="Largo"
-                type="number"
-                min="0"
-                :rules="measureRules"
-              />
-            </v-col>
-            <v-col
-              cols="6"
-              sm="2"
-            >
-              <v-text-field
-                v-model="draft.width"
-                label="Ancho"
-                type="number"
-                min="0"
-                :rules="measureRules"
-              />
-            </v-col>
-            <v-col
-              cols="6"
-              sm="2"
-            >
-              <v-text-field
-                v-model="draft.height"
-                label="Alto"
-                type="number"
-                min="0"
-                :rules="measureRules"
-              />
-            </v-col>
-            <v-col
-              cols="12"
-              sm="4"
-            >
-              <v-select
-                v-model="draft.lengthUnit"
-                :items="LENGTH_UNITS"
-                label="Unidad de longitud"
-              />
-            </v-col>
-            <v-col
-              cols="6"
-              sm="4"
-            >
-              <v-text-field
-                v-model="draft.weightPerPackage"
-                label="Peso por bulto"
-                type="number"
-                min="0"
-                :rules="measureRules"
-              />
-            </v-col>
-            <v-col
-              cols="6"
-              sm="4"
-            >
-              <v-select
-                v-model="draft.weightUnit"
-                :items="WEIGHT_UNITS"
-                label="Unidad de peso"
-              />
-            </v-col>
-            <v-col
-              cols="12"
-              sm="4"
-              class="d-flex align-center"
-            >
-              <v-btn
-                type="submit"
-                color="primary"
-                variant="tonal"
-                prepend-icon="mdi-plus"
-                block
-              >
-                Agregar medida
-              </v-btn>
-            </v-col>
-          </v-row>
-        </v-form>
-        <v-table
-          v-if="rows.length"
-          density="compact"
-          class="mt-2"
-        >
-          <thead>
-            <tr>
-              <th>Bultos</th>
-              <th>Medidas</th>
-              <th>Peso por bulto</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="(row, index) in rows"
-              :key="index"
-            >
-              <td>{{ row.packages }}</td>
-              <td>{{ row.length }} × {{ row.width }} × {{ row.height }} {{ titleOf(LENGTH_UNITS, row.lengthUnit) }}</td>
-              <td>{{ row.weightPerPackage }} {{ titleOf(WEIGHT_UNITS, row.weightUnit) }}</td>
-              <td class="text-end">
-                <v-btn
-                  icon="mdi-delete"
-                  variant="text"
-                  size="small"
-                  color="error"
-                  aria-label="Quitar medida"
-                  @click="remove(index)"
+      <v-card-text>
+        <v-container>
+          <v-form
+            ref="pieceForm"
+            @submit.prevent="calculate"
+          >
+            <v-row>
+              <v-col cols="4">
+                <v-autocomplete
+                  v-model="draft.lengthUnit"
+                  density="compact"
+                  :items="LENGTH_UNITS"
+                  label="Longitud"
+                  :rules="unitRules"
                 />
-              </td>
-            </tr>
-          </tbody>
-        </v-table>
-        <p class="text-body-small mt-3">
-          Total: {{ totals.packages }} bultos · {{ totals.weight_kg }} kg · {{ totals.volume_m3 }} m³
-        </p>
+              </v-col>
+              <v-col cols="4">
+                <v-autocomplete
+                  v-model="draft.weightUnit"
+                  density="compact"
+                  :items="WEIGHT_UNITS"
+                  label="Peso"
+                  :rules="unitRules"
+                />
+              </v-col>
+              <v-col cols="4">
+                <v-text-field
+                  v-model="draft.packages"
+                  type="number"
+                  min="1"
+                  step="1"
+                  label="N° Bultos"
+                  density="compact"
+                  :rules="packagesRules"
+                />
+              </v-col>
+              <v-col
+                cols="12"
+                class="calculator-subtitle text-center"
+              >
+                <b>MEDIDAS POR CADA BULTO</b>
+              </v-col>
+              <v-col cols="3">
+                <v-text-field
+                  v-model="draft.length"
+                  type="number"
+                  min="0"
+                  step="any"
+                  label="Largo"
+                  density="compact"
+                  :rules="measureRules"
+                />
+              </v-col>
+              <v-col cols="3">
+                <v-text-field
+                  v-model="draft.width"
+                  type="number"
+                  min="0"
+                  step="any"
+                  label="Ancho"
+                  density="compact"
+                  :rules="measureRules"
+                />
+              </v-col>
+              <v-col cols="3">
+                <v-text-field
+                  v-model="draft.height"
+                  type="number"
+                  min="0"
+                  step="any"
+                  label="Alto"
+                  density="compact"
+                  :rules="measureRules"
+                />
+              </v-col>
+              <v-col cols="3">
+                <v-text-field
+                  v-model="draft.weightPerPackage"
+                  type="number"
+                  min="0"
+                  step="any"
+                  label="Peso X Bulto"
+                  density="compact"
+                  :rules="measureRules"
+                />
+              </v-col>
+              <v-col
+                cols="12"
+                class="text-end"
+              >
+                <v-btn
+                  type="submit"
+                  size="small"
+                  color="#fb9514"
+                  class="text-white"
+                >
+                  <b>Calcular</b>
+                </v-btn>
+              </v-col>
+            </v-row>
+          </v-form>
+          <p class="my-2">
+            Nota: Los valores de Peso y Volumen serán convertidos automáticamente al sistema MKS (Metros, Kilogramos,
+            segundos) respectivamente.
+          </p>
+          <v-form
+            v-if="rows.length"
+            ref="rowsForm"
+          >
+            <v-table
+              density="compact"
+              class="elevation-1"
+            >
+              <thead class="bg-success text-white">
+                <tr>
+                  <th>#</th>
+                  <th>Uni(s)</th>
+                  <th>Medidas (L x A x H)</th>
+                  <th>Peso x Bulto</th>
+                  <th>Peso (Kg.)</th>
+                  <th>Volumen (m³)</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="(row, index) in rows"
+                  :key="index"
+                >
+                  <td>{{ index + 1 }}</td>
+                  <td class="calculator-field">
+                    <v-text-field
+                      v-model="row.packages"
+                      type="number"
+                      min="1"
+                      variant="outlined"
+                      density="compact"
+                      aria-label="Unidades"
+                      :rules="packagesRules"
+                    />
+                  </td>
+                  <td>{{ row.measures }}</td>
+                  <td>{{ row.perPackage }}</td>
+                  <td class="calculator-field">
+                    <v-text-field
+                      v-model="row.weight_kg"
+                      type="number"
+                      min="0"
+                      step="any"
+                      variant="outlined"
+                      density="compact"
+                      aria-label="Peso en kilos"
+                      :rules="measureRules"
+                    />
+                  </td>
+                  <td class="calculator-field">
+                    <v-text-field
+                      v-model="row.volume_m3"
+                      type="number"
+                      min="0"
+                      step="any"
+                      variant="outlined"
+                      density="compact"
+                      aria-label="Volumen en metros cúbicos"
+                      :rules="measureRules"
+                    />
+                  </td>
+                  <td>
+                    <v-btn
+                      variant="text"
+                      icon
+                      size="small"
+                      aria-label="Quitar medida"
+                      @click="removeRow(index)"
+                    >
+                      <v-icon color="orange-darken-4">
+                        mdi-delete-circle
+                      </v-icon>
+                    </v-btn>
+                  </td>
+                </tr>
+                <tr>
+                  <td>Total</td>
+                  <td>{{ totals.packages }}</td>
+                  <td />
+                  <td />
+                  <td>{{ totals.weight_kg }}</td>
+                  <td>{{ totals.volume_m3 }}</td>
+                  <td />
+                </tr>
+              </tbody>
+            </v-table>
+          </v-form>
+        </v-container>
       </v-card-text>
-      <v-card-actions class="px-6 pb-5">
+      <v-card-actions>
         <v-spacer />
         <v-btn
-          variant="text"
-          @click="open = false"
+          color="success"
+          size="small"
+          :disabled="!rows.length"
+          @click="accept"
         >
-          Cancelar
+          Aceptar
         </v-btn>
         <v-btn
-          color="success"
-          variant="flat"
-          :disabled="!rows.length"
-          @click="apply"
+          color="red"
+          size="small"
+          @click="open = false"
         >
-          Usar estos totales
+          Cerrar
         </v-btn>
       </v-card-actions>
     </v-card>
   </v-dialog>
 </template>
+
+<style scoped>
+.calculator-title {
+  background-color: #64b5f6;
+}
+
+.calculator-subtitle {
+  color: blue;
+}
+
+.calculator-field {
+  min-width: 100px;
+}
+</style>

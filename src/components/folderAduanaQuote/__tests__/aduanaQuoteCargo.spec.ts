@@ -1,18 +1,27 @@
 import { describe, expect, test } from "vitest";
-import { chargeableWeight, isAir, isFcl, pieceTotals, volumetricWeight } from "@/components/folderAduanaQuote/aduanaQuoteCargo";
+import { chargeableWeight, isAir, isFcl, pieceTotals, sumPieces, volumetricWeight } from "@/components/folderAduanaQuote/aduanaQuoteCargo";
 
 describe("pieceTotals", () => {
-  test("adds packages, converts each row's units and rounds weight to cents and volume to 4 decimals", () => {
-    const totals = pieceTotals([
-      { packages: 2, length: 50, width: 40, height: 30, lengthUnit: 1, weightPerPackage: 10, weightUnit: 1 },
-      { packages: 1, length: 1, width: 1, height: 1, lengthUnit: 2, weightPerPackage: 2, weightUnit: 2 },
-    ]);
-
-    expect(totals).toEqual({ packages: 3, weight_kg: 20.91, volume_m3: 1.12 });
+  test("converts the row's units and rounds weight to cents and volume to 4 decimals", () => {
+    expect(
+      pieceTotals({ packages: 2, length: 50, width: 40, height: 30, lengthUnit: 1, weightPerPackage: 10, weightUnit: 1 }),
+    ).toEqual({ packages: 2, weight_kg: 20, volume_m3: 0.12 });
+    expect(
+      pieceTotals({ packages: 1, length: 1, width: 1, height: 1, lengthUnit: 2, weightPerPackage: 2, weightUnit: 2 }),
+    ).toEqual({ packages: 1, weight_kg: 0.91, volume_m3: 1 });
   });
+});
 
-  test("no rows give zeros", () => {
-    expect(pieceTotals([])).toEqual({ packages: 0, weight_kg: 0, volume_m3: 0 });
+describe("sumPieces", () => {
+  test("adds the rows as edited, typed as text or left empty, without float noise", () => {
+    expect(
+      sumPieces([
+        { packages: "2", weight_kg: "20.1", volume_m3: 0.1 },
+        { packages: 1, weight_kg: 0.2, volume_m3: "0.2" },
+        { packages: "", weight_kg: null, volume_m3: "" },
+      ]),
+    ).toEqual({ packages: 3, weight_kg: 20.3, volume_m3: 0.3 });
+    expect(sumPieces([])).toEqual({ packages: 0, weight_kg: 0, volume_m3: 0 });
   });
 });
 

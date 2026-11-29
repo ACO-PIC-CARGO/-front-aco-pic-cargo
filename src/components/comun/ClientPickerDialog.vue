@@ -1,23 +1,22 @@
 <script setup lang="ts">
 import { shallowRef, watch } from "vue";
-import { useDisplay } from "vuetify";
 import { useAppStore } from "@/stores/app";
 import { useEntitiesStore } from "@/stores/entities";
 import type { ClienteListado } from "@/types/entidades";
 
 const open = defineModel<boolean>({ required: true });
+defineProps<{ canCreate: boolean }>();
 const emit = defineEmits<{ select: [client: ClienteListado] }>();
 
 const appStore = useAppStore();
 const entitiesStore = useEntitiesStore();
-const { xs } = useDisplay();
 const search = shallowRef("");
 const loading = shallowRef(false);
 const headers = [
   { title: "Documento", key: "document" },
-  { title: "Nombre", key: "nombrecompleto" },
+  { title: "Nombres (s)", key: "nombrecompleto" },
   { title: "Teléfono", key: "phone" },
-  { title: "", key: "action", sortable: false, align: "end" },
+  { title: "", key: "action", sortable: false },
 ] as const;
 
 async function load() {
@@ -52,59 +51,52 @@ watch(
 <template>
   <v-dialog
     v-model="open"
-    max-width="900"
-    :fullscreen="xs"
+    max-width="80%"
   >
     <v-card>
-      <v-card-title class="d-flex flex-wrap align-center ga-2 pt-5 px-6">
-        Buscar cliente
+      <v-card-title class="d-flex align-center flex-wrap">
+        Buscar Cliente
         <v-spacer />
         <v-btn
+          v-if="canCreate"
           color="success"
           size="small"
-          prepend-icon="mdi-account-plus"
           @click="appStore.modalEntitie = true"
         >
-          Nuevo cliente
+          Nuevo Cliente
         </v-btn>
       </v-card-title>
-      <v-card-text class="px-6">
-        <v-text-field
-          v-model="search"
-          label="Buscar por nombre, documento o teléfono"
-          prepend-inner-icon="mdi-magnify"
-          clearable
-        />
-        <v-data-table
-          :headers="headers"
-          :items="appStore.itemsEntities as ClienteListado[]"
-          :search="search"
-          :loading="loading"
-          loading-text="Buscando clientes…"
-          no-data-text="No encontramos clientes con esa búsqueda. Revisa el texto o crea un cliente nuevo."
-          @dblclick:row="(_event: unknown, { item }: { item: ClienteListado }) => choose(item)"
-        >
-          <template #[`item.action`]="{ item }">
-            <v-btn
-              size="small"
-              color="success"
-              variant="tonal"
-              @click="choose(item)"
-            >
-              Elegir
-            </v-btn>
-          </template>
-        </v-data-table>
+      <v-card-text>
+        <v-container>
+          <v-text-field
+            v-model="search"
+            label="Buscar..."
+            class="mb-4"
+          />
+          <v-data-table
+            :headers="headers"
+            :items="appStore.itemsEntities as ClienteListado[]"
+            :search="search"
+            :loading="loading"
+            loading-text="Buscando Clientes..."
+            no-data-text="No encontramos clientes con esa búsqueda. Revisa el texto o crea un cliente nuevo."
+            @dblclick:row="(_event: unknown, { item }: { item: ClienteListado }) => choose(item)"
+          >
+            <template #[`item.action`]="{ item }">
+              <v-btn
+                size="small"
+                color="success"
+                @click="choose(item)"
+              >
+                Seleccionar
+                <v-icon class="mx-2">
+                  mdi-account-plus
+                </v-icon>
+              </v-btn>
+            </template>
+          </v-data-table>
+        </v-container>
       </v-card-text>
-      <v-card-actions class="px-6 pb-5">
-        <v-spacer />
-        <v-btn
-          variant="text"
-          @click="open = false"
-        >
-          Cerrar
-        </v-btn>
-      </v-card-actions>
     </v-card>
   </v-dialog>
 </template>
