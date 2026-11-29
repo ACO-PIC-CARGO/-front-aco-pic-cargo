@@ -163,6 +163,7 @@ function changeTaxes(taxes: QuoteTax[]) {
               :model-value="saved.created_on"
               type="date"
               label="Fecha de Registro de Cotización"
+              readonly
             />
           </v-col>
           <v-col

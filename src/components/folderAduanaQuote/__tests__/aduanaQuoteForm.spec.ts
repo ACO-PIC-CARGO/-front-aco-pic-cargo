@@ -162,6 +162,15 @@ describe("editing", () => {
     expect(disabled).toEqual(["Sentido", "Tipo de Embarque"]);
   });
 
+  test("the registration date is only shown, since saving never changes it", async () => {
+    await open(editable());
+
+    await openStep("Costos de la Cotización");
+
+    const field = every<HTMLElement>(".v-input").find((item) => item.textContent?.includes("Fecha de Registro de Cotización"));
+    expect(field!.querySelector("input")!.readOnly).toBe(true);
+  });
+
   test("a complete quote offers no way back to a draft", async () => {
     await open(editable());
 
