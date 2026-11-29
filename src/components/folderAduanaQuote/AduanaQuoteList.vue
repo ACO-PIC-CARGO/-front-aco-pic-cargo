@@ -12,6 +12,7 @@ import { hasFailed } from "@/utils/request";
 import { dayMonthYear, money } from "./aduanaQuoteFormat";
 
 const headers = [
+  { title: "Acciones", key: "actions", sortable: false },
   { title: "N°", key: "number", sortable: false },
   { title: "Fecha", key: "created_on", sortable: false },
   { title: "Cliente", key: "client", sortable: false },
@@ -173,6 +174,30 @@ onMounted(() => store.loadStatuses());
       class="elevation-1"
       @update:options="onOptions"
     >
+      <template #[`item.actions`]="{ item }">
+        <v-tooltip
+          location="top"
+          text="Ver"
+        >
+          <template #activator="{ props: tooltip }">
+            <v-btn
+              v-bind="tooltip"
+              variant="text"
+              icon
+              size="x-small"
+              :aria-label="`Ver la cotización ${item.number}`"
+              :to="{ name: 'aduanaQuoteView', params: { quoteId: item.id } }"
+            >
+              <v-icon
+                color="#4A148C"
+                size="small"
+              >
+                mdi-eye
+              </v-icon>
+            </v-btn>
+          </template>
+        </v-tooltip>
+      </template>
       <template #[`item.created_on`]="{ item }">
         {{ dayMonthYear(item.created_on) }}
       </template>

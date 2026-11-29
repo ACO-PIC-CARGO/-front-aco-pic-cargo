@@ -18,6 +18,7 @@ import {
 } from "@/components/folderAduanaQuote/aduanaQuoteLines";
 import { defaultNotes } from "@/components/folderAduanaQuote/aduanaQuoteNotes";
 import { quotePayload } from "@/components/folderAduanaQuote/aduanaQuotePayload";
+import { stateFromSaved } from "@/components/folderAduanaQuote/aduanaQuoteSaved";
 import { containerIds, routeKeyOf } from "@/components/folderAduanaQuote/aduanaQuoteRules";
 import type { ApiResponse } from "@/types/api";
 import type { Marketing, Modalidad, TipoContenedor } from "@/types/catalogos";
@@ -33,6 +34,7 @@ import type {
   QuoteNotes,
   QuoteOption,
   QuoteService,
+  SavedQuote,
 } from "@/types/aduanaQuote";
 import { latestRequestTracker } from "@/utils/latestRequest";
 import { hasFailed, request, rowsOf } from "@/utils/request";
@@ -80,6 +82,10 @@ const emptyNotes = (): QuoteNotes => ({ MAIN: [], INCLUDES: [], EXCLUDES: [] });
 const today = () => moment().format("YYYY-MM-DD");
 const sameId = (a: Id | null, b: Id | null) => a !== null && b !== null && String(a) === String(b);
 
+/** A saved quote may use a catalog row that was deactivated later, so it stays listed with its saved name. */
+const withUsed = <Option extends object>(options: Option[], key: keyof Option & string, used: { [Field in keyof Option]?: unknown }) =>
+  used[key] === null || options.some((option) => String(option[key]) === String(used[key])) ? options : [...options, used as Option];
+
 export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   const setup = ref<AduanaQuoteSetup>(emptySetup());
   const marketing = ref<Marketing[]>([]);
@@ -107,6 +113,9 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   const currentNumber = ref(1);
   /** The client sale view, which only shows the options marked as used. */
   const selling = ref(false);
+  /** The saved quote on screen; null for a new one. */
+  const saved = ref<SavedQuote | null>(null);
+  const readonly = ref(false);
   let pendingSync: Promise<string | null> | null = null;
   let pendingSave: Promise<ApiResponse<{ id: Id; number: number }[]>> | null = null;
 
@@ -133,6 +142,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
       JSON.stringify(defaultNotes(services.value, setup.value.notes, options.value)) !== notesBase.value,
   );
 
+  const startOpening = latestRequestTracker();
   const startPortOrigin = latestRequestTracker();
   const startPortDestination = latestRequestTracker();
 
@@ -140,6 +150,9 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     request<Row>({ method: "post", url: url(path), headers: JSON_HEADERS, data });
 
   function reset() {
+    startOpening();
+    saved.value = null;
+    readonly.value = false;
     header.value = emptyHeader();
     cargo.value = emptyCargo();
     services.value = [];
@@ -197,6 +210,54 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
       header.value.regime_id = setup.value.regimes.find((item) => item.is_default)?.id ?? null;
     }
     return setupAnswer;
+  }
+
+  function listUsedRows(quote: SavedQuote) {
+    statuses.value = withUsed(statuses.value, "id", { id: quote.status_id, name: quote.status, status: 1 });
+    priorities.value = withUsed(priorities.value, "id", { id: quote.priority_id, name: quote.priority, color_all: quote.priority_color });
+    marketing.value = withUsed(marketing.value, "id", { id: quote.marketing_id, name: quote.marketing });
+    people.value = withUsed(people.value, "id", { id: quote.seller_id, nombrecompleto: quote.seller });
+    people.value = withUsed(people.value, "id", { id: quote.pricing_user_id, nombrecompleto: quote.pricing_user });
+    modalities.value = withUsed(modalities.value, "id", { id: quote.modality_id, code: quote.modality_code, name: quote.modality });
+    shipments.value = withUsed(shipments.value, "id", { id: quote.shipment_id, code: quote.shipment_code, embarque: quote.shipment });
+    incoterms.value = withUsed(incoterms.value, "id", {
+      id: quote.incoterm_id,
+      name: quote.incoterm,
+      description: quote.incoterm_description,
+    });
+    setup.value.regimes = withUsed(setup.value.regimes, "id", { id: quote.regime_id, name: quote.regime });
+    portsOrigin.value = withUsed<Puerto>([], "id_port", { id_port: quote.port_origin_id, name: quote.port_origin });
+    portsDestination.value = withUsed<Puerto>([], "id_port", { id_port: quote.port_destination_id, name: quote.port_destination });
+    for (const { container_id, name } of quote.containers) {
+      containerTypes.value = withUsed(containerTypes.value, "id", { id: container_id, name });
+    }
+  }
+
+  /** Opens a saved quote read-only, with its saved amounts. Answers the message of a failed load, or null. */
+  async function openSaved(id: string) {
+    reset();
+    readonly.value = true;
+    const isLatest = startOpening();
+    const [answer] = await Promise.all([
+      request<{ quote: SavedQuote }>({ method: "get", url: url(`aduana_quotes/${id}`), headers: JSON_HEADERS }),
+      loadCatalogs(),
+    ]);
+    if (!isLatest()) return null;
+    const quote = rowsOf(answer)[0]?.quote;
+    if (!quote) return answer.mensaje;
+
+    listUsedRows(quote);
+    const state = stateFromSaved(quote);
+    saved.value = quote;
+    header.value = state.header;
+    cargo.value = state.cargo;
+    services.value = state.services;
+    options.value = state.options;
+    notes.value = state.notes;
+    selling.value = true;
+    currentNumber.value = usedOptions.value[0]?.number ?? 1;
+    loadedRoute.value = routeKey.value;
+    return null;
   }
 
   async function loadPorts(kind: "origin" | "destination", search: string | null) {
@@ -313,7 +374,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   }
 
   function ensureNotes() {
-    if (notesTouched.value) return;
+    if (notesTouched.value || readonly.value) return;
     notes.value = defaultNotes(services.value, setup.value.notes, options.value);
     notesBase.value = JSON.stringify(notes.value);
   }
@@ -380,6 +441,8 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     loadedRoute,
     loadingCosts,
     currentNumber,
+    saved,
+    readonly,
     selling,
     usedOptions,
     currentOption,
@@ -394,6 +457,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     reset,
     loadStatuses,
     loadCatalogs,
+    openSaved,
     loadPorts,
     syncRoute,
     startCosts,

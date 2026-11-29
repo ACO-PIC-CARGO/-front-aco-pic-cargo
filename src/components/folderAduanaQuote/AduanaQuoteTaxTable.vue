@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, shallowRef } from "vue";
+import { storeToRefs } from "pinia";
 import type { TaxComponents } from "@/components/Configuracion/Aduanas/aduanaTaxCalculator";
 import { amountRule } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
+import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import type { TaxScope } from "@/types/aduanaCatalog";
 import type { QuoteTax } from "@/types/aduanaQuote";
 import AduanaQuoteNewTaxDialog from "./AduanaQuoteNewTaxDialog.vue";
@@ -19,6 +21,7 @@ const props = withDefaults(
   { baseRows: () => [] },
 );
 
+const { readonly } = storeToRefs(useAduanaQuoteStore());
 const adding = shallowRef(false);
 const optionalAmount = [amountRule(null)];
 const results = computed(() => new Map(taxResults(taxes.value, props.components).map((result) => [result.id, result])));
@@ -80,7 +83,10 @@ function remove(key: string) {
             colspan="8"
             class="text-center text-medium-emphasis"
           >
-            Aún no hay impuestos. Agrégalos con el botón Agregar impuesto.
+            Aún no hay impuestos.
+            <template v-if="!readonly">
+              Agrégalos con el botón Agregar impuesto.
+            </template>
           </td>
         </tr>
         <tr
@@ -151,7 +157,7 @@ function remove(key: string) {
           </td>
           <td>
             <v-btn
-              v-if="tax.tax_id === null"
+              v-if="tax.tax_id === null && !readonly"
               variant="text"
               icon
               color="red"
@@ -166,6 +172,7 @@ function remove(key: string) {
       </tbody>
     </v-table>
     <v-btn
+      v-if="!readonly"
       class="ma-1"
       size="small"
       variant="text"

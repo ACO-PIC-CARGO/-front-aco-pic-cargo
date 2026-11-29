@@ -11,7 +11,7 @@ import { filled } from "./aduanaQuoteQuantity";
 const emit = defineEmits<{ back: []; sell: [] }>();
 
 const store = useAduanaQuoteStore();
-const { options, usedOptions, services, candidates, context } = storeToRefs(store);
+const { readonly, options, usedOptions, services, candidates, context } = storeToRefs(store);
 const rows = computed(() =>
   options.value.map((option) => ({
     option,
@@ -69,7 +69,11 @@ async function sell() {
 <template>
   <v-container fluid>
     <h1>Comparativa de Costos</h1>
+    <p v-if="!rows.length">
+      Esta cotización aún no tiene costos.
+    </p>
     <v-table
+      v-else
       density="compact"
       class="elevation-1 my-7"
     >
@@ -107,7 +111,7 @@ async function sell() {
         >
           <td>
             <v-btn
-              v-if="rows.length > 1"
+              v-if="rows.length > 1 && !readonly"
               variant="text"
               icon
               color="red"
@@ -145,7 +149,10 @@ async function sell() {
         </tr>
       </tbody>
     </v-table>
-    <div class="d-flex flex-wrap justify-space-between ga-2">
+    <div
+      v-if="!readonly"
+      class="d-flex flex-wrap justify-space-between ga-2"
+    >
       <v-btn @click="emit('back')">
         Anterior
       </v-btn>

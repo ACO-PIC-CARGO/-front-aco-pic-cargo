@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useId } from "vue";
+import { storeToRefs } from "pinia";
+import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 
 const answer = defineModel<boolean | null>({ required: true });
 
@@ -9,6 +11,7 @@ const ANSWERS = [
 ];
 const DOCUMENTS = ["MSDS", "CNASS"];
 const inputId = useId();
+const { readonly } = storeToRefs(useAduanaQuoteStore());
 </script>
 
 <template>
@@ -37,7 +40,7 @@ const inputId = useId();
         variant="outlined"
         density="compact"
         hide-details
-        clearable
+        :clearable="!readonly"
         @update:model-value="answer = $event ?? null"
       />
     </div>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, shallowRef } from "vue";
+import { storeToRefs } from "pinia";
 import { amountRule } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import type { CostCandidate, QuoteLine } from "@/types/aduanaQuote";
@@ -21,6 +22,7 @@ const emit = defineEmits<{
 }>();
 
 const store = useAduanaQuoteStore();
+const { readonly } = storeToRefs(store);
 const priceRules = [amountRule("Escribe un número de 0 o más.")];
 const keyOf = (section: OptionSection | undefined) => String(section?.service.service_id);
 const shownCount = shallowRef(1);
@@ -46,6 +48,7 @@ const changeCharge = (line: QuoteLine, choice: string | null) => choice && Objec
     <div class="text-headline-small my-1 py-2">
       Costos {{ currencyFormat(total) }}
       <v-btn
+        v-if="!readonly"
         variant="text"
         icon
         color="primary"
@@ -56,7 +59,11 @@ const changeCharge = (line: QuoteLine, choice: string | null) => choice && Objec
       </v-btn>
     </div>
     <p v-if="!sections.length">
-      No hay servicios marcados. Márcalos en Datos de la Carga o agrega un costo con el botón +.
+      {{
+        readonly
+          ? "Esta opción no tiene costos."
+          : "No hay servicios marcados. Márcalos en Datos de la Carga o agrega un costo con el botón +."
+      }}
     </p>
     <v-expansion-panels
       v-model="opened"
@@ -74,7 +81,10 @@ const changeCharge = (line: QuoteLine, choice: string | null) => choice && Objec
             v-if="!section.lines.length"
             class="pa-3"
           >
-            Este servicio aún no tiene costos en esta opción. Agrégalos con el botón + de Costos.
+            Este servicio aún no tiene costos en esta opción.
+            <template v-if="!readonly">
+              Agrégalos con el botón + de Costos.
+            </template>
           </p>
           <v-table
             v-else
@@ -82,7 +92,7 @@ const changeCharge = (line: QuoteLine, choice: string | null) => choice && Objec
           >
             <thead>
               <tr>
-                <th />
+                <th v-if="!readonly" />
                 <th>Proveedor</th>
                 <th>Conceptos</th>
                 <th>Multiplicador</th>
@@ -102,7 +112,10 @@ const changeCharge = (line: QuoteLine, choice: string | null) => choice && Objec
                 v-for="line in section.lines"
                 :key="line.key"
               >
-                <td class="text-no-wrap">
+                <td
+                  v-if="!readonly"
+                  class="text-no-wrap"
+                >
                   <v-btn
                     variant="text"
                     icon

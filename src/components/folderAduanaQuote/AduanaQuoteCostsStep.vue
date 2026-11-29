@@ -18,14 +18,14 @@ import { toNumber } from "./aduanaQuoteQuantity";
 const emit = defineEmits<{ compare: []; notes: [] }>();
 
 const store = useAduanaQuoteStore();
-const { options, usedOptions, currentOption: option, currentTotals: totals, currentNumber, selling, cargo, setup } =
+const { saved, readonly, options, usedOptions, currentOption: option, currentTotals: totals, currentNumber, selling, cargo, setup } =
   storeToRefs(store);
 const optionForm = useTemplateRef("optionForm");
 const taxesBlock = useTemplateRef<HTMLElement>("taxesBlock");
 /** Options whose costs were opened, and the ones whose sections were all shown. */
 const openedOptions = ref<number[]>([]);
 const reviewedOptions = ref<number[]>([]);
-const taxesShown = shallowRef(false);
+const taxesShown = shallowRef(readonly.value);
 
 const validityRules = [
   ...required("Elige la vigencia."),
@@ -152,6 +152,18 @@ function changeTaxes(taxes: QuoteTax[]) {
       <h1>OPCIÓN COSTOS {{ option.number }}</h1>
       <v-form ref="optionForm">
         <v-row>
+          <v-col
+            v-if="saved"
+            cols="12"
+            sm="6"
+            lg="4"
+          >
+            <v-text-field
+              :model-value="saved.created_on"
+              type="date"
+              label="Fecha de Registro de Cotización"
+            />
+          </v-col>
           <v-col
             cols="12"
             sm="6"
@@ -353,7 +365,10 @@ function changeTaxes(taxes: QuoteTax[]) {
             </v-col>
           </v-row>
         </div>
-        <div class="d-flex flex-wrap justify-space-between ga-2 mt-4">
+        <div
+          v-if="!readonly"
+          class="d-flex flex-wrap justify-space-between ga-2 mt-4"
+        >
           <v-btn
             v-if="options.length > 1"
             @click="emit('compare')"
@@ -376,6 +391,9 @@ function changeTaxes(taxes: QuoteTax[]) {
         </div>
       </template>
     </v-card>
+    <p v-else-if="readonly">
+      Esta cotización aún no tiene costos.
+    </p>
 
     <AduanaQuoteLineDialog
       v-model="lineDialog"

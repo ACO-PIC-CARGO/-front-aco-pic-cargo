@@ -988,12 +988,19 @@ const routes = [
       {
         path: "aduana/cotizar",
         name: "aduanaQuoteNew",
-        component: () => import("../views/AduanaQuote/AduanaQuoteNew.vue"),
+        component: () => import("../views/AduanaQuote/AduanaQuoteForm.vue"),
       },
       {
         path: "aduana/cotizaciones",
         name: "aduanaQuoteList",
         component: () => import("../views/AduanaQuote/AduanaQuoteList.vue"),
+      },
+      {
+        path: "aduana/cotizaciones/:quoteId",
+        name: "aduanaQuoteView",
+        meta: { menuRoute: "aduanaQuoteList" },
+        props: true,
+        component: () => import("../views/AduanaQuote/AduanaQuoteForm.vue"),
       },
       {
         path: "configuracion/sub_tipo_embarque",

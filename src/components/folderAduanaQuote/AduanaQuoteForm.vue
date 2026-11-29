@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, shallowRef, useTemplateRef, watch } from "vue";
+import { computed, onMounted, shallowRef, useTemplateRef, watch, watchEffect } from "vue";
 import { useRouter } from "vue-router";
 import Swal from "sweetalert2";
 import moment from "moment";
 import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { usePermissions } from "@/composables/usePermissions";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
+import { useAppStore } from "@/stores/app";
+import { returnToQuoteList } from "@/utils/quoteScreen";
 import { hasFailed, notifySuccess } from "@/utils/request";
 import AduanaQuoteActionDialog from "./AduanaQuoteActionDialog.vue";
 import AduanaQuoteComparisonStep from "./AduanaQuoteComparisonStep.vue";
@@ -15,10 +17,23 @@ import AduanaQuoteNotesStep from "./AduanaQuoteNotesStep.vue";
 import { dollars } from "./aduanaQuoteFormat";
 import { completeProblem, valuesProblem } from "./aduanaQuoteRules";
 
+/** Without a quote the form creates one; with it, the saved quote is shown read-only. */
+const props = defineProps<{ quoteId?: string }>();
+
 const STEP = { data: 1, costs: 2, comparison: 3, notes: 4 };
 const ROUTE_DEBOUNCE_MS = 400;
+const READONLY = { readonly: true };
+const READONLY_FIELDS = {
+  VAutocomplete: READONLY,
+  VCheckbox: READONLY,
+  VCheckboxBtn: READONLY,
+  VSelect: READONLY,
+  VTextarea: READONLY,
+  VTextField: READONLY,
+};
 
 const store = useAduanaQuoteStore();
+const appStore = useAppStore();
 const router = useRouter();
 const { can } = usePermissions();
 const canSave = can("aduanaQuoteNew", "NUEVO");
@@ -28,6 +43,16 @@ const actionDialog = useTemplateRef("actionDialog");
 const saving = shallowRef(false);
 const notesOpened = shallowRef(false);
 const hasOptions = computed(() => store.options.length > 0);
+const isShown = computed(() => !props.quoteId || store.saved !== null);
+
+// Before the steps are created, since they start from the store's mode.
+store.reset();
+
+watchEffect(() => {
+  appStore.mainTitle = props.quoteId
+    ? `VER COTIZACIÓN DE ADUANA - ${store.saved?.number ?? ""}`
+    : "Nueva Cotización de Aduana";
+});
 
 const warn = (text: string) => Swal.fire({ icon: "warning", text });
 
@@ -114,8 +139,15 @@ async function checkAndSave(isComplete: boolean) {
   await router.push({ name: "aduanaQuoteList" });
 }
 
+async function openSaved(quoteId: string) {
+  appStore.spiner = true;
+  const failure = await store.openSaved(quoteId);
+  appStore.spiner = false;
+  if (failure) await returnToQuoteList(failure, "aduanaQuoteList");
+}
+
 onMounted(async () => {
-  store.reset();
+  if (props.quoteId) return openSaved(props.quoteId);
   const answer = await store.loadCatalogs();
   if (hasFailed(answer)) Swal.fire({ icon: "error", text: answer.mensaje });
 });
@@ -131,7 +163,7 @@ onMounted(async () => {
       to="#quote-bar-slot"
     >
       <span class="quote-profit">Profit / Ganancia {{ dollars(store.currentTotals?.profit ?? 0) }}</span>
-      <template v-if="canSave && hasOptions">
+      <template v-if="canSave && hasOptions && !store.readonly">
         <v-spacer />
         <v-btn
           variant="elevated"
@@ -144,6 +176,7 @@ onMounted(async () => {
       </template>
     </Teleport>
     <v-stepper
+      v-if="isShown"
       v-model="step"
       class="pt-0"
     >
@@ -151,58 +184,62 @@ onMounted(async () => {
         <v-stepper-item
           title="Datos de la Carga"
           :value="STEP.data"
-          :complete="step > STEP.data"
+          :complete="store.readonly || step > STEP.data"
           editable
         />
         <v-divider />
         <v-stepper-item
           title="Costos de la Cotización"
           :value="STEP.costs"
-          :complete="step > STEP.costs"
-          :editable="hasOptions"
+          :complete="store.readonly || step > STEP.costs"
+          :editable="store.readonly || hasOptions"
         />
         <v-divider />
         <v-stepper-item
           title="Comparativa"
           :value="STEP.comparison"
-          :editable="store.options.length > 1"
+          :complete="store.readonly"
+          :editable="store.readonly || store.options.length > 1"
         />
         <v-divider />
         <v-stepper-item
           title="Notas"
           :value="STEP.notes"
-          :editable="notesOpened"
+          :complete="store.readonly"
+          :editable="store.readonly || notesOpened"
         />
       </v-stepper-header>
-      <v-stepper-window>
-        <v-stepper-window-item
-          :value="STEP.data"
-          eager
-        >
-          <AduanaQuoteDataStep
-            ref="dataStep"
-            @continue="afterData"
-          />
-        </v-stepper-window-item>
-        <v-stepper-window-item
-          :value="STEP.costs"
-          eager
-        >
-          <AduanaQuoteCostsStep
-            @compare="step = STEP.comparison"
-            @notes="step = STEP.notes"
-          />
-        </v-stepper-window-item>
-        <v-stepper-window-item :value="STEP.comparison">
-          <AduanaQuoteComparisonStep
-            @back="backToCosts"
-            @sell="goToSale"
-          />
-        </v-stepper-window-item>
-        <v-stepper-window-item :value="STEP.notes">
-          <AduanaQuoteNotesStep />
-        </v-stepper-window-item>
-      </v-stepper-window>
+      <v-defaults-provider :defaults="store.readonly ? READONLY_FIELDS : undefined">
+        <v-stepper-window>
+          <v-stepper-window-item
+            :value="STEP.data"
+            eager
+          >
+            <AduanaQuoteDataStep
+              ref="dataStep"
+              @continue="afterData"
+            />
+          </v-stepper-window-item>
+          <v-stepper-window-item
+            :value="STEP.costs"
+            eager
+          >
+            <AduanaQuoteCostsStep
+              @compare="step = STEP.comparison"
+              @notes="step = STEP.notes"
+            />
+          </v-stepper-window-item>
+          <v-stepper-window-item :value="STEP.comparison">
+            <AduanaQuoteComparisonStep
+              @back="backToCosts"
+              @sell="goToSale"
+            />
+          </v-stepper-window-item>
+          <v-stepper-window-item :value="STEP.notes">
+            <AduanaQuoteNotesStep />
+          </v-stepper-window-item>
+        </v-stepper-window>
+      </v-defaults-provider>
     </v-stepper>
     <AduanaQuoteActionDialog
       ref="actionDialog"

@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import http from "@/api/http";
 import { lineFromCandidate, newOption } from "@/components/folderAduanaQuote/aduanaQuoteLines";
+import { savedQuote } from "@/components/folderAduanaQuote/__tests__/savedQuoteFixture";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
-import type { CostCandidate } from "@/types/aduanaQuote";
+import type { CostCandidate, SavedQuote } from "@/types/aduanaQuote";
 
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
 
@@ -264,5 +265,90 @@ describe("aduanaQuote store", () => {
 
     expect(await second).toBe(await first);
     expect(httpMock).toHaveBeenCalledTimes(1);
+  });
+
+  describe("openSaved", () => {
+    const REFUSED = { data: { estadoflag: false, mensaje: "No encontramos esta cotización.", tipomensaje: "TMSGINF", data: [] } };
+
+    /** Catalogs that no longer list what the quote uses, with defaults that a new quote would take. */
+    const answerWith = (quote: SavedQuote | null) =>
+      httpMock.mockImplementation(async (config) => {
+        const { url } = config as { url: string };
+        if (url.includes("aduana_quotes/")) return quote ? answered([{ quote }]) : REFUSED;
+        if (url.includes("aduana_quote_setup")) {
+          return answered([{ services: [], regimes: [{ id: 99, name: "OTRO", is_default: true }], taxes: [], notes: [], multipliers: [] }]);
+        }
+        if (url.includes("getQuoteStatus")) return answered([{ id: 1, name: "NUEVO", defaultstatus: 1 }]);
+        if (url.includes("cargar_ejecutivo")) return answered([{ id: 5, nombrecompleto: "YO" }]);
+        return answered([]);
+      });
+
+    beforeEach(() => sessionStorage.setItem("dataUser", JSON.stringify([{ id: 5, id_branch: 1 }])));
+
+    test("loads the quote read-only, without a new quote's defaults, on its first used option", async () => {
+      const store = useAduanaQuoteStore();
+      answerWith(savedQuote());
+
+      expect(await store.openSaved("50")).toBeNull();
+
+      expect(store.readonly).toBe(true);
+      expect(store.header).toMatchObject({ status_id: 3, seller_id: null, regime_id: 8, client_name: "CLIENTE SA" });
+      expect(store.options.map((option) => option.number)).toEqual([1, 2]);
+      expect(store.currentOption!.number).toBe(2);
+      expect(store.currentTotals).toMatchObject({ cost: 30, sale: 300, total: 439 });
+    });
+
+    test("catalog rows the quote uses stay listed with their saved names after being deactivated", async () => {
+      const store = useAduanaQuoteStore();
+      answerWith(savedQuote({ containers: [{ container_id: 4, name: "40 HC", quantity: 1 }], seller_id: 8, seller: "EX EMPLEADO" }));
+
+      await store.openSaved("50");
+
+      expect(store.statuses).toContainEqual(expect.objectContaining({ id: 3, name: "COTIZADO" }));
+      expect(store.people).toContainEqual(expect.objectContaining({ id: 8, nombrecompleto: "EX EMPLEADO" }));
+      expect(store.people).toContainEqual(expect.objectContaining({ id: 9, nombrecompleto: "ANA PRICING" }));
+      expect(store.setup.regimes).toContainEqual(expect.objectContaining({ id: 8, name: "DEFINITIVO" }));
+      expect(store.portsOrigin).toContainEqual(expect.objectContaining({ id_port: 10, name: "CHINA-NINGBO" }));
+      expect(store.portsDestination).toContainEqual(expect.objectContaining({ id_port: 20, name: "MEXICO-PROGRESO" }));
+      expect(store.containerTypes).toContainEqual(expect.objectContaining({ id: 4, name: "40 HC" }));
+      expect(store.shipment).toMatchObject({ code: "LCL", embarque: "MARÍTIMO / LCL" });
+    });
+
+    test("viewing never reloads the route's costs nor rewrites the saved notes", async () => {
+      const store = useAduanaQuoteStore();
+      const confirmReload = vi.fn();
+      answerWith(savedQuote());
+      await store.openSaved("50");
+      httpMock.mockClear();
+
+      await store.syncRoute(confirmReload);
+      store.ensureNotes();
+
+      expect(httpMock).not.toHaveBeenCalled();
+      expect(confirmReload).not.toHaveBeenCalled();
+      expect(store.notes).toEqual({ MAIN: ["Primera", "Segunda"], INCLUDES: [], EXCLUDES: ["Almacén"] });
+      expect(store.notesOutdated).toBe(false);
+    });
+
+    test("a quote that cannot be read answers its message", async () => {
+      const store = useAduanaQuoteStore();
+      answerWith(null);
+
+      expect(await store.openSaved("50")).toBe("No encontramos esta cotización.");
+      expect(store.options).toEqual([]);
+    });
+
+    test("a new quote starts editable and empty, even if a saved one was still loading", async () => {
+      const store = useAduanaQuoteStore();
+      answerWith(savedQuote());
+      const opening = store.openSaved("50");
+
+      store.reset();
+      await opening;
+
+      expect(store.readonly).toBe(false);
+      expect(store.header.client_id).toBeNull();
+      expect(store.options).toEqual([]);
+    });
   });
 });

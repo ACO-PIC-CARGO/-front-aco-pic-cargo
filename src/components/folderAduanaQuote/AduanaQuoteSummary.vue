@@ -8,7 +8,7 @@ import { chargeableWeight, isAir, volumetricWeight } from "./aduanaQuoteCargo";
 import { incotermTitle } from "./aduanaQuoteFormat";
 import { toNumber } from "./aduanaQuoteQuantity";
 
-const { header, cargo, shipment, fcl, modalities, shipments, incoterms, containerTypes, portsOrigin, portsDestination } =
+const { readonly, header, cargo, shipment, fcl, modalities, shipments, incoterms, containerTypes, portsOrigin, portsDestination } =
   storeToRefs(useAduanaQuoteStore());
 const weight = computed(() => toNumber(cargo.value.weight_kg));
 const volume = computed(() => toNumber(cargo.value.volume_m3));
@@ -72,6 +72,7 @@ const containerName = (id: Id | null) => containerTypes.value.find((item) => Str
         :items="portsOrigin"
         item-title="name"
         item-value="id_port"
+        :readonly="readonly"
       >
         <template #selection="{ internalItem }">
           {{ chosenOptionTitle(internalItem) }}
@@ -85,6 +86,7 @@ const containerName = (id: Id | null) => containerTypes.value.find((item) => Str
         :items="portsDestination"
         item-title="name"
         item-value="id_port"
+        :readonly="readonly"
       >
         <template #selection="{ internalItem }">
           {{ chosenOptionTitle(internalItem) }}

@@ -10,7 +10,7 @@ import { money } from "./aduanaQuoteFormat";
 import { cifOf, serviceLineCount } from "./aduanaQuoteLines";
 
 const store = useAduanaQuoteStore();
-const { cargo, header, setup, services, options, routeReady, loadingCosts } = storeToRefs(store);
+const { readonly, cargo, header, setup, services, options, routeReady, loadingCosts } = storeToRefs(store);
 const form = useTemplateRef("form");
 const newServiceForm = useTemplateRef("newServiceForm");
 /** The native checkbox keeps the click of a refused change; a new key draws it again. */
@@ -65,6 +65,7 @@ defineExpose({ validate });
     <v-card-title>
       SERVICIOS A REALIZAR:
       <v-btn
+        v-if="!readonly"
         variant="text"
         icon
         color="primary"
@@ -74,7 +75,10 @@ defineExpose({ validate });
         <v-icon>mdi-plus</v-icon>
       </v-btn>
     </v-card-title>
-    <v-card-subtitle class="text-wrap font-weight-bold">
+    <v-card-subtitle
+      v-if="!readonly"
+      class="text-wrap font-weight-bold"
+    >
       Desmarca los servicios que NO deseas utilizar.
     </v-card-subtitle>
     <v-card-text>
@@ -92,7 +96,10 @@ defineExpose({ validate });
             indeterminate
             color="primary"
           />
-          <p v-if="!routeReady">
+          <p v-if="readonly && !services.length">
+            Esta cotización no tiene servicios de aduana.
+          </p>
+          <p v-else-if="!routeReady">
             Elige el sentido y el tipo de embarque para ver los servicios de aduana de esta ruta.
           </p>
           <p v-else-if="!services.length && !loadingCosts">
@@ -174,7 +181,10 @@ defineExpose({ validate });
               maxlength="500"
             />
           </v-form>
-          <p class="text-body-small text-medium-emphasis mt-2">
+          <p
+            v-if="!readonly"
+            class="text-body-small text-medium-emphasis mt-2"
+          >
             FOB, flete y seguro se piden al guardar solo si algún impuesto o concepto de porcentaje los usa.
           </p>
         </v-col>

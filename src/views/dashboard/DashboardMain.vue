@@ -807,7 +807,7 @@ function colorBar() {
   if (Url.includes(getNameUrl())) {
     color = obtenerTipoAlert();
   }
-  if (getNameUrl() === "aduanaQuoteNew") {
+  if (["aduanaQuoteNew", "aduanaQuoteView"].includes(getNameUrl())) {
     color = aduanaQuoteStore.barColor;
   }
   return color;

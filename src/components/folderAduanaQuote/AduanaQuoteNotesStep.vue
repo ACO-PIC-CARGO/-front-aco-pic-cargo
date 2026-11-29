@@ -12,7 +12,7 @@ const SECTIONS: { kind: NoteKind; title: string }[] = [
 ];
 
 const store = useAduanaQuoteStore();
-const { notes, notesTouched, notesOutdated } = storeToRefs(store);
+const { readonly, notes, notesTouched, notesOutdated } = storeToRefs(store);
 const opened = shallowRef<NoteKind[]>([]);
 const adding = shallowRef(false);
 const kind = shallowRef<NoteKind>("MAIN");
@@ -62,7 +62,10 @@ async function add() {
       class="mb-3"
       text="Cambiaste servicios u opciones después de editar las notas. Revisa la vigencia y los servicios de estas listas, o usa Restablecer notas para generarlas de nuevo."
     />
-    <div class="d-flex flex-wrap align-center mb-3">
+    <div
+      v-if="!readonly"
+      class="d-flex flex-wrap align-center mb-3"
+    >
       Añadir nueva Nota
       <v-btn
         variant="text"
@@ -96,7 +99,7 @@ async function add() {
           <span class="d-inline-flex align-center">
             {{ section.title }}
             <v-btn
-              v-if="section.kind !== 'MAIN'"
+              v-if="section.kind !== 'MAIN' && !readonly"
               variant="text"
               icon
               color="success"
@@ -111,7 +114,10 @@ async function add() {
         </v-expansion-panel-title>
         <v-expansion-panel-text>
           <p v-if="!notes[section.kind].length">
-            Aún no hay notas en esta sección. Añádelas con el botón +.
+            Aún no hay notas en esta sección.
+            <template v-if="!readonly">
+              Añádelas con el botón +.
+            </template>
           </p>
           <v-table
             v-else
@@ -123,7 +129,7 @@ async function add() {
                 <th class="text-center">
                   Descripción
                 </th>
-                <th />
+                <th v-if="!readonly" />
               </tr>
             </thead>
             <tbody>
@@ -145,7 +151,10 @@ async function add() {
                     @update:model-value="edit(section.kind, index, $event)"
                   />
                 </td>
-                <td class="notes__number">
+                <td
+                  v-if="!readonly"
+                  class="notes__number"
+                >
                   <v-btn
                     variant="text"
                     icon

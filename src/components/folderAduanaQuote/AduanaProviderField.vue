@@ -2,6 +2,7 @@
 import { computed, shallowRef } from "vue";
 import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { usePermissions } from "@/composables/usePermissions";
+import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import { useProveedorStore } from "@/stores/proveedor";
 import { withChosenOption } from "@/utils/selectOptions";
 import { serverSearchText } from "@/utils/serverSearch";
@@ -18,7 +19,9 @@ const providerId = defineModel<number | null>("providerId", { required: true });
 const provider = defineModel<string | null>("provider", { required: true });
 
 const proveedorStore = useProveedorStore();
-const canRegister = usePermissions().can("aduanaQuoteNew", "NUEVO");
+const store = useAduanaQuoteStore();
+const { can } = usePermissions();
+const canRegister = computed(() => !store.readonly && can("aduanaQuoteNew", "NUEVO"));
 const registering = shallowRef(false);
 const items = computed(
   () =>

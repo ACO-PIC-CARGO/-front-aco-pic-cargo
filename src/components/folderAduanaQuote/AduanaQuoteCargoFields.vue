@@ -20,19 +20,19 @@ defineProps<{ done: boolean }>();
 const emit = defineEmits<{ continue: [] }>();
 
 const CONTAINER_HEADERS = [
-  { title: "", key: "action" },
   { title: "#", key: "number" },
   { title: "Tipo Contenedor", key: "container_id" },
   { title: "Cantidad", key: "quantity" },
 ];
 
 const store = useAduanaQuoteStore();
-const { cargo, header, setup, shipment, fcl, containerTypes, portsOrigin, portsDestination } = storeToRefs(store);
+const { readonly, cargo, header, setup, shipment, fcl, containerTypes, portsOrigin, portsDestination } = storeToRefs(store);
 const routeForm = useTemplateRef("routeForm");
 const piecesForm = useTemplateRef("piecesForm");
 const draft = ref<Record<keyof CargoTotals, Amount>>({ packages: null, weight_kg: null, volume_m3: null });
 const calculating = shallowRef(false);
 const addingContainer = shallowRef(false);
+const containerHeaders = computed(() => (readonly.value ? CONTAINER_HEADERS : [{ title: "", key: "action" }, ...CONTAINER_HEADERS]));
 const air = computed(() => isAir(shipment.value));
 const airWeights = computed(() => ({
   volumetric: volumetricWeight(toNumber(cargo.value.volume_m3)),
@@ -170,7 +170,7 @@ defineExpose({ validate });
         </v-row>
       </v-form>
 
-      <v-row>
+      <v-row v-if="!readonly">
         <v-col class="text-center">
           <v-icon color="red">
             mdi-arrow-down-left-bold
@@ -186,7 +186,7 @@ defineExpose({ validate });
         ref="piecesForm"
         @submit.prevent
       >
-        <v-row>
+        <v-row v-if="!readonly">
           <v-col
             cols="12"
             lg="4"
@@ -259,6 +259,8 @@ defineExpose({ validate });
               USAR CALCULADORA
             </v-btn>
           </v-col>
+        </v-row>
+        <v-row>
           <v-col cols="12">
             <v-table
               density="compact"
@@ -292,6 +294,7 @@ defineExpose({ validate });
       </v-form>
       <v-row v-else>
         <v-col
+          v-if="!readonly"
           cols="12"
           class="text-end"
         >
@@ -304,13 +307,17 @@ defineExpose({ validate });
         </v-col>
         <v-col cols="12">
           <v-data-table
-            :headers="CONTAINER_HEADERS"
+            :headers="containerHeaders"
             :items="cargo.containers"
             class="elevation-1"
             disable-sort
             hide-default-footer
             :items-per-page="-1"
-            no-data-text="Aún no hay contenedores. Agrégalos con el botón Agregar Contenedor."
+            :no-data-text="
+              readonly
+                ? 'Esta cotización no tiene contenedores.'
+                : 'Aún no hay contenedores. Agrégalos con el botón Agregar Contenedor.'
+            "
           >
             <template #[`item.action`]="{ index }">
               <v-btn

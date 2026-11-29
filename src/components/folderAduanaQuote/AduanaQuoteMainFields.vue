@@ -7,6 +7,7 @@ import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import { useShipmentSubtypeStore } from "@/stores/shipmentSubtype";
 import type { EstadoCotizacion } from "@/types/cotizacion";
 import type { ClienteListado } from "@/types/entidades";
+import { withChosenOption } from "@/utils/selectOptions";
 import { required } from "./aduanaQuoteFieldRules";
 import { incotermTitle } from "./aduanaQuoteFormat";
 
@@ -15,11 +16,17 @@ const emit = defineEmits<{ continue: [] }>();
 
 const store = useAduanaQuoteStore();
 const subtypeStore = useShipmentSubtypeStore();
-const { header, marketing, statuses, people, priorities, modalities, shipments, incoterms } = storeToRefs(store);
+const { saved, readonly, header, marketing, statuses, people, priorities, modalities, shipments, incoterms } = storeToRefs(store);
 const form = useTemplateRef("form");
 const pickingClient = shallowRef(false);
 const canCreateClient = usePermissions().can("aduanaQuoteNew", "NUEVO");
-const subtypes = computed(() => subtypeStore.ofShipment(header.value.shipment_id));
+const subtypes = computed(() =>
+  withChosenOption(
+    subtypeStore.ofShipment(header.value.shipment_id),
+    saved.value?.shipment_subtype_id,
+    saved.value?.shipment_subtype,
+  ),
+);
 const showsSupplier = computed(() =>
   incoterms.value.some((item) => String(item.id) === String(header.value.incoterm_id) && item.name === "EXW"),
 );
@@ -28,6 +35,10 @@ const validate = async () => (await form.value?.validate())?.valid ?? false;
 
 async function next() {
   if (await validate()) emit("continue");
+}
+
+function pickClient() {
+  pickingClient.value = !readonly.value;
 }
 
 function chooseClient(client: ClienteListado) {
@@ -72,7 +83,7 @@ defineExpose({ validate });
                 :items="priorities"
                 item-title="name"
                 item-value="id"
-                clearable
+                :clearable="!readonly"
               >
                 <template #item="{ item, props: option }">
                   <v-list-item v-bind="option">
@@ -145,7 +156,7 @@ defineExpose({ validate });
                 :items="people"
                 item-title="nombrecompleto"
                 item-value="id"
-                clearable
+                :clearable="!readonly"
               />
             </v-col>
             <v-col
@@ -156,14 +167,14 @@ defineExpose({ validate });
                 :model-value="header.client_name"
                 label="Nombre del cliente"
                 placeholder="Busca y elige el cliente"
-                append-inner-icon="mdi-account-search"
+                :append-inner-icon="readonly ? undefined : 'mdi-account-search'"
                 variant="outlined"
                 density="compact"
                 :rules="required('Elige el cliente.')"
                 autocomplete="off"
                 readonly
-                @click="pickingClient = true"
-                @click:append-inner.stop="pickingClient = true"
+                @click="pickClient"
+                @click:append-inner.stop="pickClient"
               />
             </v-col>
             <v-col

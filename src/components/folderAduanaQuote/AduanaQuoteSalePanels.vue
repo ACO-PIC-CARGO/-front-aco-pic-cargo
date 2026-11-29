@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { storeToRefs } from "pinia";
 import { amountRule } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import type { QuoteLine } from "@/types/aduanaQuote";
@@ -16,6 +17,7 @@ const emit = defineEmits<{
 }>();
 
 const store = useAduanaQuoteStore();
+const { readonly } = storeToRefs(store);
 const priceRules = [amountRule("Escribe un número de 0 o más.")];
 const totalsOf = (line: QuoteLine) => lineTotals(line, store.context);
 const taxesOf = (line: QuoteLine) =>
@@ -28,6 +30,7 @@ const changeCharge = (line: QuoteLine, choice: string | null) => choice && Objec
     <div class="text-headline-small my-1 py-2">
       Ventas {{ currencyFormat(total) }}
       <v-btn
+        v-if="!readonly"
         variant="text"
         icon
         color="primary"
@@ -48,7 +51,7 @@ const changeCharge = (line: QuoteLine, choice: string | null) => choice && Objec
           <v-table density="compact">
             <thead>
               <tr>
-                <th />
+                <th v-if="!readonly" />
                 <th>Conceptos</th>
                 <th>Multiplicador</th>
                 <th class="text-end">
@@ -64,7 +67,10 @@ const changeCharge = (line: QuoteLine, choice: string | null) => choice && Objec
                 v-for="line in section.lines"
                 :key="line.key"
               >
-                <td class="text-no-wrap">
+                <td
+                  v-if="!readonly"
+                  class="text-no-wrap"
+                >
                   <v-btn
                     variant="text"
                     icon

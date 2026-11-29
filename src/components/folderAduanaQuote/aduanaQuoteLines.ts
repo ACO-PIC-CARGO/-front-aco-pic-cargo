@@ -243,6 +243,7 @@ export const reloadGoodsTaxes = (options: QuoteOption[], goodsTaxes: AduanaTax[]
   }));
 
 export const lineTotals = (line: QuoteLine, context: LineContext) => {
+  if (line.saved) return line.saved;
   const quantity = quantityFor(line, context.cargo, context.multipliers, context.shipmentId);
   const minimum = toNumber(line.minimum);
   return {
@@ -279,8 +280,15 @@ export const optionSections = (
 export const optionProviders = (option: QuoteOption) =>
   [...new Set(option.lines.map((line) => line.provider).filter(Boolean))].join(", ");
 
-export const taxResults = (taxes: QuoteTax[], components: TaxComponents): TaxResult[] =>
-  computeTaxes(
+const savedResults = (taxes: QuoteTax[]): TaxResult[] =>
+  taxes.flatMap(({ definition, applied, saved }) =>
+    saved ? [{ id: String(definition.id), code: definition.code, name: definition.name, effect: definition.effect, applied, ...saved }] : [],
+  );
+
+export const taxResults = (taxes: QuoteTax[], components: TaxComponents): TaxResult[] => {
+  const saved = savedResults(taxes);
+  if (saved.length === taxes.length) return saved;
+  return computeTaxes(
     taxes.map((tax) => tax.definition as TaxDefinition),
     components,
     Object.fromEntries(
@@ -290,6 +298,7 @@ export const taxResults = (taxes: QuoteTax[], components: TaxComponents): TaxRes
       ]),
     ),
   );
+};
 
 export const goodsComponents = (cargo: QuoteCargo): TaxComponents => ({
   FOB: toNumber(cargo.fob),

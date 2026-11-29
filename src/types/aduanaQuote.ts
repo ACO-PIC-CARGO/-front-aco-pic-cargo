@@ -107,6 +107,8 @@ export interface QuoteTax {
   rate: Amount;
   quantity: Amount;
   manual_amount: Amount;
+  /** The result a viewed quote was saved with, shown instead of computing it again. */
+  saved?: { base: number | null; amount: number; formula: string };
 }
 
 export interface QuoteLine {
@@ -128,6 +130,8 @@ export interface QuoteLine {
   minimum: Amount;
   use_minimum: boolean;
   taxes: QuoteTax[];
+  /** The totals a viewed quote was saved with, shown instead of computing them again. */
+  saved?: { quantity: number; cost_total: number; sale_total: number };
 }
 
 export interface QuoteLineForm {
@@ -208,6 +212,59 @@ export interface QuoteCargo {
 }
 
 export type QuoteNotes = Record<NoteKind, string[]>;
+
+export interface SavedTax extends Omit<QuoteTax, "key" | "saved"> {
+  base_amount: number | null;
+  amount: number;
+  formula: string;
+}
+
+export interface SavedLine extends Omit<QuoteLine, "key" | "quantity" | "taxes" | "saved"> {
+  quantity: number;
+  cost_total: number;
+  sale_total: number;
+  taxes: SavedTax[];
+}
+
+export interface SavedOption extends Omit<QuoteOption, "lines" | "goods_taxes"> {
+  lines: SavedLine[];
+  goods_taxes: SavedTax[];
+}
+
+type OptionalText = "goods_description" | "supplier_name" | "supplier_phone" | "supplier_address";
+
+/** A quote as it was saved, with the names its catalogs had to show. */
+export interface SavedQuote
+  extends Omit<QuoteHeader, "client_name" | "client_phone" | OptionalText>,
+    Record<OptionalText, string | null>,
+    Omit<QuoteCargo, "containers"> {
+  id: Id;
+  number: number;
+  is_complete: boolean;
+  created_on: string;
+  status: string;
+  priority: string | null;
+  priority_color: string | null;
+  marketing: string | null;
+  client: string;
+  client_phone: string | null;
+  seller: string | null;
+  pricing_user: string | null;
+  modality: string;
+  modality_code: string;
+  shipment: string;
+  shipment_code: string;
+  shipment_subtype: string | null;
+  incoterm: string | null;
+  incoterm_description: string | null;
+  regime: string | null;
+  port_origin: string | null;
+  port_destination: string | null;
+  containers: { container_id: Id; name: string; quantity: number }[];
+  services: QuoteService[];
+  options: SavedOption[];
+  notes: { kind: NoteKind; text: string }[];
+}
 
 export interface AduanaQuoteListRow {
   id: Id;

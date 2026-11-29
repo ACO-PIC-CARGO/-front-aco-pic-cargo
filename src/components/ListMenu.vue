@@ -463,7 +463,7 @@ watch(actualizarCostosFlag, () => {
         </v-card>
       </v-row>
     </div>
-    <AduanaQuoteSummary v-if="route.name === 'aduanaQuoteNew'" />
+    <AduanaQuoteSummary v-if="['aduanaQuoteNew', 'aduanaQuoteView'].includes(String(route.name))" />
     <div
       class="centrado"
       v-if="Number(branch.porcentaje_config) < 100"
