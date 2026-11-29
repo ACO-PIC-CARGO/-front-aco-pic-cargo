@@ -9,7 +9,6 @@ import ArrastraYSolarComponent from "./ArrastraYSolarComponentFile.vue";
 import InstructivoStep from "./InstructivoStep.vue";
 import InstructivoPagoProveedorStep from "./InstructivoPagoProveedorStep.vue";
 import {
-  PASO_PAGO_PROVEEDOR_QUERY,
   listarSoportesPagoProveedor,
   type SoportePagoProveedor,
 } from "@/components/folderBanks/SoportePagoAvisos/soportePagoAviso";
@@ -507,15 +506,6 @@ async function cargarSoportesPagoProveedor() {
   } catch (error) {
     console.error(error);
     soportesPagoProveedor.value = [];
-  }
-  // Desde el aviso "Ver cotización" (?paso=pago-proveedor): abre el paso y lo trae a la vista
-  if (route.query.paso === PASO_PAGO_PROVEEDOR_QUERY && soportesPagoProveedor.value.length) {
-    pagoProveedorAbierto.value = true;
-    setTimeout(() => {
-      stepsScroll.value
-        ?.querySelector('[data-step="pago-proveedor"]')
-        ?.scrollIntoView({ block: "center", behavior: "smooth" });
-    }, 600);
   }
 }
 // Verde: pasos ya llenados (se pasó de ellos con "Continuar"). El paso donde se quedó (pasoMaximo) aún no está

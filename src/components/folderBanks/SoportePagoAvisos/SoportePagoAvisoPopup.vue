@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useRouter } from "vue-router";
+import { abrirArchivo } from "@/composables/useVisorArchivo";
+import { descargarArchivo } from "@/utils/descargarArchivo";
 import { useSoportePagoAvisoInbox } from "./useSoportePagoAvisoInbox";
-import { PASO_PAGO_PROVEEDOR_QUERY, fechaCorta, montoConMoneda, type SoportePagoAviso } from "./soportePagoAviso";
+import { fechaCorta, montoConMoneda, type SoportePagoAviso } from "./soportePagoAviso";
 
 // Aviso al subir / eliminar el soporte de pago de una solicitud (Bancos > Solicitudes de Pago).
 // Llega a vendedor, Pricing, Tráfico, Administración y Gerencia de la cotización (nunca a quien lo subió).
@@ -40,7 +42,6 @@ function verCotizacion() {
   const destino = router.resolve({
     name: "verQuote",
     params: { id: aviso.quote_id, step: 5 },
-    query: aviso.tipo === "SOPORTE_SUBIDO" ? { paso: PASO_PAGO_PROVEEDOR_QUERY } : {},
   });
   window.open(destino.href, "_blank", "noopener");
 }
@@ -130,6 +131,38 @@ function verCotizacion() {
             </dd>
           </div>
         </dl>
+
+        <!-- soporte de pago: verlo (modal en celular / pestaña en web) o descargarlo, sin cerrar el aviso -->
+        <div
+          v-if="current.soporte_path"
+          class="spa__soporte"
+        >
+          <span
+            class="spa__soporte-icon"
+            aria-hidden="true"
+          ><v-icon size="22">mdi-file-document-check-outline</v-icon></span>
+          <span class="spa__soporte-text">Soporte de pago</span>
+          <v-btn
+            size="small"
+            variant="tonal"
+            color="success"
+            prepend-icon="mdi-eye-outline"
+            class="spa__soporte-btn"
+            @click="abrirArchivo(current.soporte_path)"
+          >
+            Ver pago
+          </v-btn>
+          <v-btn
+            size="small"
+            variant="tonal"
+            color="success"
+            prepend-icon="mdi-download"
+            class="spa__soporte-btn"
+            @click="descargarArchivo(current.soporte_path)"
+          >
+            Descargar
+          </v-btn>
+        </div>
 
         <div class="spa__actions">
           <v-btn
@@ -282,6 +315,33 @@ function verCotizacion() {
   color: var(--spa-accent);
   font-size: 17px;
   font-weight: 800;
+}
+.spa__soporte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px dashed #9fd5b3;
+  border-radius: 12px;
+  background: #f4fbf6;
+}
+.spa__soporte-icon {
+  display: inline-flex;
+  color: #15803d;
+}
+.spa__soporte-text {
+  flex: 1;
+  min-width: 110px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.spa__soporte-btn {
+  border-radius: 10px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
 }
 .spa__actions {
   display: flex;

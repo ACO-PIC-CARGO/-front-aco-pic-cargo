@@ -8,7 +8,14 @@ import ClientePagoChip from "@/components/folderBilling/ClientePagoChip.vue";
 import { request } from "@/utils/request";
 import { shortDate } from "@/utils/dates";
 import { sessionBranchId } from "@/utils/sesion";
-import type { DetalleExpedienteCobro, DetalleExpedientePago, TipoSolicitudReporte } from "@/types/solicitudReporte";
+import { abrirArchivo } from "@/composables/useVisorArchivo";
+import { descargarArchivo } from "@/utils/descargarArchivo";
+import type {
+  DetalleExpedienteCobro,
+  DetalleExpedientePago,
+  FacturaProveedorExpediente,
+  TipoSolicitudReporte,
+} from "@/types/solicitudReporte";
 
 const props = defineProps<{
   tipo: TipoSolicitudReporte;
@@ -59,6 +66,12 @@ function verExpediente(f: DetalleExpedientePago | DetalleExpedienteCobro) {
   );
 }
 const solicitado = (f: DetalleExpedientePago | DetalleExpedienteCobro) => ("monto_solicitado" in f ? f.monto_solicitado : 0);
+// "Ver factura": facturas / proformas del proveedor cargadas en Control de Gastos para ese expediente
+const facturas = (f: DetalleExpedientePago | DetalleExpedienteCobro): FacturaProveedorExpediente[] =>
+  "facturas" in f ? (f.facturas ?? []) : [];
+const tipoFactura = (fa: FacturaProveedorExpediente) =>
+  Number(fa.tipo) === 1 ? "Factura" : Number(fa.tipo) === 2 ? "Proforma" : "Documento";
+const etiquetaFactura = (fa: FacturaProveedorExpediente) => `${tipoFactura(fa)}${fa.numero ? ` ${fa.numero}` : ""}`;
 
 async function cargar() {
   filas.value = [];
@@ -172,6 +185,10 @@ watch(abierto, (visible) => {
                 class="text-right"
               >Ganancia del Expediente</span>
               <span role="columnheader">Comentario</span>
+              <span
+                v-if="esPago"
+                role="columnheader"
+              >Factura del proveedor</span>
             </div>
             <div
               v-for="f in filas"
@@ -257,6 +274,46 @@ watch(abierto, (visible) => {
                   class="expas__sin"
                 >—</span>
               </span>
+              <span
+                v-if="esPago"
+                role="cell"
+                data-label="Ver factura"
+                class="expas__facturas"
+              >
+                <span
+                  v-if="!facturas(f).length"
+                  class="expas__sin"
+                  title="El proveedor no tiene facturas o proformas cargadas en Control de Gastos para este expediente"
+                >Sin factura</span>
+                <span
+                  v-for="fa in facturas(f)"
+                  :key="fa.id"
+                  class="expas__factura"
+                >
+                  <v-btn
+                    size="small"
+                    variant="tonal"
+                    color="primary"
+                    prepend-icon="mdi-eye-outline"
+                    class="expas__verfac"
+                    data-modo-ver="permitido"
+                    :title="`Ver ${etiquetaFactura(fa)}`"
+                    @click="abrirArchivo(fa.path, fa.nombre)"
+                  >
+                    Ver factura
+                  </v-btn>
+                  <v-btn
+                    size="small"
+                    variant="text"
+                    color="primary"
+                    icon="mdi-download"
+                    data-modo-ver="permitido"
+                    :aria-label="`Descargar ${etiquetaFactura(fa)}`"
+                    :title="`Descargar ${etiquetaFactura(fa)}`"
+                    @click="descargarArchivo(fa.path, fa.nombre)"
+                  />
+                </span>
+              </span>
             </div>
             <div
               class="expas__fila expas__fila--total"
@@ -303,6 +360,11 @@ watch(abierto, (visible) => {
                 >{{ formatoUsd(totales.ganancia) }}</span>
               </span>
               <span
+                role="cell"
+                class="expas__vacio"
+              />
+              <span
+                v-if="esPago"
                 role="cell"
                 class="expas__vacio"
               />
@@ -389,7 +451,7 @@ watch(abierto, (visible) => {
 }
 .expas__fila {
   display: grid;
-  grid-template-columns: 1.05fr 1.4fr 0.75fr 1fr 1.1fr 1.05fr 1.5fr;
+  grid-template-columns: 1.05fr 1.4fr 0.75fr 1fr 1.1fr 1.05fr 1.3fr 1.4fr;
   align-items: center;
   gap: 8px;
   padding: 10px 14px;
@@ -433,6 +495,29 @@ watch(abierto, (visible) => {
 }
 .expas__sin {
   color: #98a2b3;
+}
+.expas__facturas {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.expas__factura {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+.expas__verfac {
+  min-width: 0;
+  max-width: 100%;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.expas__verfac :deep(.v-btn__content) {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .expas__ganancia {
   display: inline-block;
@@ -495,6 +580,16 @@ watch(abierto, (visible) => {
   }
   .expas__vacio {
     display: none !important;
+  }
+  /* celular: "Ver factura" con sus botones a la derecha */
+  .expas__fila > .expas__facturas {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .expas__facturas .expas__factura {
+    margin-left: auto;
   }
 }
 </style>

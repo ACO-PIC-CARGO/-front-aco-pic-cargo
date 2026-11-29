@@ -5,7 +5,7 @@ import ExpedienteVarios from "@/components/folderRequests/ExpedienteVarios.vue";
 import SolicitudOrigenNota from "@/components/comun/SolicitudOrigenNota.vue";
 // Tarjeta móvil / tablet de una solicitud de cobro (mismo diseño que la de Solicitudes de Pago).
 // La usan Control de Gastos > Solicitudes de Cobro e Ingresos pendientes por confirmar.
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import Swal from "sweetalert2";
 import type { AreaRevision } from "@/composables/useRevisionSolicitudPago";
 import { esPagoParcial, faltaRegistrarCobro, montoCobrado, montoCobro } from "@/composables/useSolicitudCobro";
@@ -46,6 +46,9 @@ const emit = defineEmits<{
   editar: [];
   eliminar: [];
 }>();
+
+// cerrada: cliente, monto, expediente y estado con "Ver más" (como la tarjeta de Solicitudes de Pago)
+const abierta = ref(false);
 
 const ICONO_ESTADO: Record<string, string> = {
   BORRADOR: "mdi-pencil-circle-outline",
@@ -167,114 +170,312 @@ function abrir(url: string | null | undefined) {
         origen="adm"
         tipo="cobro"
       />
-    </div>
-
-    <div class="ccm__detail">
-      <dl>
-        <dt>
-          <v-icon size="18">
-            mdi-bank-outline
-          </v-icon> Cuenta:
-        </dt>
-        <dd>{{ s.cuenta || "—" }}</dd>
-        <dt>
-          <v-icon size="18">
-            mdi-bank-transfer-in
-          </v-icon> Banco cliente:
-        </dt>
-        <dd>{{ s.banco_origen || "—" }}</dd>
-        <dt>
-          <v-icon size="18">
-            mdi-calendar-outline
-          </v-icon> Depósito:
-        </dt>
-        <dd>{{ fecha(s.fechadeposito) }}</dd>
-        <dt>
-          <v-icon size="18">
-            mdi-pound
-          </v-icon> N.° operación:
-        </dt>
-        <dd>{{ s.numerooperacion || "—" }}</dd>
-      </dl>
-    </div>
-
-    <!-- seguimiento: etiqueta arriba y "fecha | usuario" debajo -->
-    <div class="ccm__linea">
-      <div
-        v-for="f in seguimiento"
-        :key="f.titulo"
-        class="ccm__row"
-        :class="{ 'ccm__row--error': f.error }"
+      <!-- "Ver más" abre la tarjeta; "Ver menos" la cierra -->
+      <v-btn
+        size="small"
+        variant="tonal"
+        color="primary"
+        rounded="pill"
+        :append-icon="abierta ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+        class="ml-auto ccm__vermas"
+        data-modo-ver="permitido"
+        @click="abierta = !abierta"
       >
-        <div class="ccm__rowlabel">
-          <v-icon size="20">
-            {{ f.icono }}
-          </v-icon>
-          {{ f.titulo }}
-        </div>
-        <div class="ccm__rowpill">
-          <span>{{ f.fecha }}</span>
-          <span class="ccm__rowuser">{{ f.usuario || "—" }}</span>
-        </div>
+        {{ abierta ? "Ver menos" : "Ver más" }}
+      </v-btn>
+    </div>
+
+    <template v-if="abierta">
+      <div class="ccm__detail">
+        <dl>
+          <dt>
+            <v-icon size="18">
+              mdi-bank-outline
+            </v-icon> Cuenta:
+          </dt>
+          <dd>{{ s.cuenta || "—" }}</dd>
+          <dt>
+            <v-icon size="18">
+              mdi-bank-transfer-in
+            </v-icon> Banco cliente:
+          </dt>
+          <dd>{{ s.banco_origen || "—" }}</dd>
+          <dt>
+            <v-icon size="18">
+              mdi-calendar-outline
+            </v-icon> Depósito:
+          </dt>
+          <dd>{{ fecha(s.fechadeposito) }}</dd>
+          <dt>
+            <v-icon size="18">
+              mdi-pound
+            </v-icon> N.° operación:
+          </dt>
+          <dd>{{ s.numerooperacion || "—" }}</dd>
+        </dl>
+      </div>
+
+      <!-- seguimiento: etiqueta arriba y "fecha | usuario" debajo -->
+      <div class="ccm__linea">
         <div
-          v-if="f.nota"
-          class="ccm__rownota"
+          v-for="f in seguimiento"
+          :key="f.titulo"
+          class="ccm__row"
+          :class="{ 'ccm__row--error': f.error }"
         >
-          {{ f.nota }}
+          <div class="ccm__rowlabel">
+            <v-icon size="20">
+              {{ f.icono }}
+            </v-icon>
+            {{ f.titulo }}
+          </div>
+          <div class="ccm__rowpill">
+            <span>{{ f.fecha }}</span>
+            <span class="ccm__rowuser">{{ f.usuario || "—" }}</span>
+          </div>
+          <div
+            v-if="f.nota"
+            class="ccm__rownota"
+          >
+            {{ f.nota }}
+          </div>
         </div>
       </div>
-    </div>
 
-    <!-- Ingresos pendientes por confirmar: botonera de Administración -->
-    <template v-if="bandeja">
-      <div class="ccm__bgrid ccm__bgrid--2">
+      <!-- Ingresos pendientes por confirmar: botonera de Administración -->
+      <template v-if="bandeja">
+        <div class="ccm__bgrid ccm__bgrid--2">
+          <v-btn
+            v-if="(s.soportes_total ?? 1) > 1"
+            class="ccm__bbtn ccm__bbtn--azul ccm__bbtn--full"
+            variant="outlined"
+            prepend-icon="mdi-folder-open-outline"
+            data-modo-ver="permitido"
+            @click="emit('ver-soportes')"
+          >
+            Ver pagos del cliente
+          </v-btn>
+          <template v-else>
+            <v-btn
+              class="ccm__bbtn ccm__bbtn--azul"
+              variant="outlined"
+              prepend-icon="mdi-eye-outline"
+              :disabled="!s.voucher_path"
+              data-modo-ver="permitido"
+              @click="emit('ver-vouchers')"
+            >
+              Ver pago del cliente
+            </v-btn>
+            <v-btn
+              class="ccm__bbtn ccm__bbtn--azul"
+              variant="outlined"
+              prepend-icon="mdi-download"
+              :disabled="!s.voucher_path"
+              data-modo-ver="permitido"
+              @click="descargarArchivo(s.voucher_path, s.voucher_nombre)"
+            >
+              Descargar
+            </v-btn>
+          </template>
+          <v-btn
+            v-if="s.soporte_confirmacion_path"
+            class="ccm__bbtn ccm__bbtn--azul ccm__bbtn--full"
+            variant="outlined"
+            prepend-icon="mdi-eye-outline"
+            data-modo-ver="permitido"
+            @click="abrir(s.soporte_confirmacion_path)"
+          >
+            Ver confirmación de ingreso
+          </v-btn>
+          <v-btn
+            v-if="s.id_pagoingreso"
+            class="ccm__bbtn ccm__bbtn--full"
+            variant="tonal"
+            color="success"
+            prepend-icon="mdi-check-decagram"
+            data-modo-ver="permitido"
+            @click="emit('ver-ingreso')"
+          >
+            {{ operacionBanco(s, "Ingreso", s.numerooperacion_ingreso) }}
+          </v-btn>
+          <v-btn
+            v-if="s.codigo_estado === 'CONFIRMADO' && faltaRegistrarCobro(s) && puedeRegistrar"
+            class="ccm__bbtn ccm__bbtn--full"
+            variant="flat"
+            color="success"
+            prepend-icon="mdi-bank-transfer-in"
+            :loading="procesando"
+            @click="emit('registrar')"
+          >
+            Registrar en banco
+          </v-btn>
+        </div>
+
+        <div class="ccm__bgrid ccm__bgrid--3">
+          <div
+            v-if="!s.soporte_confirmacion_path && s.codigo_estado === 'LISTO' && puedeConfirmar"
+            class="ccm__bcol"
+          >
+            <v-btn
+              class="ccm__bbtn ccm__bbtn--verde"
+              variant="outlined"
+              prepend-icon="mdi-upload"
+              @click="emit('confirmar')"
+            >
+              Subir soporte
+            </v-btn>
+            <small>(Confirmación de ingreso)</small>
+          </div>
+          <div
+            v-else-if="s.soporte_confirmacion_path && puedeEliminar && !s.id_pagoingreso"
+            class="ccm__bcol"
+          >
+            <v-btn
+              class="ccm__bbtn ccm__bbtn--rojo"
+              variant="outlined"
+              prepend-icon="mdi-file-remove-outline"
+              title="Requiere la clave del Super administrador"
+              :loading="procesando"
+              @click="emit('eliminar-confirmacion')"
+            >
+              Quitar soporte
+            </v-btn>
+            <small>(Confirmación de ingreso)</small>
+          </div>
+          <div
+            v-if="s.codigo_estado === 'RECHAZADA'"
+            class="ccm__bcol"
+          >
+            <v-btn
+              class="ccm__bbtn ccm__bbtn--naranja"
+              variant="outlined"
+              prepend-icon="mdi-comment-alert-outline"
+              data-modo-ver="permitido"
+              @click="emit('ver-rechazo')"
+            >
+              Ver motivo
+            </v-btn>
+            <small>(Rechazo)</small>
+          </div>
+          <div
+            v-else-if="puedeRechazar"
+            class="ccm__bcol"
+          >
+            <v-btn
+              class="ccm__bbtn ccm__bbtn--naranja"
+              variant="outlined"
+              prepend-icon="mdi-arrow-u-left-top"
+              @click="emit('rechazar')"
+            >
+              Rechazar / Devolver
+            </v-btn>
+            <small>(Datos incorrectos)</small>
+          </div>
+          <div
+            v-if="puedeEliminar"
+            class="ccm__bcol"
+          >
+            <v-btn
+              class="ccm__bbtn ccm__bbtn--rojo"
+              variant="outlined"
+              prepend-icon="mdi-trash-can-outline"
+              :loading="procesando"
+              @click="emit('eliminar')"
+            >
+              Eliminar
+            </v-btn>
+            <small>(Todo el registro)</small>
+          </div>
+        </div>
+      </template>
+
+      <!-- soporte: voucher del cliente; con las aprobaciones, registrar en Bancos -->
+      <div
+        v-else
+        class="ccm__actions"
+      >
         <v-btn
           v-if="(s.soportes_total ?? 1) > 1"
-          class="ccm__bbtn ccm__bbtn--azul ccm__bbtn--full"
+          size="small"
           variant="outlined"
+          color="primary"
+          rounded="pill"
           prepend-icon="mdi-folder-open-outline"
           data-modo-ver="permitido"
           @click="emit('ver-soportes')"
         >
-          Ver pagos del cliente
+          Ver todos los soportes de ingreso
         </v-btn>
-        <template v-else>
+        <v-btn
+          v-else
+          size="small"
+          variant="outlined"
+          color="primary"
+          rounded="pill"
+          prepend-icon="mdi-eye-outline"
+          :disabled="!s.voucher_path"
+          data-modo-ver="permitido"
+          @click="emit('ver-vouchers')"
+        >
+          Ver voucher
+        </v-btn>
+        <v-btn
+          v-if="(s.soportes_total ?? 1) <= 1"
+          size="small"
+          variant="outlined"
+          color="primary"
+          rounded="pill"
+          prepend-icon="mdi-download"
+          :disabled="!s.voucher_path"
+          data-modo-ver="permitido"
+          @click="descargarArchivo(s.voucher_path, s.voucher_nombre)"
+        >
+          Descargar
+        </v-btn>
+        <!-- soporte de confirmación (Administración) -->
+        <template v-if="s.soporte_confirmacion_path">
           <v-btn
-            class="ccm__bbtn ccm__bbtn--azul"
+            size="small"
             variant="outlined"
-            prepend-icon="mdi-eye-outline"
-            :disabled="!s.voucher_path"
+            color="primary"
+            rounded="pill"
+            prepend-icon="mdi-file-check-outline"
             data-modo-ver="permitido"
-            @click="emit('ver-vouchers')"
+            @click="abrir(s.soporte_confirmacion_path)"
           >
-            Ver pago del cliente
+            Ver confirmación
           </v-btn>
           <v-btn
-            class="ccm__bbtn ccm__bbtn--azul"
-            variant="outlined"
-            prepend-icon="mdi-download"
-            :disabled="!s.voucher_path"
-            data-modo-ver="permitido"
-            @click="descargarArchivo(s.voucher_path, s.voucher_nombre)"
+            v-if="puedeEliminar && !s.id_pagoingreso"
+            size="small"
+            variant="tonal"
+            color="error"
+            rounded="pill"
+            prepend-icon="mdi-trash-can-outline"
+            title="Eliminar soporte de confirmación (requiere clave del Super administrador)"
+            :loading="procesando"
+            @click="emit('eliminar-confirmacion')"
           >
-            Descargar
+            Eliminar soporte
           </v-btn>
         </template>
         <v-btn
-          v-if="s.soporte_confirmacion_path"
-          class="ccm__bbtn ccm__bbtn--azul ccm__bbtn--full"
+          v-else-if="s.codigo_estado === 'LISTO' && puedeConfirmar"
+          size="small"
           variant="outlined"
-          prepend-icon="mdi-eye-outline"
-          data-modo-ver="permitido"
-          @click="abrir(s.soporte_confirmacion_path)"
+          color="primary"
+          rounded="pill"
+          prepend-icon="mdi-upload"
+          @click="emit('confirmar')"
         >
-          Ver confirmación de ingreso
+          Subir soporte
         </v-btn>
         <v-btn
           v-if="s.id_pagoingreso"
-          class="ccm__bbtn ccm__bbtn--full"
+          size="small"
           variant="tonal"
           color="success"
+          rounded="pill"
           prepend-icon="mdi-check-decagram"
           data-modo-ver="permitido"
           @click="emit('ver-ingreso')"
@@ -283,282 +484,104 @@ function abrir(url: string | null | undefined) {
         </v-btn>
         <v-btn
           v-if="s.codigo_estado === 'CONFIRMADO' && faltaRegistrarCobro(s) && puedeRegistrar"
-          class="ccm__bbtn ccm__bbtn--full"
+          size="small"
           variant="flat"
           color="success"
+          rounded="pill"
           prepend-icon="mdi-bank-transfer-in"
           :loading="procesando"
           @click="emit('registrar')"
         >
-          Registrar en banco
+          REGISTRAR EN BANCO
         </v-btn>
-      </div>
-
-      <div class="ccm__bgrid ccm__bgrid--3">
-        <div
-          v-if="!s.soporte_confirmacion_path && s.codigo_estado === 'LISTO' && puedeConfirmar"
-          class="ccm__bcol"
-        >
-          <v-btn
-            class="ccm__bbtn ccm__bbtn--verde"
-            variant="outlined"
-            prepend-icon="mdi-upload"
-            @click="emit('confirmar')"
-          >
-            Subir soporte
-          </v-btn>
-          <small>(Confirmación de ingreso)</small>
-        </div>
-        <div
-          v-else-if="s.soporte_confirmacion_path && puedeEliminar && !s.id_pagoingreso"
-          class="ccm__bcol"
-        >
-          <v-btn
-            class="ccm__bbtn ccm__bbtn--rojo"
-            variant="outlined"
-            prepend-icon="mdi-file-remove-outline"
-            title="Requiere la clave del Super administrador"
-            :loading="procesando"
-            @click="emit('eliminar-confirmacion')"
-          >
-            Quitar soporte
-          </v-btn>
-          <small>(Confirmación de ingreso)</small>
-        </div>
-        <div
-          v-if="s.codigo_estado === 'RECHAZADA'"
-          class="ccm__bcol"
-        >
-          <v-btn
-            class="ccm__bbtn ccm__bbtn--naranja"
-            variant="outlined"
-            prepend-icon="mdi-comment-alert-outline"
-            data-modo-ver="permitido"
-            @click="emit('ver-rechazo')"
-          >
-            Ver motivo
-          </v-btn>
-          <small>(Rechazo)</small>
-        </div>
-        <div
-          v-else-if="puedeRechazar"
-          class="ccm__bcol"
-        >
-          <v-btn
-            class="ccm__bbtn ccm__bbtn--naranja"
-            variant="outlined"
-            prepend-icon="mdi-arrow-u-left-top"
-            @click="emit('rechazar')"
-          >
-            Rechazar / Devolver
-          </v-btn>
-          <small>(Datos incorrectos)</small>
-        </div>
-        <div
-          v-if="puedeEliminar"
-          class="ccm__bcol"
-        >
-          <v-btn
-            class="ccm__bbtn ccm__bbtn--rojo"
-            variant="outlined"
-            prepend-icon="mdi-trash-can-outline"
-            :loading="procesando"
-            @click="emit('eliminar')"
-          >
-            Eliminar
-          </v-btn>
-          <small>(Todo el registro)</small>
-        </div>
-      </div>
-    </template>
-
-    <!-- soporte: voucher del cliente; con las aprobaciones, registrar en Bancos -->
-    <div
-      v-else
-      class="ccm__actions"
-    >
-      <v-btn
-        v-if="(s.soportes_total ?? 1) > 1"
-        size="small"
-        variant="outlined"
-        color="primary"
-        rounded="pill"
-        prepend-icon="mdi-folder-open-outline"
-        data-modo-ver="permitido"
-        @click="emit('ver-soportes')"
-      >
-        Ver todos los soportes de ingreso
-      </v-btn>
-      <v-btn
-        v-else
-        size="small"
-        variant="outlined"
-        color="primary"
-        rounded="pill"
-        prepend-icon="mdi-eye-outline"
-        :disabled="!s.voucher_path"
-        data-modo-ver="permitido"
-        @click="emit('ver-vouchers')"
-      >
-        Ver voucher
-      </v-btn>
-      <v-btn
-        v-if="(s.soportes_total ?? 1) <= 1"
-        size="small"
-        variant="outlined"
-        color="primary"
-        rounded="pill"
-        prepend-icon="mdi-download"
-        :disabled="!s.voucher_path"
-        data-modo-ver="permitido"
-        @click="descargarArchivo(s.voucher_path, s.voucher_nombre)"
-      >
-        Descargar
-      </v-btn>
-      <!-- soporte de confirmación (Administración) -->
-      <template v-if="s.soporte_confirmacion_path">
         <v-btn
+          v-if="s.codigo_estado === 'BORRADOR' && puedeEnviar"
           size="small"
-          variant="outlined"
+          variant="flat"
           color="primary"
           rounded="pill"
-          prepend-icon="mdi-file-check-outline"
-          data-modo-ver="permitido"
-          @click="abrir(s.soporte_confirmacion_path)"
+          prepend-icon="mdi-send"
+          :loading="procesando"
+          @click="emit('enviar')"
         >
-          Ver confirmación
+          Enviar
         </v-btn>
         <v-btn
-          v-if="puedeEliminar && !s.id_pagoingreso"
+          v-for="tipo in aprobar ?? []"
+          :key="tipo"
           size="small"
           variant="tonal"
+          :color="tipo === 'ADM' ? 'deep-purple' : 'amber-darken-3'"
+          rounded="pill"
+          :loading="revisando"
+          @click="emit('aprobar', tipo)"
+        >
+          Aprobar {{ tipo === "ADM" ? "Administración" : "Gerencia" }}
+        </v-btn>
+        <v-btn
+          v-if="puedeRechazar && s.codigo_estado !== 'RECHAZADA'"
+          size="small"
+          variant="outlined"
           color="error"
           rounded="pill"
-          prepend-icon="mdi-trash-can-outline"
-          title="Eliminar soporte de confirmación (requiere clave del Super administrador)"
-          :loading="procesando"
-          @click="emit('eliminar-confirmacion')"
+          prepend-icon="mdi-close-circle-outline"
+          @click="emit('rechazar')"
         >
-          Eliminar soporte
+          Rechazar
         </v-btn>
-      </template>
-      <v-btn
-        v-else-if="s.codigo_estado === 'LISTO' && puedeConfirmar"
-        size="small"
-        variant="outlined"
-        color="primary"
-        rounded="pill"
-        prepend-icon="mdi-upload"
-        @click="emit('confirmar')"
-      >
-        Subir soporte
-      </v-btn>
-      <v-btn
-        v-if="s.id_pagoingreso"
-        size="small"
-        variant="tonal"
-        color="success"
-        rounded="pill"
-        prepend-icon="mdi-check-decagram"
-        data-modo-ver="permitido"
-        @click="emit('ver-ingreso')"
-      >
-        {{ operacionBanco(s, "Ingreso", s.numerooperacion_ingreso) }}
-      </v-btn>
-      <v-btn
-        v-if="s.codigo_estado === 'CONFIRMADO' && faltaRegistrarCobro(s) && puedeRegistrar"
-        size="small"
-        variant="flat"
-        color="success"
-        rounded="pill"
-        prepend-icon="mdi-bank-transfer-in"
-        :loading="procesando"
-        @click="emit('registrar')"
-      >
-        REGISTRAR EN BANCO
-      </v-btn>
-      <v-btn
-        v-if="s.codigo_estado === 'BORRADOR' && puedeEnviar"
-        size="small"
-        variant="flat"
-        color="primary"
-        rounded="pill"
-        prepend-icon="mdi-send"
-        :loading="procesando"
-        @click="emit('enviar')"
-      >
-        Enviar
-      </v-btn>
-      <v-btn
-        v-for="tipo in aprobar ?? []"
-        :key="tipo"
-        size="small"
-        variant="tonal"
-        :color="tipo === 'ADM' ? 'deep-purple' : 'amber-darken-3'"
-        rounded="pill"
-        :loading="revisando"
-        @click="emit('aprobar', tipo)"
-      >
-        Aprobar {{ tipo === "ADM" ? "Administración" : "Gerencia" }}
-      </v-btn>
-      <v-btn
-        v-if="puedeRechazar && s.codigo_estado !== 'RECHAZADA'"
-        size="small"
-        variant="outlined"
-        color="error"
-        rounded="pill"
-        prepend-icon="mdi-close-circle-outline"
-        @click="emit('rechazar')"
-      >
-        Rechazar
-      </v-btn>
-      <v-btn
-        v-if="s.codigo_estado === 'RECHAZADA'"
-        size="small"
-        variant="outlined"
-        color="error"
-        rounded="pill"
-        prepend-icon="mdi-comment-alert-outline"
-        data-modo-ver="permitido"
-        @click="emit('ver-rechazo')"
-      >
-        Ver motivo
-      </v-btn>
-    </div>
+        <v-btn
+          v-if="s.codigo_estado === 'RECHAZADA'"
+          size="small"
+          variant="outlined"
+          color="error"
+          rounded="pill"
+          prepend-icon="mdi-comment-alert-outline"
+          data-modo-ver="permitido"
+          @click="emit('ver-rechazo')"
+        >
+          Ver motivo
+        </v-btn>
+      </div>
 
-    <!-- 1. editar  2. eliminar -->
-    <div
-      v-if="!bandeja"
-      class="ccm__actions ccm__actions--fin"
-    >
-      <v-btn
-        v-if="puedeEditar && (!bandeja || !s.multiexpedienteflag)"
-        size="small"
-        variant="tonal"
-        :color="s.id_pagoingreso ? 'grey' : 'primary'"
-        rounded="pill"
-        prepend-icon="mdi-pencil-outline"
-        @click="emit('editar')"
+      <!-- 1. editar  2. eliminar -->
+      <div
+        v-if="!bandeja"
+        class="ccm__actions ccm__actions--fin"
       >
-        Editar
-      </v-btn>
-      <v-btn
-        v-if="puedeEliminar"
-        size="small"
-        variant="tonal"
-        :color="s.id_pagoingreso ? 'grey' : 'error'"
-        rounded="pill"
-        prepend-icon="mdi-trash-can-outline"
-        :loading="procesando"
-        @click="emit('eliminar')"
-      >
-        Eliminar
-      </v-btn>
-    </div>
+        <v-btn
+          v-if="puedeEditar && (!bandeja || !s.multiexpedienteflag)"
+          size="small"
+          variant="tonal"
+          :color="s.id_pagoingreso ? 'grey' : 'primary'"
+          rounded="pill"
+          prepend-icon="mdi-pencil-outline"
+          @click="emit('editar')"
+        >
+          Editar
+        </v-btn>
+        <v-btn
+          v-if="puedeEliminar"
+          size="small"
+          variant="tonal"
+          :color="s.id_pagoingreso ? 'grey' : 'error'"
+          rounded="pill"
+          prepend-icon="mdi-trash-can-outline"
+          :loading="procesando"
+          @click="emit('eliminar')"
+        >
+          Eliminar
+        </v-btn>
+      </div>
+    </template>
   </article>
 </template>
 
 <style scoped>
+.ccm__vermas {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 800;
+}
 /* sin borde izquierdo en móvil: todo el ancho para el contenido */
 .ccm {
   padding: 4px 12px 12px;
@@ -619,6 +642,10 @@ function abrir(url: string | null | undefined) {
   overflow-wrap: anywhere;
 }
 .ccm__estado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   margin: 12px 0 8px;
 }
 .ccm__chip {

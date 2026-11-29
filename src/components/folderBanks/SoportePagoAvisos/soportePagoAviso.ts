@@ -3,8 +3,6 @@ import type { ApiResponse } from "@/types/api";
 
 // Aviso que llega al subir / eliminar el soporte de pago de una solicitud (Bancos > Solicitudes de Pago)
 export const SOPORTE_PAGO_AVISO_EVENT = "aviso-soporte-pago";
-// ?paso=pago-proveedor en verQuote/:id/5 abre directo el paso "Pago a proveedor" del instructivo
-export const PASO_PAGO_PROVEEDOR_QUERY = "pago-proveedor";
 
 export type TipoAvisoSoporte = "SOPORTE_SUBIDO" | "SOPORTE_ELIMINADO";
 
@@ -24,6 +22,8 @@ export interface SoportePagoAviso {
   fechapago: string | null;
   usuario: string | null;
   created_at: string;
+  /** soporte vigente: null si se eliminó (o en el aviso de eliminación) */
+  soporte_path?: string | null;
 }
 
 // Paso 12 del instructivo: un renglón por solicitud con soporte de pago

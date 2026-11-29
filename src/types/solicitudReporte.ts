@@ -89,6 +89,19 @@ export interface DetalleExpedientePago {
   monto_operaciones: number | string;
   ganancia: number | string;  /** comentario del expediente escrito en el paso 2 del reporte */
   comentario?: string | null;
+  /** facturas / proformas del proveedor cargadas en Control de Gastos (Factura o Proforma) */
+  facturas?: FacturaProveedorExpediente[];
+}
+
+/** tipo: 1 factura · 2 proforma · otro valor: otro documento */
+export interface FacturaProveedorExpediente {
+  id: number;
+  nombre: string | null;
+  path: string;
+  tipo: number | null;
+  numero: string | null;
+  fecha: string | null;
+  monto: number | null;
 }
 
 /** "Ver Detalle" (Expedientes Asociados) — fila de cobro */
