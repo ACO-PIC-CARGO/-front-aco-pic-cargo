@@ -22,10 +22,11 @@ const { saved, readonly, options, usedOptions, currentOption: option, currentTot
   storeToRefs(store);
 const optionForm = useTemplateRef("optionForm");
 const taxesBlock = useTemplateRef<HTMLElement>("taxesBlock");
-/** Options whose costs were opened, and the ones whose sections were all shown. */
-const openedOptions = ref<number[]>([]);
-const reviewedOptions = ref<number[]>([]);
-const taxesShown = shallowRef(readonly.value);
+/** Options whose costs were opened, and the ones whose sections were all shown; a saved quote's options start as both. */
+const savedNumbers = options.value.map((item) => item.number);
+const openedOptions = ref([...savedNumbers]);
+const reviewedOptions = ref([...savedNumbers]);
+const taxesShown = shallowRef(savedNumbers.length > 0);
 
 const validityRules = [
   ...required("Elige la vigencia."),

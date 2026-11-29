@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import Swal from "sweetalert2";
@@ -12,19 +12,20 @@ import type { SavedQuote } from "@/types/aduanaQuote";
 import { savedQuote } from "./savedQuoteFixture";
 
 const push = vi.hoisted(() => vi.fn());
+const can = vi.hoisted(() => vi.fn());
 
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
 vi.mock("sweetalert2", () => ({ default: { fire: vi.fn() } }));
 vi.mock("@/router", () => ({ default: { push } }));
 vi.mock("vue-router", async (original) => ({ ...(await original<object>()), useRouter: () => ({ push }) }));
-vi.mock("@/composables/usePermissions", () => ({ usePermissions: () => ({ can: () => true }) }));
+vi.mock("@/composables/usePermissions", () => ({ usePermissions: () => ({ can }) }));
 
 const httpMock = vi.mocked(http as unknown as (config: { url: string; method?: string }) => Promise<{ data: unknown }>);
 const answered = (data: unknown[]) => ({ data: { estadoflag: true, mensaje: "", tipomensaje: "", data } });
 
 let wrapper: VueWrapper | undefined;
 
-const open = async (quote: SavedQuote | null) => {
+const open = async (quote: SavedQuote | null, props: { readonly?: boolean } = {}) => {
   httpMock.mockImplementation(async ({ url }) => {
     if (url.includes("aduana_quotes/")) {
       return quote
@@ -34,12 +35,14 @@ const open = async (quote: SavedQuote | null) => {
     return answered([]);
   });
   wrapper = mount(AduanaQuoteForm, {
-    props: { quoteId: "50" },
+    props: { quoteId: "50", ...props },
     global: { plugins: [createVuetify({ components, directives })] },
     attachTo: document.body,
   });
   await flushPromises();
 };
+
+const view = (quote: SavedQuote | null) => open(quote, { readonly: true });
 
 const every = <Found extends Element>(selector: string) => [...document.querySelectorAll<Found>(selector)];
 
@@ -47,6 +50,13 @@ const openStep = async (title: string) => {
   every<HTMLElement>(".v-stepper-item").find((item) => item.textContent?.includes(title))!.click();
   await flushPromises();
 };
+
+const button = (text: string) => every<HTMLElement>("button").find((item) => item.textContent?.trim() === text);
+const press = async (text: string) => {
+  button(text)!.click();
+  await flushPromises();
+};
+const updates = () => httpMock.mock.calls.map(([config]) => config).filter(({ method }) => method === "put");
 
 const openPanels = async () => {
   for (const panel of every<HTMLElement>(".v-expansion-panel-title:not(.v-expansion-panel-title--active)")) {
@@ -58,6 +68,7 @@ const openPanels = async () => {
 beforeEach(() => {
   setActivePinia(createPinia());
   vi.resetAllMocks();
+  can.mockReturnValue(true);
   vi.mocked(Swal.fire).mockResolvedValue({ isConfirmed: true } as never);
   // jsdom takes over 40 seconds to style each auto-grow textarea against Vuetify's CSS.
   vi.spyOn(window, "getComputedStyle").mockReturnValue({ getPropertyValue: () => "0" } as unknown as CSSStyleDeclaration);
@@ -68,7 +79,7 @@ beforeEach(() => {
 afterEach(() => wrapper?.unmount());
 
 test("a viewed quote cannot be changed or saved from any of its steps", async () => {
-  await open(savedQuote());
+  await view(savedQuote());
   const store = useAduanaQuoteStore();
   const current = () => JSON.stringify([store.header, store.cargo, store.services, store.options, store.notes]);
   const opened = current();
@@ -97,7 +108,7 @@ test("a viewed quote cannot be changed or saved from any of its steps", async ()
 });
 
 test("every step of a viewed quote can be opened, even with a single option", async () => {
-  await open(savedQuote({ options: [savedQuote().options[1]!] }));
+  await view(savedQuote({ options: [savedQuote().options[1]!] }));
 
   await openStep("Comparativa");
   expect(document.body.textContent).toContain("AGENTE SAC");
@@ -108,8 +119,73 @@ test("every step of a viewed quote can be opened, even with a single option", as
 });
 
 test("a quote that cannot be opened shows why and goes back to the list", async () => {
-  await open(null);
+  await view(null);
 
   expect(Swal.fire).toHaveBeenCalledWith(expect.objectContaining({ text: "No encontramos esta cotización." }));
   expect(push).toHaveBeenCalledWith({ name: "aduanaQuoteList" });
+});
+
+describe("editing", () => {
+  /** A quote with nothing left to fill in and a validity that never expires. */
+  const editable = (fields: Partial<SavedQuote> = {}) =>
+    savedQuote({
+      seller_id: 8, seller: "VENDEDOR", freight: 0, insurance: 0,
+      options: savedQuote().options.map((option) => ({ ...option, valid_until: "2999-12-31" })),
+      ...fields,
+    });
+
+  test("GUARDAR updates the quote and goes back to viewing it", async () => {
+    await open(editable());
+
+    await press("GUARDAR");
+
+    expect(updates()).toMatchObject([{ url: expect.stringMatching(/aduana_quotes\/50$/), data: { is_complete: true, client_id: 7 } }]);
+    expect(push).toHaveBeenCalledWith({ name: "aduanaQuoteView", params: { quoteId: 50 } });
+  });
+
+  test("a refused save stays on the form with the server's message", async () => {
+    await open(editable());
+    httpMock.mockResolvedValue({
+      data: { estadoflag: false, mensaje: "Esta cotización cambió desde que la abriste.", tipomensaje: "TMSGADV", data: [] },
+    });
+
+    await press("GUARDAR");
+
+    expect(Swal.fire).toHaveBeenCalledWith(expect.objectContaining({ text: "Esta cotización cambió desde que la abriste." }));
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  test("the direction and the shipment type are locked, as in Pricing", async () => {
+    await open(editable());
+
+    const disabled = every<HTMLElement>(".v-stepper-window .v-input--disabled").map((field) => field.querySelector("label")?.textContent);
+    expect(disabled).toEqual(["Sentido", "Tipo de Embarque"]);
+  });
+
+  test("a complete quote offers no way back to a draft", async () => {
+    await open(editable());
+
+    expect(button("Continuar")).toBeUndefined();
+    await openStep("Notas");
+    await openPanels();
+    expect(every<HTMLTextAreaElement>(".v-stepper-window textarea").map((note) => note.value)).toContain("Segunda");
+  });
+
+  test("a draft without costs can be saved again as a draft or go on to its costs", async () => {
+    await open(editable({ is_complete: false, options: [] }));
+
+    await press("Continuar");
+    await press("Guardar");
+
+    expect(updates()).toMatchObject([{ data: { is_complete: false, options: [] } }]);
+  });
+
+  test("without permission to edit, the edit address only shows the quote", async () => {
+    can.mockImplementation((screen: string, action: string) => screen === "aduanaQuoteList" && action === "VER");
+
+    await open(editable());
+
+    expect(useAduanaQuoteStore().readonly).toBe(true);
+    expect(button("GUARDAR")).toBeUndefined();
+  });
 });

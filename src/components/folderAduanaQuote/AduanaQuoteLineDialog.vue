@@ -4,7 +4,7 @@ import { storeToRefs } from "pinia";
 import { amountRule, suggestedTaxIds, taxOptionTitle } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import { BILLING_NATURES, type AduanaTax } from "@/types/aduanaCatalog";
-import type { QuoteLine, QuoteLineForm } from "@/types/aduanaQuote";
+import type { QuoteLine, QuoteLineForm, QuoteTaxDefinition } from "@/types/aduanaQuote";
 import AduanaChargeSelect from "./AduanaChargeSelect.vue";
 import AduanaProviderField from "./AduanaProviderField.vue";
 import { chargeChoiceOf, chargeOf, isPercentCharge } from "./aduanaQuoteCharge";
@@ -20,7 +20,14 @@ const draft = ref<QuoteLineForm>(emptyLineForm());
 const provider = shallowRef<string | null>(null);
 const taxesTouched = shallowRef(false);
 const form = useTemplateRef("form");
-const conceptTaxes = computed(() => setup.value.taxes.filter((tax) => tax.scope === "CONCEPT"));
+/** The catalog's taxes, plus the ones this cost already had that were deactivated later. */
+const conceptTaxes = computed<(AduanaTax | QuoteTaxDefinition)[]>(() => {
+  const listed = setup.value.taxes.filter((tax) => tax.scope === "CONCEPT");
+  const kept = (props.line?.taxes ?? []).filter(
+    (tax) => tax.tax_id !== null && !listed.some((item) => String(item.id) === String(tax.tax_id)),
+  );
+  return [...listed, ...kept.map((tax) => tax.definition)];
+});
 const charge = computed({
   get: () => chargeChoiceOf(draft.value),
   set: (choice) => Object.assign(draft.value, chargeOf(choice)),
@@ -238,7 +245,7 @@ async function submit() {
                 density="compact"
                 :items="conceptTaxes"
                 :item-title="taxOptionTitle"
-                :item-value="(tax: AduanaTax) => String(tax.id)"
+                :item-value="(tax: AduanaTax | QuoteTaxDefinition) => String(tax.id)"
                 label="Impuestos del concepto"
                 no-data-text="No hay impuestos de concepto. Regístralos en Ficheros › Aduanas."
                 multiple

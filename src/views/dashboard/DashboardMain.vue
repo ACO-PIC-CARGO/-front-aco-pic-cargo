@@ -58,6 +58,7 @@ import type {
 } from "@/types/entidades";
 import type { SucursalSesion, UsuarioSesion } from "@/types/sesion";
 import { useAduanaStore } from "@/stores/aduana";
+import { QUOTE_FORM_ROUTES } from "@/components/folderAduanaQuote/aduanaQuoteRoutes";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import { useHousesStore } from "@/stores/houses";
 import { useFilesStore } from "@/stores/files";
@@ -807,7 +808,7 @@ function colorBar() {
   if (Url.includes(getNameUrl())) {
     color = obtenerTipoAlert();
   }
-  if (["aduanaQuoteNew", "aduanaQuoteView"].includes(getNameUrl())) {
+  if (QUOTE_FORM_ROUTES.includes(getNameUrl())) {
     color = aduanaQuoteStore.barColor;
   }
   return color;

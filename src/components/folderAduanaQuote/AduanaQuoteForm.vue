@@ -17,8 +17,8 @@ import AduanaQuoteNotesStep from "./AduanaQuoteNotesStep.vue";
 import { dollars } from "./aduanaQuoteFormat";
 import { completeProblem, valuesProblem } from "./aduanaQuoteRules";
 
-/** Without a quote the form creates one; with it, the saved quote is shown read-only. */
-const props = defineProps<{ quoteId?: string }>();
+/** Without a quote the form creates one; with it, it edits the saved quote, or only shows it when read-only. */
+const props = defineProps<{ quoteId?: string; readonly?: boolean }>();
 
 const STEP = { data: 1, costs: 2, comparison: 3, notes: 4 };
 const ROUTE_DEBOUNCE_MS = 400;
@@ -36,7 +36,9 @@ const store = useAduanaQuoteStore();
 const appStore = useAppStore();
 const router = useRouter();
 const { can } = usePermissions();
-const canSave = can("aduanaQuoteNew", "NUEVO");
+const canEdit = can("aduanaQuoteList", "MODIFICAR");
+const canSave = props.quoteId ? canEdit : can("aduanaQuoteNew", "NUEVO");
+const isReadonly = props.readonly || (props.quoteId !== undefined && !canEdit);
 const step = shallowRef(STEP.data);
 const dataStep = useTemplateRef("dataStep");
 const actionDialog = useTemplateRef("actionDialog");
@@ -44,13 +46,14 @@ const saving = shallowRef(false);
 const notesOpened = shallowRef(false);
 const hasOptions = computed(() => store.options.length > 0);
 const isShown = computed(() => !props.quoteId || store.saved !== null);
+const notesReachable = computed(() => store.readonly || notesOpened.value || Boolean(store.saved?.options.length));
 
 // Before the steps are created, since they start from the store's mode.
 store.reset();
 
 watchEffect(() => {
   appStore.mainTitle = props.quoteId
-    ? `VER COTIZACIÓN DE ADUANA - ${store.saved?.number ?? ""}`
+    ? `${isReadonly ? "VER" : "EDITAR"} COTIZACIÓN DE ADUANA - ${store.saved?.number ?? ""}`
     : "Nueva Cotización de Aduana";
 });
 
@@ -136,12 +139,14 @@ async function checkAndSave(isComplete: boolean) {
     return;
   }
   notifySuccess(answer.mensaje);
-  await router.push({ name: "aduanaQuoteList" });
+  await router.push(
+    store.saved ? { name: "aduanaQuoteView", params: { quoteId: store.saved.id } } : { name: "aduanaQuoteList" },
+  );
 }
 
 async function openSaved(quoteId: string) {
   appStore.spiner = true;
-  const failure = await store.openSaved(quoteId);
+  const failure = await store.openSaved(quoteId, { readonly: isReadonly });
   appStore.spiner = false;
   if (failure) await returnToQuoteList(failure, "aduanaQuoteList");
 }
@@ -172,6 +177,17 @@ onMounted(async () => {
           @click="save(true)"
         >
           GUARDAR
+        </v-btn>
+      </template>
+      <template v-else-if="canEdit && store.readonly && store.saved">
+        <v-spacer />
+        <v-btn
+          variant="elevated"
+          color="#009688"
+          prepend-icon="mdi-pencil"
+          :to="{ name: 'aduanaQuoteEdit', params: { quoteId: store.saved.id } }"
+        >
+          EDITAR
         </v-btn>
       </template>
     </Teleport>
@@ -206,7 +222,7 @@ onMounted(async () => {
           title="Notas"
           :value="STEP.notes"
           :complete="store.readonly"
-          :editable="store.readonly || notesOpened"
+          :editable="notesReachable"
         />
       </v-stepper-header>
       <v-defaults-provider :defaults="store.readonly ? READONLY_FIELDS : undefined">

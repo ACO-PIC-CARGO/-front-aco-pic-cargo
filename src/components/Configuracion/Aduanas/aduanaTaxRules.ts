@@ -112,7 +112,7 @@ export const goodsTaxesFor = (taxes: AduanaTax[], modalityId: number | null, reg
 export const suggestedTaxIds = (taxes: AduanaTax[], nature: BillingNature) =>
   taxes.filter((tax) => tax.active && tax.scope === "CONCEPT" && tax.suggested_nature === nature).map((tax) => String(tax.id));
 
-export const taxOptionTitle = (tax: AduanaTax) => `${tax.code} · ${tax.name}${tax.active ? "" : " (inactivo)"}`;
+export const taxOptionTitle = (tax: Pick<AduanaTax, "code" | "name"> & { active?: boolean }) => `${tax.code} · ${tax.name}${tax.active ? "" : " (inactivo)"}`;
 
 const AMOUNT = /^(\d+(\.\d*)?|\.\d+)$/;
 

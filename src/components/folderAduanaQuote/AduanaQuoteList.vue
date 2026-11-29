@@ -32,6 +32,7 @@ const { statuses } = storeToRefs(store);
 const { smAndDown } = useDisplay();
 const { can } = usePermissions();
 const canCreate = can("aduanaQuoteNew", "NUEVO");
+const canEdit = can("aduanaQuoteList", "MODIFICAR");
 
 const from = shallowRef<string | null>(moment().startOf("month").format("YYYY-MM-DD"));
 const to = shallowRef<string | null>(moment().format("YYYY-MM-DD"));
@@ -193,6 +194,29 @@ onMounted(() => store.loadStatuses());
                 size="small"
               >
                 mdi-eye
+              </v-icon>
+            </v-btn>
+          </template>
+        </v-tooltip>
+        <v-tooltip
+          v-if="canEdit"
+          location="top"
+          text="Editar"
+        >
+          <template #activator="{ props: tooltip }">
+            <v-btn
+              v-bind="tooltip"
+              variant="text"
+              icon
+              size="x-small"
+              :aria-label="`Editar la cotización ${item.number}`"
+              :to="{ name: 'aduanaQuoteEdit', params: { quoteId: item.id } }"
+            >
+              <v-icon
+                color="#FB9514"
+                size="small"
+              >
+                mdi-pencil
               </v-icon>
             </v-btn>
           </template>

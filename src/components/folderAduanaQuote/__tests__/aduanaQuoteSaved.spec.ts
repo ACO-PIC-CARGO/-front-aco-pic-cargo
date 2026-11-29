@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { optionSections, optionTotals, taxResults, type LineContext } from "@/components/folderAduanaQuote/aduanaQuoteLines";
 import { quotePayload } from "@/components/folderAduanaQuote/aduanaQuotePayload";
-import { stateFromSaved } from "@/components/folderAduanaQuote/aduanaQuoteSaved";
-import { savedQuote } from "./savedQuoteFixture";
+import { servicesOnRoute, stateFromSaved, withLiveAmounts } from "@/components/folderAduanaQuote/aduanaQuoteSaved";
+import type { CostCandidate, QuoteService } from "@/types/aduanaQuote";
+import { savedQuote, savedTax } from "./savedQuoteFixture";
 
 const contextOf = (state: ReturnType<typeof stateFromSaved>): LineContext => ({
   cargo: state.cargo,
@@ -48,5 +49,59 @@ describe("saved amounts", () => {
       ["Despacho", 30, 300],
     ]);
     expect(taxResults(option.goods_taxes, { FOB: 5 })).toMatchObject([{ code: "ADV", amount: 90, formula: "Monto manual" }]);
+  });
+});
+
+describe("withLiveAmounts", () => {
+  test("an edited quote computes its amounts again, keeping the taxes' own rates and manual amounts", () => {
+    const state = stateFromSaved(savedQuote());
+
+    expect(optionTotals(withLiveAmounts(state.options)[1]!, contextOf(state))).toEqual({
+      cost: 10, sale: 100, profit: 90, conceptTaxes: 16, goodsTaxes: 90, total: 206,
+    });
+  });
+
+  test("saved manual taxes with the same id keep their own amounts", () => {
+    const manual = (manualAmount: number | null, amount: number) => {
+      const base = savedTax({ code: "MANUAL", tax_id: null, manual_amount: manualAmount });
+      return { ...base, definition: { ...base.definition, id: "m1", calc: "FIXED" as const, rate: null, amount, base: [] } };
+    };
+    const option = { ...savedQuote().options[0]!, goods_taxes: [manual(5, 10), manual(null, 20)] };
+
+    const [edited] = withLiveAmounts(stateFromSaved(savedQuote({ options: [option] })).options);
+
+    expect(taxResults(edited!.goods_taxes, {}).map((result) => result.amount)).toEqual([5, 20]);
+  });
+});
+
+describe("servicesOnRoute", () => {
+  const service = (id: number, name: string, included: boolean): QuoteService => ({ service_id: id, name, position: id, included });
+  const candidate = (id: string, name: string, preloaded: boolean): CostCandidate => ({
+    id: `c${id}`, service_id: id, service: name, service_position: Number(id), concept: name, billing_nature: "AGENT_FEE",
+    provider_id: null, provider: null, basis: "QUANTITY", multiplier_code: null, quantity_unit: "trámite", default_quantity: "1",
+    included_lines: null, cost: "0", sale: "10", minimum: "0", use_minimum: false, preloaded, tax_ids: [],
+  });
+  const flags = (services: QuoteService[]) => services.map(({ name, included }) => [name, included]);
+  const options = stateFromSaved(savedQuote()).options;
+
+  test("keeps what was saved although the catalog would decide otherwise", () => {
+    const saved = [service(2, "Almacén", false), service(3, "Permisos", true)];
+    const offered = [candidate("2", "Almacén", true), candidate("3", "Permisos", false)];
+
+    expect(flags(servicesOnRoute(saved, offered, []))).toEqual([["Almacén", false], ["Permisos", true]]);
+  });
+
+  test("a service added to the catalog later starts unchecked once the quote has costs, as it has none", () => {
+    const saved = [service(1, "Despacho", true)];
+    const offered = [candidate("1", "Despacho", true), candidate("4", "Nuevo", true)];
+
+    expect(flags(servicesOnRoute(saved, offered, options))).toEqual([["Despacho", true], ["Nuevo", false]]);
+    expect(flags(servicesOnRoute(saved, offered, []))).toEqual([["Despacho", true], ["Nuevo", true]]);
+  });
+
+  test("a checked service the route does not offer stays", () => {
+    const saved = [service(1, "Despacho", true), service(9, "Especial", true)];
+
+    expect(flags(servicesOnRoute(saved, [candidate("1", "Despacho", true)], []))).toEqual([["Despacho", true], ["Especial", true]]);
   });
 });

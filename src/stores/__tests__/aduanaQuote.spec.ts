@@ -275,6 +275,7 @@ describe("aduanaQuote store", () => {
       httpMock.mockImplementation(async (config) => {
         const { url } = config as { url: string };
         if (url.includes("aduana_quotes/")) return quote ? answered([{ quote }]) : REFUSED;
+        if (url.includes("aduana_quote_costs")) return answered([candidate(), STORAGE]);
         if (url.includes("aduana_quote_setup")) {
           return answered([{ services: [], regimes: [{ id: 99, name: "OTRO", is_default: true }], taxes: [], notes: [], multipliers: [] }]);
         }
@@ -289,7 +290,7 @@ describe("aduanaQuote store", () => {
       const store = useAduanaQuoteStore();
       answerWith(savedQuote());
 
-      expect(await store.openSaved("50")).toBeNull();
+      expect(await store.openSaved("50", { readonly: true })).toBeNull();
 
       expect(store.readonly).toBe(true);
       expect(store.header).toMatchObject({ status_id: 3, seller_id: null, regime_id: 8, client_name: "CLIENTE SA" });
@@ -302,7 +303,7 @@ describe("aduanaQuote store", () => {
       const store = useAduanaQuoteStore();
       answerWith(savedQuote({ containers: [{ container_id: 4, name: "40 HC", quantity: 1 }], seller_id: 8, seller: "EX EMPLEADO" }));
 
-      await store.openSaved("50");
+      await store.openSaved("50", { readonly: true });
 
       expect(store.statuses).toContainEqual(expect.objectContaining({ id: 3, name: "COTIZADO" }));
       expect(store.people).toContainEqual(expect.objectContaining({ id: 8, nombrecompleto: "EX EMPLEADO" }));
@@ -318,7 +319,7 @@ describe("aduanaQuote store", () => {
       const store = useAduanaQuoteStore();
       const confirmReload = vi.fn();
       answerWith(savedQuote());
-      await store.openSaved("50");
+      await store.openSaved("50", { readonly: true });
       httpMock.mockClear();
 
       await store.syncRoute(confirmReload);
@@ -334,14 +335,14 @@ describe("aduanaQuote store", () => {
       const store = useAduanaQuoteStore();
       answerWith(null);
 
-      expect(await store.openSaved("50")).toBe("No encontramos esta cotización.");
+      expect(await store.openSaved("50", { readonly: true })).toBe("No encontramos esta cotización.");
       expect(store.options).toEqual([]);
     });
 
     test("a new quote starts editable and empty, even if a saved one was still loading", async () => {
       const store = useAduanaQuoteStore();
       answerWith(savedQuote());
-      const opening = store.openSaved("50");
+      const opening = store.openSaved("50", { readonly: true });
 
       store.reset();
       await opening;
@@ -349,6 +350,92 @@ describe("aduanaQuote store", () => {
       expect(store.readonly).toBe(false);
       expect(store.header.client_id).toBeNull();
       expect(store.options).toEqual([]);
+    });
+
+    describe("to edit", () => {
+      const editing = async (quote = savedQuote()) => {
+        const store = useAduanaQuoteStore();
+        answerWith(quote);
+        expect(await store.openSaved("50", { readonly: false })).toBeNull();
+        return store;
+      };
+      const AS_GENERATED = [
+        { kind: "INCLUDES" as const, text: "Despacho" },
+        { kind: "INCLUDES" as const, text: "Opción 2: válida hasta el 04/12/2026." },
+        { kind: "EXCLUDES" as const, text: "Almacén" },
+      ];
+
+      test("amounts follow today's catalog, and its costs are offered without touching the quote's", async () => {
+        const store = await editing();
+        const confirmReload = vi.fn();
+        await store.syncRoute(confirmReload);
+
+        expect([store.readonly, store.editing]).toEqual([false, true]);
+        expect(store.currentOption!.number).toBe(2);
+        expect(store.currentTotals).toMatchObject({ cost: 10, sale: 100, total: 206 });
+        expect(store.candidates.map((item) => item.concept)).toEqual(["A", "B"]);
+        expect(store.services.map((service) => [service.name, service.included])).toEqual([["Despacho", true], ["Almacén", false]]);
+        expect(store.options.flatMap((option) => option.lines.map((line) => line.concept))).toEqual(["Honorario", "Comisión"]);
+        expect(confirmReload).not.toHaveBeenCalled();
+      });
+
+      test("a per-container multiplier deactivated later still charges per container", async () => {
+        const quote = savedQuote({
+          shipment_code: "FCL",
+          containers: [{ container_id: 4, name: "40 HC", quantity: 3 }],
+          multipliers: [{ code: "1", name: "40 HC", id_shipment: 2, id_container: 4, valor: 1 }],
+        });
+
+        expect((await editing(quote)).currentTotals).toMatchObject({ cost: 30, sale: 300 });
+      });
+
+      test("notes edited by the user stay as they were saved, without a warning", async () => {
+        const store = await editing();
+
+        store.options[1]!.transit_days = 20;
+        store.options[1]!.transit_days = null;
+        store.ensureNotes();
+
+        expect(store.notes.MAIN).toEqual(["Primera", "Segunda"]);
+        expect(store.notesOutdated).toBe(false);
+      });
+
+      test("notes still as they were generated follow later changes", async () => {
+        const store = await editing(savedQuote({ notes: AS_GENERATED }));
+
+        store.options[1]!.transit_days = 20;
+        store.ensureNotes();
+
+        expect(store.notes.INCLUDES).toEqual(["Despacho", "Opción 2: válida hasta el 04/12/2026, tiempo de tránsito 20 días."]);
+      });
+
+      test("saving updates the same quote and says which version it was opened from", async () => {
+        const store = await editing();
+
+        await store.save(true);
+
+        expect(httpMock).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            method: "put",
+            url: expect.stringMatching(/aduana_quotes\/50$/),
+            data: expect.objectContaining({ client_id: 7, updated_at: "2026-11-20T10:00:00.123456-05:00" }),
+          }),
+        );
+      });
+
+      test.each(["aduana_quote_setup", "aduana_quote_costs"])("without %s it is not opened, so wrong amounts are never saved", async (path) => {
+        const store = useAduanaQuoteStore();
+        answerWith(savedQuote());
+        const answer = httpMock.getMockImplementation()!;
+        httpMock.mockImplementation(async (config) =>
+          (config as { url: string }).url.includes(path)
+            ? { data: { estadoflag: false, mensaje: "Sin conexión", tipomensaje: "TMSGERR", data: [] } }
+            : answer(config),
+        );
+
+        expect(await store.openSaved("50", { readonly: false })).toBe("Sin conexión");
+        expect(store.saved).toBeNull();
+      });
     });
   });
 });

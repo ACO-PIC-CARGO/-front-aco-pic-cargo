@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory } from "vue-router";
+import { createRouter, createWebHistory, type RouteLocationNormalized } from "vue-router";
 import permissionGuard from "./permissionGuard";
 import planAccessGuard from "./planAccessGuard";
 import resetSessionOnLogin from "./resetSessionOnLogin";
@@ -998,6 +998,13 @@ const routes = [
       {
         path: "aduana/cotizaciones/:quoteId",
         name: "aduanaQuoteView",
+        meta: { menuRoute: "aduanaQuoteList" },
+        props: ({ params }: RouteLocationNormalized) => ({ quoteId: params.quoteId, readonly: true }),
+        component: () => import("../views/AduanaQuote/AduanaQuoteForm.vue"),
+      },
+      {
+        path: "aduana/cotizaciones/:quoteId/editar",
+        name: "aduanaQuoteEdit",
         meta: { menuRoute: "aduanaQuoteList" },
         props: true,
         component: () => import("../views/AduanaQuote/AduanaQuoteForm.vue"),

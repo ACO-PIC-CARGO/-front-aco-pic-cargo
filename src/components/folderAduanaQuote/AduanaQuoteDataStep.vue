@@ -13,8 +13,8 @@ const store = useAduanaQuoteStore();
 const mainFields = useTemplateRef("mainFields");
 const cargoFields = useTemplateRef("cargoFields");
 const servicesFields = useTemplateRef("servicesFields");
-const showsCargo = shallowRef(store.readonly);
-const showsServices = shallowRef(store.readonly);
+const showsCargo = shallowRef(store.saved !== null);
+const showsServices = shallowRef(store.saved !== null);
 
 /** What keeps this step from being complete, or null; it opens every section so the marked fields can be seen. */
 async function findProblem(): Promise<string | null> {
@@ -70,7 +70,7 @@ defineExpose({ findProblem });
     >
       <AduanaQuoteServices ref="servicesFields" />
       <div
-        v-if="!store.readonly"
+        v-if="!store.saved?.is_complete && !store.readonly"
         class="d-flex justify-end mt-4"
       >
         <v-btn

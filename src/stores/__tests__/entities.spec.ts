@@ -388,7 +388,7 @@ describe("entities store", () => {
     expect(router.push).toHaveBeenCalledWith({ name: "listProveedor" });
   });
 
-  test.each(["editQuote", "aduanaQuoteNew"])("guardarProveedor from %s saves without leaving the quote", async (route) => {
+  test.each(["editQuote", "aduanaQuoteNew", "aduanaQuoteEdit"])("guardarProveedor from %s saves without leaving the quote", async (route) => {
     respond({ registrar_proveedor: accepted([{ id_entitie: 40 }]) });
     currentRoute.value.name = route;
 

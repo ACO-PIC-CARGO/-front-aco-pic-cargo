@@ -18,7 +18,8 @@ import {
 } from "@/components/folderAduanaQuote/aduanaQuoteLines";
 import { defaultNotes } from "@/components/folderAduanaQuote/aduanaQuoteNotes";
 import { quotePayload } from "@/components/folderAduanaQuote/aduanaQuotePayload";
-import { stateFromSaved } from "@/components/folderAduanaQuote/aduanaQuoteSaved";
+import { servicesOnRoute, stateFromSaved, withLiveAmounts } from "@/components/folderAduanaQuote/aduanaQuoteSaved";
+import { multiplierFor } from "@/components/folderAduanaQuote/aduanaQuoteQuantity";
 import { containerIds, routeKeyOf } from "@/components/folderAduanaQuote/aduanaQuoteRules";
 import type { ApiResponse } from "@/types/api";
 import type { Marketing, Modalidad, TipoContenedor } from "@/types/catalogos";
@@ -116,6 +117,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   /** The saved quote on screen; null for a new one. */
   const saved = ref<SavedQuote | null>(null);
   const readonly = ref(false);
+  const editing = computed(() => saved.value !== null && !readonly.value);
   let pendingSync: Promise<string | null> | null = null;
   let pendingSave: Promise<ApiResponse<{ id: Id; number: number }[]>> | null = null;
 
@@ -141,6 +143,15 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
       notesTouched.value &&
       JSON.stringify(defaultNotes(services.value, setup.value.notes, options.value)) !== notesBase.value,
   );
+
+  const withSavedPort = (ports: Puerto[], kind: "origin" | "destination", quote: SavedQuote) =>
+    withUsed(
+      ports,
+      "id_port",
+      kind === "origin"
+        ? { id_port: quote.port_origin_id, name: quote.port_origin }
+        : { id_port: quote.port_destination_id, name: quote.port_destination },
+    );
 
   const startOpening = latestRequestTracker();
   const startPortOrigin = latestRequestTracker();
@@ -226,37 +237,62 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
       description: quote.incoterm_description,
     });
     setup.value.regimes = withUsed(setup.value.regimes, "id", { id: quote.regime_id, name: quote.regime });
-    portsOrigin.value = withUsed<Puerto>([], "id_port", { id_port: quote.port_origin_id, name: quote.port_origin });
-    portsDestination.value = withUsed<Puerto>([], "id_port", { id_port: quote.port_destination_id, name: quote.port_destination });
+    setup.value.multipliers = [
+      ...setup.value.multipliers,
+      ...quote.multipliers.filter((used) => !multiplierFor(setup.value.multipliers, used.code, used.id_shipment)),
+    ];
+    for (const { service_id, name, position } of quote.services.filter((service) => service.included)) {
+      setup.value.services = withUsed(setup.value.services, "id", { id: service_id, name, position });
+    }
+    portsOrigin.value = withSavedPort([], "origin", quote);
+    portsDestination.value = withSavedPort([], "destination", quote);
     for (const { container_id, name } of quote.containers) {
       containerTypes.value = withUsed(containerTypes.value, "id", { id: container_id, name });
     }
   }
 
-  /** Opens a saved quote read-only, with its saved amounts. Answers the message of a failed load, or null. */
-  async function openSaved(id: string) {
+  /**
+   * Opens a saved quote: read-only with its saved amounts, or to edit it with live ones and its route's costs. Answers
+   * the message of a failed load, or null.
+   */
+  async function openSaved(id: string, mode: { readonly: boolean }) {
     reset();
-    readonly.value = true;
+    readonly.value = mode.readonly;
     const isLatest = startOpening();
-    const [answer] = await Promise.all([
+    const [answer, setupAnswer] = await Promise.all([
       request<{ quote: SavedQuote }>({ method: "get", url: url(`aduana_quotes/${id}`), headers: JSON_HEADERS }),
       loadCatalogs(),
     ]);
     if (!isLatest()) return null;
     const quote = rowsOf(answer)[0]?.quote;
     if (!quote) return answer.mensaje;
+    if (!mode.readonly && hasFailed(setupAnswer)) return setupAnswer.mensaje;
 
     listUsedRows(quote);
     const state = stateFromSaved(quote);
-    saved.value = quote;
     header.value = state.header;
     cargo.value = state.cargo;
     services.value = state.services;
-    options.value = state.options;
+    options.value = mode.readonly ? state.options : withLiveAmounts(state.options);
     notes.value = state.notes;
-    selling.value = true;
+    selling.value = mode.readonly || options.value.length > 0;
     currentNumber.value = usedOptions.value[0]?.number ?? 1;
     loadedRoute.value = routeKey.value;
+
+    if (!mode.readonly) {
+      const costs = await fetchCosts();
+      if (!isLatest()) return null;
+      if (hasFailed(costs)) return costs.mensaje;
+      candidates.value = rowsOf(costs);
+      services.value = servicesOnRoute(quote.services, candidates.value, options.value);
+      notesBase.value = JSON.stringify(defaultNotes(services.value, setup.value.notes, options.value));
+      notesTouched.value = notesBase.value !== JSON.stringify(notes.value);
+    }
+    saved.value = quote;
+    if (!mode.readonly) {
+      loadPorts("origin", null);
+      loadPorts("destination", null);
+    }
     return null;
   }
 
@@ -274,11 +310,10 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
       id: kind === "origin" ? header.value.port_origin_id : header.value.port_destination_id,
       search,
     });
-    if (isLatest()) target.value = rowsOf(answer);
+    if (isLatest()) target.value = saved.value ? withSavedPort(rowsOf(answer), kind, saved.value) : rowsOf(answer);
   }
 
-  async function loadCosts() {
-    const key = routeKey.value;
+  async function fetchCosts() {
     const { modality_id, shipment_id, port_origin_id, port_destination_id, regime_id } = header.value;
     loadingCosts.value = true;
     const answer = await request<CostCandidate>({
@@ -295,6 +330,12 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
       },
     });
     loadingCosts.value = false;
+    return answer;
+  }
+
+  async function loadCosts() {
+    const key = routeKey.value;
+    const answer = await fetchCosts();
     if (hasFailed(answer)) return answer;
     candidates.value = rowsOf(answer);
     services.value = servicesFromCandidates(candidates.value, services.value, options.value);
@@ -387,15 +428,16 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   function save(isComplete: boolean) {
     if (pendingSave) return pendingSave;
     ensureNotes();
+    const payload = quotePayload(
+      { header: header.value, cargo: cargo.value, services: services.value, options: options.value, notes: notes.value },
+      context.value,
+      { isComplete, isFcl: fcl.value },
+    );
     pendingSave = request<{ id: Id; number: number }>({
-      method: "post",
-      url: url("aduana_quotes"),
+      ...(saved.value
+        ? { method: "put", url: url(`aduana_quotes/${saved.value.id}`), data: { ...payload, updated_at: saved.value.updated_at } }
+        : { method: "post", url: url("aduana_quotes"), data: payload }),
       headers: JSON_HEADERS,
-      data: quotePayload(
-        { header: header.value, cargo: cargo.value, services: services.value, options: options.value, notes: notes.value },
-        context.value,
-        { isComplete, isFcl: fcl.value },
-      ),
     }).finally(() => {
       pendingSave = null;
     });
@@ -443,6 +485,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     currentNumber,
     saved,
     readonly,
+    editing,
     selling,
     usedOptions,
     currentOption,

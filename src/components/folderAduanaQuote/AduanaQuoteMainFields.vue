@@ -16,7 +16,7 @@ const emit = defineEmits<{ continue: [] }>();
 
 const store = useAduanaQuoteStore();
 const subtypeStore = useShipmentSubtypeStore();
-const { saved, readonly, header, marketing, statuses, people, priorities, modalities, shipments, incoterms } = storeToRefs(store);
+const { saved, readonly, editing, header, marketing, statuses, people, priorities, modalities, shipments, incoterms } = storeToRefs(store);
 const form = useTemplateRef("form");
 const pickingClient = shallowRef(false);
 const canCreateClient = usePermissions().can("aduanaQuoteNew", "NUEVO");
@@ -198,6 +198,7 @@ defineExpose({ validate });
                 label="Sentido"
                 variant="outlined"
                 density="compact"
+                :disabled="editing"
                 :rules="required('Elige el sentido.')"
                 :items="modalities"
                 item-title="name"
@@ -213,6 +214,7 @@ defineExpose({ validate });
                 label="Tipo de Embarque"
                 variant="outlined"
                 density="compact"
+                :disabled="editing"
                 :rules="required('Elige el tipo de embarque.')"
                 :items="shipments"
                 item-title="embarque"

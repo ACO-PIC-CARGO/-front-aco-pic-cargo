@@ -10,6 +10,7 @@ import type { ItemMenu, SucursalSesion, UsuarioSesion } from "@/types/sesion";
 import { clearSession } from "@/utils/sesion";
 import { logoutSession } from "@/api/sessionRefresh";
 import SesionesActivas from "@/components/comun/SesionesActivas.vue";
+import { QUOTE_FORM_ROUTES } from "@/components/folderAduanaQuote/aduanaQuoteRoutes";
 import { chosenOptionTitle } from "@/utils/selectOptions";
 
 const AduanaQuoteSummary = defineAsyncComponent(() => import("@/components/folderAduanaQuote/AduanaQuoteSummary.vue"));
@@ -463,7 +464,7 @@ watch(actualizarCostosFlag, () => {
         </v-card>
       </v-row>
     </div>
-    <AduanaQuoteSummary v-if="['aduanaQuoteNew', 'aduanaQuoteView'].includes(String(route.name))" />
+    <AduanaQuoteSummary v-if="QUOTE_FORM_ROUTES.includes(String(route.name))" />
     <div
       class="centrado"
       v-if="Number(branch.porcentaje_config) < 100"

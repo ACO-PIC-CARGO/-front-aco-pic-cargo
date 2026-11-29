@@ -242,6 +242,8 @@ export interface SavedQuote
   number: number;
   is_complete: boolean;
   created_on: string;
+  /** Sent back when the quote is edited, so a version saved meanwhile is never overwritten. */
+  updated_at: string;
   status: string;
   priority: string | null;
   priority_color: string | null;
@@ -261,6 +263,8 @@ export interface SavedQuote
   port_origin: string | null;
   port_destination: string | null;
   containers: { container_id: Id; name: string; quantity: number }[];
+  /** The ones its costs use, active or not. */
+  multipliers: QuoteMultiplier[];
   services: QuoteService[];
   options: SavedOption[];
   notes: { kind: NoteKind; text: string }[];
