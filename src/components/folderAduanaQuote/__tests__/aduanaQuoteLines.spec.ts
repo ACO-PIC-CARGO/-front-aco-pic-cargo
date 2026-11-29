@@ -12,9 +12,11 @@ import {
   reloadGoodsTaxes,
   serviceLineCount,
   servicesFromCandidates,
+  servicesWithLines,
   sideTotal,
   taxResults,
   toggleService,
+  withoutOption,
   type LineContext,
 } from "@/components/folderAduanaQuote/aduanaQuoteLines";
 import type { AduanaTax } from "@/types/aduanaCatalog";
@@ -61,6 +63,7 @@ describe("sideTotal", () => {
     [110.5, 0.5, 80, true, 80],
     [110.5, 0.5, 80, false, 55.25],
     [1, 0, 200, true, 0],
+    [0, 0.35, 80, true, 0],
     [1, 300, 461.61, true, 461.61],
     [3, 300, 461.61, true, 900],
   ])("%s × %s with minimum %s (used: %s) = %s", (quantity, unit, minimum, useMinimum, expected) => {
@@ -84,23 +87,65 @@ describe("servicesFromCandidates", () => {
   ];
 
   test("a service starts checked only when it has preloaded costs", () => {
-    expect(servicesFromCandidates(candidates, []).map((service) => [service.name, service.included])).toEqual([
+    expect(servicesFromCandidates(candidates, [], []).map((service) => [service.name, service.included])).toEqual([
       ["Despacho", true],
       ["Almacén", false],
     ]);
   });
 
-  test("keeps the user's choice and keeps a service added by hand", () => {
+  test("keeps what the user checked, takes the new route's default for the rest, and drops services left without costs", () => {
     const previous: QuoteService[] = [
-      { service_id: "1", name: "Despacho", position: 1, included: false },
-      { service_id: 9, name: "Manual", position: 9, included: true },
+      { service_id: "1", name: "Despacho", position: 1, included: false, by_user: true },
+      { service_id: "2", name: "Almacén", position: 2, included: true },
+      { service_id: 8, name: "Otra ruta", position: 8, included: true },
+      { service_id: 9, name: "Manual", position: 9, included: true, by_user: true },
     ];
 
-    expect(servicesFromCandidates(candidates, previous).map((service) => [service.name, service.included])).toEqual([
+    const services = servicesFromCandidates(candidates, previous, [optionWith([manualLine("9")])]);
+
+    expect(services.map((service) => [service.name, service.included])).toEqual([
       ["Despacho", false],
       ["Almacén", false],
       ["Manual", true],
     ]);
+  });
+
+  test("a service with costs is always checked, so none of them is charged out of sight", () => {
+    const services = servicesFromCandidates(candidates, [], [optionWith([manualLine("2")])]);
+
+    expect(services.map((service) => [service.name, service.included])).toEqual([
+      ["Despacho", true],
+      ["Almacén", true],
+    ]);
+  });
+});
+
+describe("servicesWithLines", () => {
+  test("unchecks the services without costs, except the ones the user checked", () => {
+    const services: QuoteService[] = [
+      { service_id: "1", name: "Con costos", position: 1, included: true },
+      { service_id: "2", name: "Sin costos", position: 2, included: true },
+      { service_id: "3", name: "Elegido", position: 3, included: true, by_user: true },
+    ];
+
+    expect(servicesWithLines(services, [optionWith([manualLine("1")])]).map((service) => service.included)).toEqual([
+      true,
+      false,
+      true,
+    ]);
+  });
+});
+
+describe("withoutOption", () => {
+  const option = (number: number, selected: boolean): QuoteOption => ({ ...newOption(number, TODAY), selected });
+  const used = (options: QuoteOption[]) => options.map((item) => [item.number, item.selected]);
+
+  test("removing the last used option marks the first one left as used", () => {
+    expect(used(withoutOption([option(1, false), option(2, false), option(3, true)], 3))).toEqual([[1, true], [2, false]]);
+  });
+
+  test("the rest keep their mark while one of them is used", () => {
+    expect(used(withoutOption([option(1, false), option(2, true), option(3, true)], 3))).toEqual([[1, false], [2, true]]);
   });
 });
 

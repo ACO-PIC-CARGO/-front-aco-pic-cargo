@@ -10,7 +10,7 @@ import AduanaQuoteComparisonStep from "./AduanaQuoteComparisonStep.vue";
 import AduanaQuoteCostsStep from "./AduanaQuoteCostsStep.vue";
 import AduanaQuoteDataStep from "./AduanaQuoteDataStep.vue";
 import AduanaQuoteNotesStep from "./AduanaQuoteNotesStep.vue";
-import { amountsProblem, completeProblem } from "./aduanaQuoteRules";
+import { completeProblem, valuesProblem } from "./aduanaQuoteRules";
 
 const ROUTE_DEBOUNCE_MS = 400;
 
@@ -24,27 +24,22 @@ const saving = shallowRef(false);
 const hasOptions = computed(() => store.options.length > 0);
 let routeTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** Loads the costs of the current route; when the quote already has costs, asks before replacing the catalog ones. */
+async function confirmReload() {
+  const { isConfirmed } = await Swal.fire({
+    icon: "question",
+    titleText: "Cambiaste la ruta",
+    text: "¿Recargamos los costos y los impuestos del catálogo en todas las opciones? Se conserva lo que agregaste a mano; lo que editaste en los del catálogo se pierde.",
+    showCancelButton: true,
+    confirmButtonText: "Recargar costos",
+    cancelButtonText: "Mantener los costos actuales",
+  });
+  return isConfirmed;
+}
+
 async function syncRoute() {
-  if (!store.routeReady || store.routeKey === store.loadedRoute) return true;
-  const hadCosts = store.options.some((option) => option.lines.length > 0);
-  const answer = await store.loadCosts();
-  if (hasFailed(answer)) {
-    Swal.fire({ icon: "error", text: answer.mensaje });
-    return false;
-  }
-  if (hadCosts) {
-    const { isConfirmed } = await Swal.fire({
-      icon: "question",
-      titleText: "Cambiaste la ruta",
-      text: "¿Recargamos los costos del catálogo en todas las opciones? Tus costos manuales se conservan.",
-      showCancelButton: true,
-      confirmButtonText: "Recargar costos",
-      cancelButtonText: "Mantener los costos actuales",
-    });
-    if (isConfirmed) store.reloadFromCatalog();
-  }
-  return true;
+  const failure = await store.syncRoute(confirmReload);
+  if (failure) Swal.fire({ icon: "error", text: failure });
+  return !failure;
 }
 
 // Untouched notes are rebuilt each time the step opens, so they follow later changes to options and services.
@@ -93,21 +88,16 @@ async function save(isComplete: boolean) {
 
 async function checkAndSave(isComplete: boolean) {
   if (!(await syncRoute())) return;
-  if (isComplete) {
-    if (!(await dataStep.value?.validate())) {
-      step.value = "data";
-      Swal.fire({ icon: "warning", text: "Revisa los datos de la carga: hay campos sin completar." });
-      return;
-    }
-    const problem = completeProblem(store.options, store.cargo, moment().format("YYYY-MM-DD"));
-    if (problem) {
-      Swal.fire({ icon: "warning", text: problem });
-      return;
-    }
+  if (isComplete && !(await dataStep.value?.validate())) {
+    step.value = "data";
+    Swal.fire({ icon: "warning", text: "Revisa los datos de la carga: hay campos sin completar o con un valor que no es válido." });
+    return;
   }
-  const amounts = amountsProblem(store.options, store.cargo);
-  if (amounts) {
-    Swal.fire({ icon: "warning", text: amounts });
+  const problem =
+    valuesProblem(store.options, store.cargo) ??
+    (isComplete ? completeProblem(store.options, store.cargo, moment().format("YYYY-MM-DD")) : null);
+  if (problem) {
+    Swal.fire({ icon: "warning", text: problem });
     return;
   }
   const answer = await store.save(isComplete);

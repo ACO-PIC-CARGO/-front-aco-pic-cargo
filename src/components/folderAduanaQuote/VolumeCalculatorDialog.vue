@@ -2,6 +2,7 @@
 import { computed, ref, useTemplateRef } from "vue";
 import { useDisplay } from "vuetify";
 import { LENGTH_UNITS, WEIGHT_UNITS, pieceTotals, type PieceRow } from "./aduanaQuoteCargo";
+import { positive, wholeFrom } from "./aduanaQuoteFieldRules";
 
 type Measure = string | number | null;
 interface PieceDraft {
@@ -31,7 +32,8 @@ const draft = ref<PieceDraft>(emptyPiece());
 const rows = ref<PieceRow[]>([]);
 const form = useTemplateRef("form");
 const totals = computed(() => pieceTotals(rows.value));
-const positive = [(value: unknown) => Number(value) > 0 || "Escribe un número mayor que cero."];
+const packagesRules = wholeFrom(1, "Escribe un número entero de 1 o más.");
+const measureRules = positive("Escribe un número mayor que cero.");
 const titleOf = (units: { value: number; title: string }[], value: number) => units.find((unit) => unit.value === value)?.title ?? "";
 
 async function add() {
@@ -88,8 +90,8 @@ function apply() {
                 v-model="draft.packages"
                 label="Bultos"
                 type="number"
-                min="0"
-                :rules="positive"
+                min="1"
+                :rules="packagesRules"
               />
             </v-col>
             <v-col
@@ -101,7 +103,7 @@ function apply() {
                 label="Largo"
                 type="number"
                 min="0"
-                :rules="positive"
+                :rules="measureRules"
               />
             </v-col>
             <v-col
@@ -113,7 +115,7 @@ function apply() {
                 label="Ancho"
                 type="number"
                 min="0"
-                :rules="positive"
+                :rules="measureRules"
               />
             </v-col>
             <v-col
@@ -125,7 +127,7 @@ function apply() {
                 label="Alto"
                 type="number"
                 min="0"
-                :rules="positive"
+                :rules="measureRules"
               />
             </v-col>
             <v-col
@@ -147,7 +149,7 @@ function apply() {
                 label="Peso por bulto"
                 type="number"
                 min="0"
-                :rules="positive"
+                :rules="measureRules"
               />
             </v-col>
             <v-col

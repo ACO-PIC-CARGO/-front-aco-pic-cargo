@@ -161,6 +161,8 @@ export interface QuoteService {
   name: string;
   position: number;
   included: boolean;
+  /** The user checked or unchecked it, so a route change keeps that choice instead of the catalog's default. */
+  by_user?: boolean;
 }
 
 export interface QuoteContainer {

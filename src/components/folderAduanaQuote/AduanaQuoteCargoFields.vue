@@ -4,6 +4,8 @@ import { storeToRefs } from "pinia";
 import { amountRule } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import { chargeableWeight, isAir, volumetricWeight } from "./aduanaQuoteCargo";
+import { positive, wholeFrom } from "./aduanaQuoteFieldRules";
+import { money } from "./aduanaQuoteFormat";
 import { toNumber } from "./aduanaQuoteQuantity";
 import VolumeCalculatorDialog from "./VolumeCalculatorDialog.vue";
 
@@ -11,14 +13,11 @@ const store = useAduanaQuoteStore();
 const { cargo, header, shipment, fcl, containerTypes } = storeToRefs(store);
 const calculating = shallowRef(false);
 const air = computed(() => isAir(shipment.value));
-const money = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const cif = computed(() => money.format(toNumber(cargo.value.fob) + toNumber(cargo.value.freight) + toNumber(cargo.value.insurance)));
+const cif = computed(() => money(toNumber(cargo.value.fob) + toNumber(cargo.value.freight) + toNumber(cargo.value.insurance)));
 const airWeights = computed(() => ({
   volumetric: volumetricWeight(toNumber(cargo.value.volume_m3)),
   chargeable: chargeableWeight(toNumber(cargo.value.weight_kg), toNumber(cargo.value.volume_m3)),
 }));
-const positive = (message: string) => [(value: unknown) => Number(value) > 0 || message];
-const wholeAtLeastOne = [(value: unknown) => (Number.isInteger(Number(value)) && Number(value) >= 1) || "Escribe un número entero de 1 o más."];
 const optionalAmount = [amountRule(null)];
 const containersRule = [
   () => cargo.value.containers.some((row) => row.container_id !== null && Number(row.quantity) > 0) || "Agrega al menos un contenedor.",
@@ -71,7 +70,7 @@ function applyPieces(totals: { packages: number; weight_kg: number; volume_m3: n
               label="Cantidad"
               type="number"
               min="1"
-              :rules="positive('Escribe una cantidad mayor que cero.')"
+              :rules="wholeFrom(1, 'Escribe una cantidad entera de 1 o más.')"
               variant="outlined"
               density="compact"
               style="max-width: 120px"
@@ -111,7 +110,7 @@ function applyPieces(totals: { packages: number; weight_kg: number; volume_m3: n
             label="Número de bultos"
             type="number"
             min="0"
-            :rules="positive('Escribe el número de bultos.')"
+            :rules="wholeFrom(1, 'Escribe el número de bultos: un entero de 1 o más.')"
             variant="outlined"
             density="compact"
           />
@@ -173,7 +172,7 @@ function applyPieces(totals: { packages: number; weight_kg: number; volume_m3: n
           label="Líneas arancelarias"
           type="number"
           min="1"
-          :rules="wholeAtLeastOne"
+          :rules="wholeFrom(1, 'Escribe un número entero de 1 o más.')"
           variant="outlined"
           density="compact"
         />

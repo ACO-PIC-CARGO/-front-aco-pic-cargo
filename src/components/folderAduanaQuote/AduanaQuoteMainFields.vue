@@ -4,11 +4,11 @@ import { storeToRefs } from "pinia";
 import ClientPickerDialog from "@/components/comun/ClientPickerDialog.vue";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import type { ClienteListado } from "@/types/entidades";
+import { required } from "./aduanaQuoteFieldRules";
 
 const store = useAduanaQuoteStore();
 const { header, marketing, statuses, people, priorities } = storeToRefs(store);
 const pickingClient = shallowRef(false);
-const required = (message: string) => [(value: unknown) => (value !== null && value !== undefined && value !== "") || message];
 
 function chooseClient(client: ClienteListado) {
   header.value.client_id = client.id;

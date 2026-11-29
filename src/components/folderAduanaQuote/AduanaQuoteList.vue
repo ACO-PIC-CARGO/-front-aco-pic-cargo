@@ -9,6 +9,7 @@ import { usePermissions } from "@/composables/usePermissions";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import type { AduanaQuoteListRow, Id } from "@/types/aduanaQuote";
 import { hasFailed } from "@/utils/request";
+import { dayMonthYear, money } from "./aduanaQuoteFormat";
 
 const headers = [
   { title: "N°", key: "number", sortable: false },
@@ -30,8 +31,6 @@ const { statuses } = storeToRefs(store);
 const { smAndDown } = useDisplay();
 const { can } = usePermissions();
 const canCreate = can("aduanaQuoteNew", "NUEVO");
-const money = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const dayMonthYear = (isoDay: string) => isoDay.split("-").reverse().join("/");
 
 const from = shallowRef<string | null>(moment().startOf("month").format("YYYY-MM-DD"));
 const to = shallowRef<string | null>(moment().format("YYYY-MM-DD"));
@@ -178,7 +177,7 @@ onMounted(() => store.loadStatuses());
         {{ dayMonthYear(item.created_on) }}
       </template>
       <template #[`item.sale_total`]="{ item }">
-        {{ money.format(Number(item.sale_total ?? 0)) }}
+        {{ money(Number(item.sale_total ?? 0)) }}
       </template>
       <template #[`item.is_complete`]="{ item }">
         <v-chip

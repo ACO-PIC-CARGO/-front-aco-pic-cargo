@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef } from "
 import { storeToRefs } from "pinia";
 import { useDisplay } from "vuetify";
 import Swal from "sweetalert2";
+import { optionalWholeFrom } from "@/components/folderAduanaQuote/aduanaQuoteFieldRules";
 import { useDialogSave } from "@/composables/useDialogSave";
 import { usePermissions } from "@/composables/usePermissions";
 import { useAduanaCatalogStore } from "@/stores/aduanaCatalog";
@@ -40,7 +41,7 @@ const emptyText = computed(() =>
   canCreate ? "Aún no hay notas predefinidas. Crea una con el botón Nueva nota." : "Aún no hay notas predefinidas.",
 );
 const textRules = [(value: string) => value.trim().length > 0 || "Escribe el texto de la nota."];
-const positionRules = [(value: unknown) => String(value ?? "").trim() === "" || Number(value) >= 0 || "El orden debe ser 0 o más."];
+const positionRules = optionalWholeFrom(0, "El orden debe ser un número entero de 0 o más.");
 
 async function load() {
   loading.value = true;

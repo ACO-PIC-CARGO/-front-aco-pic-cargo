@@ -1,7 +1,7 @@
 import type { TaxComponents, TaxResult } from "@/components/Configuracion/Aduanas/aduanaTaxCalculator";
 import type { Amount, NoteKind, QuoteCargo, QuoteHeader, QuoteLine, QuoteNotes, QuoteOption, QuoteService, QuoteTax } from "@/types/aduanaQuote";
 import { goodsComponents, lineTotals, taxResults, type LineContext } from "./aduanaQuoteLines";
-import { toNumber } from "./aduanaQuoteQuantity";
+import { filled, toNumber } from "./aduanaQuoteQuantity";
 
 export interface QuoteState {
   header: QuoteHeader;
@@ -14,7 +14,7 @@ export interface QuoteState {
 const NOTE_ORDER: NoteKind[] = ["MAIN", "INCLUDES", "EXCLUDES"];
 
 const numberOrNull = (value: Amount) => {
-  if (value === null || String(value).trim() === "") return null;
+  if (!filled(value)) return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 };

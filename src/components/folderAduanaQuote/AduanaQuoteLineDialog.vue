@@ -7,6 +7,7 @@ import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import { useProveedorStore } from "@/stores/proveedor";
 import { BILLING_NATURES, CHARGE_BASES, type AduanaTax } from "@/types/aduanaCatalog";
 import type { QuoteLine, QuoteLineForm } from "@/types/aduanaQuote";
+import { required, wholeFrom } from "./aduanaQuoteFieldRules";
 import { emptyLineForm, lineFormFrom, lineFromForm } from "./aduanaQuoteLines";
 
 const open = defineModel<boolean>({ required: true });
@@ -30,10 +31,9 @@ const multiplierOptions = computed(() => {
   }
   return [...byCode.values()];
 });
-const required = (message: string) => [(value: unknown) => (value !== null && value !== undefined && String(value).trim() !== "") || message];
 const priceRules = [amountRule("Escribe un número de 0 o más.")];
 const optionalAmount = [amountRule(null)];
-const includedRules = [(value: unknown) => (Number.isInteger(Number(value)) && Number(value) >= 0) || "Escribe un número entero de 0 o más."];
+const includedRules = wholeFrom(0, "Escribe un número entero de 0 o más.");
 
 const searchProviders = (search: string | null) =>
   proveedorStore.obtenerProveedorPricing({ id: String(draft.value.provider_id ?? ""), search: search || null });

@@ -6,6 +6,9 @@ export const toNumber = (value: Amount | undefined) => {
   return Number.isFinite(number) ? number : 0;
 };
 
+export const filled = (value: unknown) => value !== null && value !== undefined && String(value).trim() !== "";
+export const isWhole = (value: unknown) => filled(value) && Number.isInteger(Number(value));
+
 export const roundQuantity = (value: number) => Math.round(value * 10000) / 10000;
 
 /** Multipliers charged as a percent of the goods value; their quantity is the base over 100. */

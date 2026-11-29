@@ -5,6 +5,8 @@ import type { TaxComponents } from "@/components/Configuracion/Aduanas/aduanaTax
 import { amountRule, taxOptionTitle } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
 import { TAX_COMPONENTS, TAX_EFFECTS, type AduanaTax, type TaxScope } from "@/types/aduanaCatalog";
 import type { QuoteTax } from "@/types/aduanaQuote";
+import { required } from "./aduanaQuoteFieldRules";
+import { money } from "./aduanaQuoteFormat";
 import { emptyManualTax, manualTax, quoteTaxFrom, taxResults, type ManualTaxForm } from "./aduanaQuoteLines";
 
 const open = defineModel<boolean>({ required: true });
@@ -17,7 +19,6 @@ const CALCS = [
 ];
 
 const { xs } = useDisplay();
-const money = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const results = computed(() => taxResults(taxes.value, props.components));
 const resultOf = (tax: QuoteTax) => results.value.find((result) => result.id === String(tax.definition.id));
 const available = computed(() =>
@@ -28,7 +29,7 @@ const chosen = shallowRef<string | null>(null);
 const manual = ref<ManualTaxForm>(emptyManualTax());
 const manualForm = useTemplateRef("manualForm");
 const optionalAmount = [amountRule(null)];
-const requiredName = [(value: string) => value.trim().length > 0 || "Escribe el nombre del impuesto."];
+const requiredName = required("Escribe el nombre del impuesto.");
 const requiredRate = [amountRule("Escribe la tasa.")];
 const requiredAmount = [amountRule("Escribe el monto.")];
 const requiredComponents = [() => manual.value.calc === "FIXED" || manual.value.components.length > 0 || "Elige sobre qué se calcula."];
@@ -157,7 +158,7 @@ function remove(key: string) {
                 />
               </td>
               <td class="text-end">
-                {{ money.format(resultOf(tax)?.amount ?? 0) }}
+                {{ money(resultOf(tax)?.amount ?? 0) }}
               </td>
               <td class="text-end">
                 <v-btn

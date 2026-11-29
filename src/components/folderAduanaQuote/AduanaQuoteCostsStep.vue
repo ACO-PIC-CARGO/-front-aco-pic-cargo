@@ -9,16 +9,17 @@ import { BILLING_NATURES, type BillingNature } from "@/types/aduanaCatalog";
 import type { CostCandidate, QuoteLine, QuoteTax } from "@/types/aduanaQuote";
 import AduanaQuoteLineDialog from "./AduanaQuoteLineDialog.vue";
 import AduanaQuoteTaxesDialog from "./AduanaQuoteTaxesDialog.vue";
+import { optionalWholeFrom } from "./aduanaQuoteFieldRules";
+import { money } from "./aduanaQuoteFormat";
 import { goodsComponents, lineFromCandidate, lineTotals, optionTotals, taxResults } from "./aduanaQuoteLines";
-import { multiplierFor } from "./aduanaQuoteQuantity";
+import { multiplierFor, toNumber } from "./aduanaQuoteQuantity";
 
 const store = useAduanaQuoteStore();
 const { options, services, candidates, setup, context, cargo, header } = storeToRefs(store);
 const tab = shallowRef(0);
 const option = computed(() => options.value[tab.value] ?? options.value[0] ?? null);
-const money = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const priceRules = [amountRule("Escribe un número de 0 o más.")];
-const transitRules = [(value: unknown) => String(value ?? "").trim() === "" || Number(value) >= 0 || "Escribe 0 o más días."];
+const transitRules = optionalWholeFrom(0, "Escribe los días como un número entero de 0 o más, o deja el campo vacío.");
 const validityRules = [(value: unknown) => Boolean(value) || "Elige la vigencia."];
 
 const natureTitle = (value: BillingNature) => BILLING_NATURES.find((item) => item.value === value)?.title ?? value;
@@ -273,6 +274,9 @@ async function removeOption() {
             <th>Costo unit.</th>
             <th>Venta unit.</th>
             <th class="text-end">
+              Mínimo
+            </th>
+            <th class="text-end">
               Costo
             </th>
             <th class="text-end">
@@ -332,10 +336,13 @@ async function removeOption() {
               />
             </td>
             <td class="text-end">
-              {{ money.format(totalsOf(line).cost_total) }}
+              {{ line.use_minimum ? money(toNumber(line.minimum)) : "—" }}
             </td>
             <td class="text-end">
-              {{ money.format(totalsOf(line).sale_total) }}
+              {{ money(totalsOf(line).cost_total) }}
+            </td>
+            <td class="text-end">
+              {{ money(totalsOf(line).sale_total) }}
             </td>
             <td>
               <v-chip
@@ -347,7 +354,7 @@ async function removeOption() {
                 variant="tonal"
                 @click="openTaxes(line)"
               >
-                {{ result.code }} {{ money.format(result.amount) }}
+                {{ result.code }} {{ money(result.amount) }}
               </v-chip>
               <v-btn
                 size="x-small"
@@ -394,7 +401,7 @@ async function removeOption() {
             Costo
           </div>
           <div class="text-title-small">
-            {{ money.format(totals.cost) }}
+            {{ money(totals.cost) }}
           </div>
         </v-col>
         <v-col
@@ -405,7 +412,7 @@ async function removeOption() {
             Venta
           </div>
           <div class="text-title-small">
-            {{ money.format(totals.sale) }}
+            {{ money(totals.sale) }}
           </div>
         </v-col>
         <v-col
@@ -416,7 +423,7 @@ async function removeOption() {
             Ganancia
           </div>
           <div class="text-title-small">
-            {{ money.format(totals.profit) }}
+            {{ money(totals.profit) }}
           </div>
         </v-col>
         <v-col
@@ -427,7 +434,7 @@ async function removeOption() {
             Impuestos de conceptos
           </div>
           <div class="text-title-small">
-            {{ money.format(totals.conceptTaxes) }}
+            {{ money(totals.conceptTaxes) }}
           </div>
         </v-col>
         <v-col
@@ -438,7 +445,7 @@ async function removeOption() {
             Impuestos a la mercancía
           </div>
           <div class="text-title-small">
-            {{ money.format(totals.goodsTaxes) }}
+            {{ money(totals.goodsTaxes) }}
           </div>
         </v-col>
         <v-col
@@ -449,7 +456,7 @@ async function removeOption() {
             Total a pagar
           </div>
           <div class="text-title-small">
-            {{ money.format(totals.total) }}
+            {{ money(totals.total) }}
           </div>
         </v-col>
       </v-row>

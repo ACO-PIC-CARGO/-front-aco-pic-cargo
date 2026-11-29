@@ -53,9 +53,9 @@ export const addDays = (isoDay: string, days: number) => {
   return day.toISOString().slice(0, 10);
 };
 
-/** A side without a price stays 0, so the minimum never invents a cost or a sale. */
+/** Without a quantity or a price there is nothing to charge, so the minimum never invents an amount. */
 export const sideTotal = (quantity: number, unit: number, minimum: number, useMinimum: boolean) =>
-  unit === 0 ? 0 : roundMoney(Math.max(quantity * unit, useMinimum ? minimum : 0));
+  quantity === 0 || unit === 0 ? 0 : roundMoney(Math.max(quantity * unit, useMinimum ? minimum : 0));
 
 export const quoteTaxFrom = (tax: AduanaTax): QuoteTax => ({
   key: newKey("t"),
@@ -124,8 +124,18 @@ const catalogLines = (candidates: CostCandidate[], services: QuoteService[], tax
     .filter((service) => service.included)
     .flatMap((service) => preloadedOf(candidates, service.service_id).map((candidate) => lineFromCandidate(candidate, taxes)));
 
-/** The route's services, checked when they preload costs, keeping the user's choices and services added by hand. */
-export const servicesFromCandidates = (candidates: CostCandidate[], previous: QuoteService[]): QuoteService[] => {
+export const serviceLineCount = (options: QuoteOption[], serviceId: Id) =>
+  options.reduce((total, option) => total + option.lines.filter((line) => sameId(line.service_id, serviceId)).length, 0);
+
+/**
+ * The route's services, plus the ones off the route that still have costs. A service with costs is always checked;
+ * the rest keep the user's choice or are checked when they preload costs.
+ */
+export const servicesFromCandidates = (
+  candidates: CostCandidate[],
+  previous: QuoteService[],
+  options: QuoteOption[],
+): QuoteService[] => {
   const found = new Map<string, QuoteService>();
   for (const candidate of candidates) {
     const key = String(candidate.service_id);
@@ -138,11 +148,19 @@ export const servicesFromCandidates = (candidates: CostCandidate[], previous: Qu
   }
   const fromRoute = [...found.values()].map((service) => {
     const before = previous.find((item) => sameId(item.service_id, service.service_id));
-    return before ? { ...service, included: before.included } : service;
+    const chosen = before?.by_user ? { ...service, included: before.included, by_user: true } : service;
+    return { ...chosen, included: chosen.included || serviceLineCount(options, service.service_id) > 0 };
   });
-  const addedByHand = previous.filter((service) => !found.has(String(service.service_id)) && service.included);
-  return [...fromRoute, ...addedByHand].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name));
+  const offRoute = previous.filter(
+    (service) => !found.has(String(service.service_id)) && serviceLineCount(options, service.service_id) > 0,
+  );
+  return [...fromRoute, ...offRoute].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name));
 };
+
+export const servicesWithLines = (services: QuoteService[], options: QuoteOption[]): QuoteService[] =>
+  services.map((service) =>
+    service.by_user ? service : { ...service, included: serviceLineCount(options, service.service_id) > 0 },
+  );
 
 export const newOption = (number: number, today: string): QuoteOption => ({
   number,
@@ -171,8 +189,13 @@ export const copyOption = (option: QuoteOption, number: number, today: string): 
   goods_taxes: option.goods_taxes.map(cloneTax),
 });
 
-export const serviceLineCount = (options: QuoteOption[], serviceId: Id) =>
-  options.reduce((total, option) => total + option.lines.filter((line) => sameId(line.service_id, serviceId)).length, 0);
+/** Removes the option; when no used option is left, the first one takes its place. */
+export const withoutOption = (options: QuoteOption[], number: number): QuoteOption[] => {
+  const rest = options.filter((option) => option.number !== number);
+  return rest.some((option) => option.selected)
+    ? rest
+    : rest.map((option, index) => (index === 0 ? { ...option, selected: true } : option));
+};
 
 export const toggleService = (
   options: QuoteOption[],

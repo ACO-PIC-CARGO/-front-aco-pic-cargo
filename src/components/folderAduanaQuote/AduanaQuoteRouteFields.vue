@@ -4,6 +4,7 @@ import { storeToRefs } from "pinia";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import { useShipmentSubtypeStore } from "@/stores/shipmentSubtype";
 import { serverSearchText } from "@/utils/serverSearch";
+import { required } from "./aduanaQuoteFieldRules";
 
 type PortKind = "origin" | "destination";
 
@@ -14,7 +15,6 @@ const subtypes = computed(() => subtypeStore.ofShipment(header.value.shipment_id
 const showsSupplier = computed(() =>
   incoterms.value.some((item) => String(item.id) === String(header.value.incoterm_id) && item.name === "EXW"),
 );
-const required = (message: string) => [(value: unknown) => (value !== null && value !== undefined && value !== "") || message];
 const timers: Partial<Record<PortKind, ReturnType<typeof setTimeout>>> = {};
 
 function searchPorts(kind: PortKind, text: string | null) {

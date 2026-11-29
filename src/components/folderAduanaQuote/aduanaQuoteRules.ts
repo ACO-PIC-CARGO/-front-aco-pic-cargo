@@ -1,10 +1,9 @@
 import type { Amount, QuoteCargo, QuoteHeader, QuoteOption, QuoteTax } from "@/types/aduanaQuote";
-import { PERCENT_CODES, toNumber } from "./aduanaQuoteQuantity";
+import { PERCENT_CODES, filled, isWhole, toNumber } from "./aduanaQuoteQuantity";
 
 const GOODS_COMPONENTS = ["FOB", "FREIGHT", "INSURANCE"];
 const NEGATIVE = "Los montos, cantidades y tasas no pueden ser negativos.";
 
-const filled = (value: Amount | undefined) => value !== null && value !== undefined && String(value).trim() !== "";
 const negative = (value: Amount | undefined) => toNumber(value) < 0;
 
 export const containerIds = (cargo: QuoteCargo) =>
@@ -36,7 +35,8 @@ export const needsCif = (options: QuoteOption[]): string | null => {
 
 const taxNegative = (tax: QuoteTax) => negative(tax.rate) || negative(tax.quantity) || negative(tax.manual_amount);
 
-export const amountsProblem = (options: QuoteOption[], cargo: QuoteCargo): string | null => {
+/** What blocks any save, draft or complete: negative values, decimal transit days or an option without validity. */
+export const valuesProblem = (options: QuoteOption[], cargo: QuoteCargo): string | null => {
   const cargoValues = [cargo.packages, cargo.weight_kg, cargo.volume_m3, cargo.fob, cargo.freight, cargo.insurance];
   const lineNegative = options.some((option) =>
     option.lines.some(
@@ -45,14 +45,19 @@ export const amountsProblem = (options: QuoteOption[], cargo: QuoteCargo): strin
     ),
   );
   const goodsNegative = options.some((option) => option.goods_taxes.some(taxNegative) || negative(option.transit_days));
-  return cargoValues.some(negative) || lineNegative || goodsNegative ? NEGATIVE : null;
+  if (cargoValues.some(negative) || lineNegative || goodsNegative) return NEGATIVE;
+  const decimalTransit = options.find((option) => filled(option.transit_days) && !isWhole(option.transit_days));
+  if (decimalTransit) return `El tiempo de tránsito de la opción ${decimalTransit.number} debe ser un número entero de días.`;
+  const undated = options.find((option) => !filled(option.valid_until));
+  return undated ? `Elige la vigencia de la opción ${undated.number}.` : null;
 };
 
 export const completeProblem = (options: QuoteOption[], cargo: QuoteCargo, today: string): string | null => {
   const selected = options.filter((option) => option.selected);
   if (!selected.length) return "Deja al menos una opción marcada con Usar.";
-  if (selected.some((option) => !option.lines.length)) return "Agrega al menos un costo a la cotización antes de guardarla.";
-  const past = selected.find((option) => !option.valid_until || option.valid_until < today);
+  const empty = selected.find((option) => !option.lines.length);
+  if (empty) return `Agrega al menos un costo a la opción ${empty.number} antes de guardar la cotización.`;
+  const past = selected.find((option) => option.valid_until < today);
   if (past) return `La vigencia de la opción ${past.number} ya pasó. Elige una fecha desde hoy.`;
   const neededBy = needsCif(options);
   const hasCif = toNumber(cargo.fob) > 0 && filled(cargo.freight) && filled(cargo.insurance);

@@ -9,7 +9,9 @@ import {
   reloadCatalogLines,
   reloadGoodsTaxes,
   servicesFromCandidates,
+  servicesWithLines,
   toggleService,
+  withoutOption,
   type LineContext,
 } from "@/components/folderAduanaQuote/aduanaQuoteLines";
 import { defaultNotes } from "@/components/folderAduanaQuote/aduanaQuoteNotes";
@@ -100,6 +102,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   const notesBase = ref("");
   const loadedRoute = ref<string | null>(null);
   const loadingCosts = ref(false);
+  let pendingSync: Promise<string | null> | null = null;
   let pendingSave: Promise<ApiResponse<{ id: Id; number: number }[]>> | null = null;
 
   const shipment = computed(() => shipments.value.find((item) => String(item.id) === String(header.value.shipment_id)) ?? null);
@@ -120,7 +123,6 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
 
   const startPortOrigin = latestRequestTracker();
   const startPortDestination = latestRequestTracker();
-  const startCostRequest = latestRequestTracker();
 
   const post = <Row>(path: string, data: object = { id_branch: sessionBranchId() }) =>
     request<Row>({ method: "post", url: url(path), headers: JSON_HEADERS, data });
@@ -164,7 +166,8 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
       ]);
     setup.value = rowsOf(setupAnswer)[0] ?? emptySetup();
     marketing.value = rowsOf(marketingAnswer).filter((item) => Number(item.status) === 1);
-    people.value = rowsOf(peopleAnswer);
+    // The shared staff list repeats a person once per role.
+    people.value = [...new Map(rowsOf(peopleAnswer).map((person) => [person.id, person])).values()];
     modalities.value = rowsOf(modalityAnswer);
     shipments.value = rowsOf(shipmentAnswer);
     incoterms.value = rowsOf(incotermAnswer);
@@ -197,7 +200,6 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   }
 
   async function loadCosts() {
-    const isLatest = startCostRequest();
     const key = routeKey.value;
     const { modality_id, shipment_id, port_origin_id, port_destination_id, regime_id } = header.value;
     loadingCosts.value = true;
@@ -214,13 +216,35 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
         container_ids: fcl.value ? containerIds(cargo.value).join(",") || undefined : undefined,
       },
     });
-    if (!isLatest()) return answer;
     loadingCosts.value = false;
     if (hasFailed(answer)) return answer;
     candidates.value = rowsOf(answer);
-    services.value = servicesFromCandidates(candidates.value, services.value);
+    services.value = servicesFromCandidates(candidates.value, services.value, options.value);
     loadedRoute.value = key;
     return answer;
+  }
+
+  async function loadPendingRoutes(confirmReload: () => Promise<boolean>) {
+    // The route can change again while its costs load, so this runs until the loaded route is the current one.
+    while (routeReady.value && routeKey.value !== loadedRoute.value) {
+      const answer = await loadCosts();
+      if (hasFailed(answer)) return answer.mensaje;
+      const hasCosts = options.value.some((option) => option.lines.length > 0 || option.goods_taxes.length > 0);
+      if (!hasCosts || (await confirmReload())) reloadFromCatalog();
+      else services.value = servicesWithLines(services.value, options.value);
+    }
+    return null;
+  }
+
+  /**
+   * Brings the quote to its current route; with costs in it, `confirmReload` decides whether the catalog ones are
+   * replaced. Calls made meanwhile join the running one. Answers the message of a failed load, or null.
+   */
+  function syncRoute(confirmReload: () => Promise<boolean>) {
+    pendingSync ??= loadPendingRoutes(confirmReload).finally(() => {
+      pendingSync = null;
+    });
+    return pendingSync;
   }
 
   function startCosts() {
@@ -233,22 +257,27 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
       reloadCatalogLines(options.value, candidates.value, services.value, setup.value.taxes),
       goodsTaxes.value,
     );
+    services.value = servicesFromCandidates(candidates.value, services.value, options.value);
   }
 
   function setServiceIncluded(serviceId: Id, included: boolean) {
-    services.value = services.value.map((service) => (sameId(service.service_id, serviceId) ? { ...service, included } : service));
+    services.value = services.value.map((service) =>
+      sameId(service.service_id, serviceId) ? { ...service, included, by_user: true } : service,
+    );
     options.value = toggleService(options.value, serviceId, included, candidates.value, setup.value.taxes);
   }
 
   /** A cost typed by hand turns its service on without loading that service's catalog costs. */
   function includeService(serviceId: Id) {
     if (services.value.some((service) => sameId(service.service_id, serviceId))) {
-      services.value = services.value.map((service) => (sameId(service.service_id, serviceId) ? { ...service, included: true } : service));
+      services.value = services.value.map((service) =>
+        sameId(service.service_id, serviceId) ? { ...service, included: true, by_user: true } : service,
+      );
       return;
     }
     const catalog = setup.value.services.find((service) => sameId(service.id, serviceId));
     if (!catalog) return;
-    services.value = [...services.value, { service_id: catalog.id, name: catalog.name, position: catalog.position, included: true }].sort(
+    services.value = [...services.value, { service_id: catalog.id, name: catalog.name, position: catalog.position, included: true, by_user: true }].sort(
       (a, b) => a.position - b.position || a.name.localeCompare(b.name),
     );
   }
@@ -259,7 +288,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   }
 
   function removeOption(number: number) {
-    options.value = options.value.filter((option) => option.number !== number);
+    options.value = withoutOption(options.value, number);
   }
 
   function ensureNotes() {
@@ -339,9 +368,8 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     loadStatuses,
     loadCatalogs,
     loadPorts,
-    loadCosts,
+    syncRoute,
     startCosts,
-    reloadFromCatalog,
     setServiceIncluded,
     includeService,
     addOption,

@@ -1,7 +1,6 @@
 import type { AduanaNote, NoteKind, QuoteNotes, QuoteOption, QuoteService } from "@/types/aduanaQuote";
-
-const filled = (value: unknown) => value !== null && value !== undefined && String(value).trim() !== "";
-const dayMonthYear = (isoDay: string) => isoDay.split("-").reverse().join("/");
+import { dayMonthYear } from "./aduanaQuoteFormat";
+import { filled } from "./aduanaQuoteQuantity";
 
 const textsOf = (notes: AduanaNote[], kind: NoteKind) =>
   notes

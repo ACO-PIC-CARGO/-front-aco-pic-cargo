@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { amountsProblem, completeProblem, routeKeyOf } from "@/components/folderAduanaQuote/aduanaQuoteRules";
+import { completeProblem, routeKeyOf, valuesProblem } from "@/components/folderAduanaQuote/aduanaQuoteRules";
 import { manualTax, newOption } from "@/components/folderAduanaQuote/aduanaQuoteLines";
 import type { QuoteCargo, QuoteHeader, QuoteLine, QuoteOption } from "@/types/aduanaQuote";
 
@@ -18,7 +18,7 @@ const goods = manualTax({ name: "IVA importación", effect: "ADD", calc: "PERCEN
 describe("completeProblem", () => {
   test.each([
     [[option({ selected: false })], "Deja al menos una opción marcada con Usar."],
-    [[option({ lines: [] })], "Agrega al menos un costo a la cotización antes de guardarla."],
+    [[option(), option({ number: 2, lines: [] })], "Agrega al menos un costo a la opción 2 antes de guardar la cotización."],
     [[option(), option({ number: 2, valid_until: "2026-11-26" })], "La vigencia de la opción 2 ya pasó. Elige una fecha desde hoy."],
     [[option({ goods_taxes: [goods] })], "Escribe el FOB, el flete y el seguro: los necesita IVA importación."],
     [[option({ lines: [line({ concept: "Comisión", basis: "MULTIPLIER", multiplier_code: "15" })] })], "Escribe el FOB, el flete y el seguro: los necesita Comisión."],
@@ -33,13 +33,21 @@ describe("completeProblem", () => {
   });
 });
 
-describe("amountsProblem", () => {
+describe("valuesProblem", () => {
   test("refuses a negative cargo value, line price or tax override", () => {
     const negative = "Los montos, cantidades y tasas no pueden ser negativos.";
-    expect(amountsProblem([option()], cargo({ fob: -1 }))).toBe(negative);
-    expect(amountsProblem([option({ lines: [line({ unit_sale: "-5" })] })], cargo())).toBe(negative);
-    expect(amountsProblem([option({ goods_taxes: [{ ...goods, manual_amount: -2 }] })], cargo())).toBe(negative);
-    expect(amountsProblem([option()], cargo())).toBeNull();
+    expect(valuesProblem([option()], cargo({ fob: -1 }))).toBe(negative);
+    expect(valuesProblem([option({ lines: [line({ unit_sale: "-5" })] })], cargo())).toBe(negative);
+    expect(valuesProblem([option({ goods_taxes: [{ ...goods, manual_amount: -2 }] })], cargo())).toBe(negative);
+    expect(valuesProblem([option()], cargo())).toBeNull();
+  });
+
+  test("names the option whose transit days have decimals or whose validity is missing; empty transit days are fine", () => {
+    expect(valuesProblem([option(), option({ number: 2, transit_days: "3.5" })], cargo())).toBe(
+      "El tiempo de tránsito de la opción 2 debe ser un número entero de días.",
+    );
+    expect(valuesProblem([option(), option({ number: 2, valid_until: "" })], cargo())).toBe("Elige la vigencia de la opción 2.");
+    expect(valuesProblem([option({ transit_days: "" })], cargo())).toBeNull();
   });
 });
 

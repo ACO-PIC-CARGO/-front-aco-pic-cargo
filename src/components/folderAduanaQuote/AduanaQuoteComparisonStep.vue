@@ -4,13 +4,12 @@ import { storeToRefs } from "pinia";
 import Swal from "sweetalert2";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import type { QuoteOption } from "@/types/aduanaQuote";
+import { dayMonthYear, money } from "./aduanaQuoteFormat";
 import { optionTotals } from "./aduanaQuoteLines";
 
 const store = useAduanaQuoteStore();
 const { options, context } = storeToRefs(store);
-const money = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const rows = computed(() => options.value.map((option) => ({ option, totals: optionTotals(option, context.value) })));
-const dayMonthYear = (isoDay: string) => isoDay.split("-").reverse().join("/");
 
 function setUsed(option: QuoteOption, used: boolean) {
   const lastUsed = option.selected && options.value.filter((item) => item.selected).length === 1;
@@ -59,19 +58,19 @@ function setUsed(option: QuoteOption, used: boolean) {
         <td>{{ dayMonthYear(option.valid_until) }}</td>
         <td>{{ option.transit_days ? `${option.transit_days} días` : "—" }}</td>
         <td class="text-end">
-          {{ money.format(totals.cost) }}
+          {{ money(totals.cost) }}
         </td>
         <td class="text-end">
-          {{ money.format(totals.sale) }}
+          {{ money(totals.sale) }}
         </td>
         <td class="text-end">
-          {{ money.format(totals.profit) }}
+          {{ money(totals.profit) }}
         </td>
         <td class="text-end">
-          {{ money.format(totals.conceptTaxes + totals.goodsTaxes) }}
+          {{ money(totals.conceptTaxes + totals.goodsTaxes) }}
         </td>
         <td class="text-end">
-          {{ money.format(totals.total) }}
+          {{ money(totals.total) }}
         </td>
         <td>
           <v-switch
