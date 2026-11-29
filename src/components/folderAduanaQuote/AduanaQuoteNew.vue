@@ -223,4 +223,11 @@ onMounted(async () => {
     font-size: 1.125rem;
   }
 }
+
+@media (max-width: 599.98px) {
+  .quote-profit {
+    margin-inline-start: 0;
+    font-size: 0.8rem;
+  }
+}
 </style>

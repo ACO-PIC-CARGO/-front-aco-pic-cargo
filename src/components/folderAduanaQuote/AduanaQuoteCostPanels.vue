@@ -108,6 +108,8 @@ const changeCharge = (line: QuoteLine, choice: string | null) => choice && Objec
                     icon
                     color="red"
                     size="x-small"
+                    density="comfortable"
+                    class="mx-1"
                     aria-label="Quitar costo"
                     @click="emit('remove', line)"
                   >
@@ -118,6 +120,8 @@ const changeCharge = (line: QuoteLine, choice: string | null) => choice && Objec
                     icon
                     color="warning"
                     size="x-small"
+                    density="comfortable"
+                    class="mx-1"
                     aria-label="Editar costo: mínimo, unidad, naturaleza e impuestos"
                     @click="emit('edit', line)"
                   >
@@ -233,6 +237,10 @@ td {
   padding: 0 3px !important;
 }
 
+th {
+  padding: 0 6px !important;
+}
+
 .cost-panel__provider {
   width: 20%;
   min-width: 130px;
@@ -253,6 +261,7 @@ td {
 }
 
 .cost-panel__minimum {
-  font-size: 0.75rem;
+  font-size: 0.7rem;
+  white-space: nowrap;
 }
 </style>

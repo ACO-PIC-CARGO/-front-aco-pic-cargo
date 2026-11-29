@@ -22,9 +22,13 @@ const CANDIDATE: CostCandidate = {
 
 let wrapper: VueWrapper | undefined;
 
-const mounted = (component: typeof AduanaQuoteServices | typeof AduanaQuoteComparisonStep) => {
+const show = (component: typeof AduanaQuoteServices | typeof AduanaQuoteComparisonStep) => {
   wrapper = mount(component, { global: { plugins: [createVuetify({ components, directives })] }, attachTo: document.body });
-  return wrapper.element.parentElement!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+};
+const firstBox = () => document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+const clickFirstBox = async () => {
+  firstBox().click();
+  await flushPromises();
 };
 
 beforeEach(() => {
@@ -41,21 +45,21 @@ afterEach(() => wrapper?.unmount());
 
 test("a service kept after the warning stays checked, so one click is enough to try again", async () => {
   vi.mocked(Swal.fire).mockResolvedValue({ isConfirmed: false } as never);
-  mounted(AduanaQuoteServices)[0]!.click();
-  await flushPromises();
+  show(AduanaQuoteServices);
 
-  expect(document.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(true);
+  await clickFirstBox();
+  expect(firstBox().checked).toBe(true);
 
-  document.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
-  await flushPromises();
+  await clickFirstBox();
   expect(Swal.fire).toHaveBeenCalledTimes(2);
   expect(useAduanaQuoteStore().services[0]!.included).toBe(true);
 });
 
 test("the only used option stays checked after the warning", async () => {
-  mounted(AduanaQuoteComparisonStep)[0]!.click();
-  await flushPromises();
+  show(AduanaQuoteComparisonStep);
 
-  expect(document.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(true);
+  await clickFirstBox();
+
+  expect(firstBox().checked).toBe(true);
   expect(useAduanaQuoteStore().options[0]!.selected).toBe(true);
 });

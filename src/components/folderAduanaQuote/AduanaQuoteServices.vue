@@ -28,7 +28,10 @@ async function setIncluded(service: QuoteService, included: boolean) {
     const { isConfirmed } = await Swal.fire({
       icon: "warning",
       titleText: `¿Quitar «${service.name}»?`,
-      text: `Se borran ${count === 1 ? "su costo" : `sus ${count} costos`} en todas las opciones, incluidos los que escribiste o editaste.`,
+      text:
+        count === 1
+          ? "Se borra su costo, aunque lo hayas escrito o editado."
+          : `Se borran sus ${count} costos en todas las opciones, incluidos los que escribiste o editaste.`,
       showCancelButton: true,
       confirmButtonText: "Quitar servicio",
       cancelButtonText: "Cancelar",

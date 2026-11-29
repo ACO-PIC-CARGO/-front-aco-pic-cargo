@@ -70,6 +70,8 @@ const changeCharge = (line: QuoteLine, choice: string | null) => choice && Objec
                     icon
                     color="red"
                     size="x-small"
+                    density="comfortable"
+                    class="mx-1"
                     aria-label="Quitar venta"
                     @click="emit('remove', line)"
                   >
@@ -80,6 +82,8 @@ const changeCharge = (line: QuoteLine, choice: string | null) => choice && Objec
                     icon
                     color="primary"
                     size="x-small"
+                    density="comfortable"
+                    class="mx-1"
                     aria-label="Editar los impuestos del concepto"
                     @click="emit('taxes', line)"
                   >
@@ -148,9 +152,13 @@ td {
   padding: 0 3px !important;
 }
 
+th {
+  padding: 0 6px !important;
+}
+
 .sale-panel__concept {
   width: 40%;
-  min-width: 110px;
+  min-width: 100px;
 }
 
 .sale-panel__charge {
@@ -163,6 +171,7 @@ td {
 }
 
 .sale-panel__detail {
-  font-size: 0.75rem;
+  font-size: 0.7rem;
+  white-space: nowrap;
 }
 </style>
