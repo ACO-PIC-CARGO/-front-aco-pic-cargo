@@ -7,6 +7,12 @@ import axios from "@/api/http";
 import { useAppStore } from "@/stores/app";
 import ArrastraYSolarComponent from "./ArrastraYSolarComponentFile.vue";
 import InstructivoStep from "./InstructivoStep.vue";
+import InstructivoPagoProveedorStep from "./InstructivoPagoProveedorStep.vue";
+import {
+  PASO_PAGO_PROVEEDOR_QUERY,
+  listarSoportesPagoProveedor,
+  type SoportePagoProveedor,
+} from "@/components/folderBanks/SoportePagoAvisos/soportePagoAviso";
 import InstructivoPreviewRow from "./InstructivoPreviewRow.vue";
 import FormatFecha from "./FormatFecha.vue";
 import LogoPlataformaPago from "./LogoPlataformaPago.vue";
@@ -487,6 +493,30 @@ const etiquetasPaso = computed(() => {
 });
 function stepNumber(paso: number) {
   return etiquetasPaso.value[paso] ?? "";
+}
+// Paso 12 "Pago a proveedor": solo se muestra cuando Bancos ya subió el soporte de pago. Es de solo lectura,
+// va después de las observaciones y no entra en "Continuar" ni en el avance (pasoMaximo) del instructivo.
+const soportesPagoProveedor = ref<SoportePagoProveedor[]>([]);
+const pagoProveedorAbierto = ref(false);
+const numeroPagoProveedor = computed(() => Number(stepNumber(27) || 0) + 1);
+async function cargarSoportesPagoProveedor() {
+  const idQuote = props.quoteId ?? route.params.id;
+  if (!idQuote) return;
+  try {
+    soportesPagoProveedor.value = await listarSoportesPagoProveedor(String(idQuote));
+  } catch (error) {
+    console.error(error);
+    soportesPagoProveedor.value = [];
+  }
+  // Desde el aviso "Ver cotización" (?paso=pago-proveedor): abre el paso y lo trae a la vista
+  if (route.query.paso === PASO_PAGO_PROVEEDOR_QUERY && soportesPagoProveedor.value.length) {
+    pagoProveedorAbierto.value = true;
+    setTimeout(() => {
+      stepsScroll.value
+        ?.querySelector('[data-step="pago-proveedor"]')
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }, 600);
+  }
 }
 // Verde: pasos ya llenados (se pasó de ellos con "Continuar"). El paso donde se quedó (pasoMaximo) aún no está
 // completo: queda sin verde pero habilitado para volver a él.
@@ -2130,6 +2160,7 @@ onMounted(async () => {
   // Arranca en el paso donde se quedó el borrador (o en Shipper si no hay); se avanza paso por paso.
   const shippersListos = cargarShippers();
   void listarMetodosPago();
+  void cargarSoportesPagoProveedor();
   if (!shipmentSubtypeStore.subtypes.length) void shipmentSubtypeStore.load();
   if (!appStore.itemsCoinsList?.length) void appStore._getCoinsList();
   // 1) El borrador va primero y el autoguardado se habilita SIEMPRE: si algo de abajo falla
@@ -3715,6 +3746,18 @@ watch(() => datosManuales.value.agregarOtros, () => {
                   </v-btn>
                 </v-col>
               </v-row>
+            </InstructivoStep>
+            <InstructivoStep
+              v-if="soportesPagoProveedor.length"
+              :number="numeroPagoProveedor"
+              title="Pago a proveedor"
+              :subtitle="soportesPagoProveedor.length > 1 ? `${soportesPagoProveedor.length} soportes de pago` : 'Soporte de pago subido en Bancos'"
+              :active="pagoProveedorAbierto"
+              complete
+              data-step="pago-proveedor"
+              @select="pagoProveedorAbierto = !pagoProveedorAbierto"
+            >
+              <InstructivoPagoProveedorStep :soportes="soportesPagoProveedor" />
             </InstructivoStep>
           </div>
         </v-defaults-provider>
