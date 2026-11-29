@@ -115,7 +115,7 @@ describe("aduanaQuote store", () => {
     });
   });
 
-  test("a person with several roles appears once in the staff list", async () => {
+  test("a person with several users appears once in the staff list", async () => {
     httpMock.mockImplementation(async (config) =>
       answered(
         (config as { url: string }).url.endsWith("cargar_ejecutivo")

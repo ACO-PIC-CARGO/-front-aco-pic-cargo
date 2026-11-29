@@ -166,7 +166,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
       ]);
     setup.value = rowsOf(setupAnswer)[0] ?? emptySetup();
     marketing.value = rowsOf(marketingAnswer).filter((item) => Number(item.status) === 1);
-    // The shared staff list repeats a person once per role.
+    // The shared staff list repeats a person once per active user and role.
     people.value = [...new Map(rowsOf(peopleAnswer).map((person) => [person.id, person])).values()];
     modalities.value = rowsOf(modalityAnswer);
     shipments.value = rowsOf(shipmentAnswer);
