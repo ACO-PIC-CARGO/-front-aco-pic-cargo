@@ -54,5 +54,25 @@ export function useSoportePagoAvisoInbox(socket: AvisoSource) {
     return aviso;
   }
 
-  return { current: computed(() => queue.value[0] ?? null), pendientes: computed(() => queue.value.length), dismiss };
+  // varios avisos (tabla): "Cerrar" los deja todos vistos
+  function dismissAll(): SoportePagoAviso[] {
+    if (!queue.value.length || Date.now() - shownAt < DISMISS_GUARD_MS) return [];
+    const todos = queue.value;
+    todos.forEach((aviso) => {
+      handled.add(String(aviso.aviso_id));
+      marcarAvisoSoportePagoVisto(aviso.aviso_id).catch(() => {
+        // Si falla, el aviso vuelve a salir la próxima vez que se abra ACO.
+      });
+    });
+    queue.value = [];
+    return todos;
+  }
+
+  return {
+    current: computed(() => queue.value[0] ?? null),
+    avisos: computed(() => queue.value),
+    pendientes: computed(() => queue.value.length),
+    dismiss,
+    dismissAll,
+  };
 }

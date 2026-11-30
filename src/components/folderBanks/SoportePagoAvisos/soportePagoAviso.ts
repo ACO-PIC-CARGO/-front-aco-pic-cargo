@@ -4,7 +4,10 @@ import type { ApiResponse } from "@/types/api";
 // Aviso que llega al subir / eliminar el soporte de pago de una solicitud (Bancos > Solicitudes de Pago)
 export const SOPORTE_PAGO_AVISO_EVENT = "aviso-soporte-pago";
 
-export type TipoAvisoSoporte = "SOPORTE_SUBIDO" | "SOPORTE_ELIMINADO";
+// SOPORTE_*: pago a proveedor (fase 2); PAGO_SOLICITADO: solicitud de pago (fase 1);
+// COBRO_SOLICITADO / COBRO_CONFIRMADO: solicitud de confirmación de ingreso (fase 1) e ingreso confirmado (fase 2).
+// Los destinatarios salen de EMPRESA Y USUARIO > Configuración de notificaciones.
+export type TipoAvisoSoporte = "SOPORTE_SUBIDO" | "SOPORTE_ELIMINADO" | "PAGO_SOLICITADO" | "COBRO_SOLICITADO" | "COBRO_CONFIRMADO";
 
 export interface SoportePagoAviso {
   aviso_id: number | string;
@@ -22,8 +25,10 @@ export interface SoportePagoAviso {
   fechapago: string | null;
   usuario: string | null;
   created_at: string;
-  /** soporte vigente: null si se eliminó (o en el aviso de eliminación) */
+  /** soporte vigente: null si se eliminó (o en el aviso de eliminación); en cobros, el voucher o el soporte bancario */
   soporte_path?: string | null;
+  /** solicitud de cobro (SC-...) en los avisos de Ingresos */
+  codigo_cobro?: string | null;
 }
 
 // Paso 12 del instructivo: un renglón por solicitud con soporte de pago

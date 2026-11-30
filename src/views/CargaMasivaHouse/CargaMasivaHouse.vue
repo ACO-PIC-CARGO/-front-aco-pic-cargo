@@ -28,6 +28,7 @@ import {
   type LecturaHouses,
   type MasterCarga,
 } from "./houseBulkLoad";
+import { revisarExistentes } from "../CargaMasivaMaster/existentes";
 
 interface Sucursal {
   id: number;
@@ -209,8 +210,17 @@ async function elegirSucursal(id: number | null) {
   archivo.value = null;
   if (!id) return;
 
+  // Si ya tiene houses, se pregunta si se eliminan (con clave de administrador) o se mantienen
   cargando.value = true;
-  procesando.value = `Cargando los expedientes y datos de ${sucursal.value?.trade_name ?? "la sucursal"}…`;
+  const nombre = sucursal.value?.trade_name ?? "la sucursal";
+  const revision = await revisarExistentes("house", id, nombre, (texto) => (procesando.value = texto));
+  if (revision === "bloqueada") {
+    cargando.value = false;
+    idSucursal.value = null;
+    return;
+  }
+
+  procesando.value = `Cargando los expedientes y datos de ${nombre}…`;
   const res = await request<{ masters: MasterCarga[]; cargados: string[]; catalogos: Catalogos }>({
     method: "get",
     url: `${URL}carga_masiva_house/catalogos`,
@@ -426,7 +436,13 @@ async function guardar() {
     procesando.value = "Actualizando los datos de la sucursal…";
     await cargarSucursales();
     procesando.value = null;
-    await elegirSucursal(idSucursal.value);
+    // Carga terminada: la pantalla vuelve al inicio
+    idSucursal.value = null;
+    catalogos.value = null;
+    masters.value = [];
+    cargados.value = [];
+    lectura.value = null;
+    archivo.value = null;
   }
 }
 </script>

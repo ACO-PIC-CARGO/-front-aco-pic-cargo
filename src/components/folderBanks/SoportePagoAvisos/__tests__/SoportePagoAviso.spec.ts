@@ -68,3 +68,15 @@ test("formatos de fecha y monto del aviso", () => {
   expect(fechaCorta(null)).toBe("—");
   expect(montoConMoneda("1250.0000", "USD")).toBe("1,250.00 USD");
 });
+
+test("con varias alertas, Cerrar las deja todas vistas", async () => {
+  pendientes([aviso(1), aviso(2, { tipo: "COBRO_CONFIRMADO", codigo_cobro: "SC-000035" })]);
+  const { inbox } = montar();
+  await flushPromises();
+  expect(inbox.avisos.value.map((a) => a.aviso_id)).toEqual(["1", "2"]);
+  listo();
+  expect(inbox.dismissAll().map((a) => a.aviso_id)).toEqual(["1", "2"]);
+  await flushPromises();
+  expect(inbox.pendientes.value).toBe(0);
+  expect(visto("1") && visto("2")).toBe(true);
+});

@@ -609,17 +609,10 @@ function calcularE() {
           100
       )
     ).toFixed(2);
-    egresos.value.totalopcuentabanco = parseFloat(
-      String(
-        parseFloat(String(egresos.value.montoopcuentabanco)) +
-          parseFloat(
-            String(
-              ((egresos.value.montoopcuentabanco as number) *
-                (enterprisesStore.impuesto.impuesto as number)) /
-                100
-            )
-          )
-      )
+    // total = monto + IGV ya redondeado (igual que total_op), evita 124.19 vs 124.20
+    egresos.value.totalopcuentabanco = (
+      parseFloat(String(egresos.value.montoopcuentabanco)) +
+      parseFloat(String(egresos.value.igvopcuentabanco))
     ).toFixed(2);
     egresos.value.monto_op = parseFloat(
       String(

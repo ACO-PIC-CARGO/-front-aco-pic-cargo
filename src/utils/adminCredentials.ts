@@ -63,6 +63,10 @@ export const PERMISOS_AUTORIZA = {
   aduanaEditar: [["lstQuoteAduanaAduana", "MODIFICAR"]],
   pricingEditar: [["lstQuote", "MODIFICAR"]],
   empresaEliminar: [["lstEnterpriseRegister", "ELIMINAR"]],
+  cargaMasivaEliminar: [
+    ["cargaMasivaMaster", "ELIMINAR"],
+    ["cargaMasivaHouse", "ELIMINAR"],
+  ],
   houseEditar: [
     ["listHouse", "MODIFICAR"],
     ["lstTraffic", "MODIFICAR"],

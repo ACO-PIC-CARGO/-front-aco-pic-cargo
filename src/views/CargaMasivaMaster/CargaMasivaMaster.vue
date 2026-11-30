@@ -22,6 +22,7 @@ import {
   type LecturaExcel,
   type Seleccion,
 } from "./masterBulkLoad";
+import { revisarExistentes } from "./existentes";
 
 interface Sucursal {
   id: number;
@@ -169,13 +170,17 @@ const rangoPagina = (nombre: string) => {
 const formato = (n: number | null) => (n === null ? "" : n.toLocaleString("es", { maximumFractionDigits: 4 }));
 const fechaCorta = (f: string | null) => (f ? f.split("-").reverse().join("/") : "");
 
+async function cargarSucursales() {
+  const res = await request<Sucursal>({ method: "get", url: `${URL}carga_masiva_master/sucursales` });
+  if (res.estadoflag) sucursales.value = res.data;
+  else await Swal.fire({ icon: "warning", text: res.mensaje });
+}
+
 onMounted(async () => {
   appStore.mainTitle = "CARGA MASIVA MASTER";
   procesando.value = "Cargando las sucursales…";
-  const res = await request<Sucursal>({ method: "get", url: `${URL}carga_masiva_master/sucursales` });
+  await cargarSucursales();
   procesando.value = null;
-  if (res.estadoflag) sucursales.value = res.data;
-  else await Swal.fire({ icon: "warning", text: res.mensaje });
 });
 
 async function elegirSucursal(id: number | null) {
@@ -185,8 +190,19 @@ async function elegirSucursal(id: number | null) {
   bloqueada.value = false;
   if (!id) return;
 
+  // Si ya tiene expedientes o houses, se pregunta si se eliminan (con clave de administrador)
   cargando.value = true;
-  procesando.value = `Cargando los datos de ${sucursal.value?.trade_name ?? "la sucursal"}…`;
+  const nombre = sucursal.value?.trade_name ?? "la sucursal";
+  const revision = await revisarExistentes("master", id, nombre, (texto) => (procesando.value = texto));
+  if (revision === "bloqueada") {
+    cargando.value = false;
+    bloqueada.value = true;
+    return;
+  }
+  procesando.value = "Actualizando las sucursales…";
+  await cargarSucursales();
+
+  procesando.value = `Cargando los datos de ${nombre}…`;
   const res = await request<{ expedientes: number; catalogos: Catalogos }>({
     method: "get",
     url: `${URL}carga_masiva_master/catalogos`,
@@ -357,11 +373,15 @@ async function guardar() {
 
   await Swal.fire({ icon: res.estadoflag ? "success" : "warning", text: res.mensaje });
   if (res.estadoflag) {
+    // Carga terminada: la pantalla vuelve al inicio (la sucursal ya tiene los expedientes recién cargados)
     procesando.value = "Actualizando las sucursales…";
-    const lista = await request<Sucursal>({ method: "get", url: `${URL}carga_masiva_master/sucursales` });
+    await cargarSucursales();
     procesando.value = null;
-    if (lista.estadoflag) sucursales.value = lista.data;
-    await elegirSucursal(idSucursal.value);
+    idSucursal.value = null;
+    catalogos.value = null;
+    lectura.value = null;
+    archivo.value = null;
+    bloqueada.value = false;
   }
 }
 </script>

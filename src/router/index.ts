@@ -759,6 +759,12 @@ const routes = [
         component: () => import("../views/Users/ListUsuarios.vue"),
       },
       {
+        // EMPRESA Y USUARIO > Configuración de notificaciones (alertas de Ingresos y Pagos a proveedores)
+        path: "configuracion/notificaciones",
+        name: "configNotificaciones",
+        component: () => import("../views/Configuracion/ConfigNotificaciones.vue"),
+      },
+      {
         path: "usuarios/nuevo",
         name: "registroUser",
         meta: { menuRoute: "listUser" },
