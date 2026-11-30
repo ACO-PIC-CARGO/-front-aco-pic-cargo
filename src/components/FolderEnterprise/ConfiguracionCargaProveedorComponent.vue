@@ -230,6 +230,7 @@ function eliminar(index: number) {
         </div>
         <div class="">
           <table>
+            <tbody>
             <tr>
               <td style="text-align: left; vertical-align: top">
                 <v-icon style="color: #1976d2">
@@ -271,6 +272,7 @@ function eliminar(index: number) {
                 módulo de ficheros.
               </td>
             </tr>
+            </tbody>
           </table>
         </div>
         <div

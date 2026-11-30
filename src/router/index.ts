@@ -880,6 +880,16 @@ const routes = [
         component: () => import("../views/Branch/ListadoBranch.vue"),
       },
       {
+        path: "cargaMasivaMaster",
+        name: "cargaMasivaMaster",
+        component: () => import("../views/CargaMasivaMaster/CargaMasivaMaster.vue"),
+      },
+      {
+        path: "cargaMasivaHouse",
+        name: "cargaMasivaHouse",
+        component: () => import("../views/CargaMasivaHouse/CargaMasivaHouse.vue"),
+      },
+      {
         path: "newCotizacionAduana",
         name: "newCotizacionAduana",
         component: () => import("../views/Aduana/NewQuote.vue"),
