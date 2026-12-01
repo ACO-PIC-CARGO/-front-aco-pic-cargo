@@ -40,6 +40,8 @@ onMounted(() => {
   setTimeout(() => {
     appStore.lstMenu = JSON.parse(sessionStorage.getItem("menu") as string);
   }, 10);
+  // Se muestra el menú guardado al instante y se trae el vigente en segundo plano.
+  securitysStore.refrescarMenu();
 });
 
 const lstMenu = computed<ItemMenu[]>(() => appStore.lstMenu ?? []);

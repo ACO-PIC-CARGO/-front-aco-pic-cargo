@@ -18,6 +18,8 @@ const readDataUser = (): UsuarioLogin[] => JSON.parse(sessionStorage.getItem("da
 export const RECOVERY_NEEDS_EMAIL =
   "Escribe el correo de tu cuenta en «Usuario o Email» y vuelve a pulsar «Olvidé contraseña».";
 
+let menuCargadoAt = 0;
+
 export const useSecuritysStore = defineStore("securitys", () => {
   const response = ref({ estadoflag: true });
   const errorClave = ref("");
@@ -243,6 +245,7 @@ export const useSecuritysStore = defineStore("securitys", () => {
   // },
   async function _getMenuItem() {
     dataMenu.value = false;
+    menuCargadoAt = Date.now();
 
     await axios<ApiResponse<ItemMenu[]>>({
       method: "post",
@@ -275,6 +278,32 @@ export const useSecuritysStore = defineStore("securitys", () => {
       .catch(function (error) {
         console.error(error);
       });
+  }
+
+  // Refresca en segundo plano el menú y los permisos de la sesión ya abierta (al abrir o recargar la app),
+  // para que los cambios hechos por un administrador se vean sin cerrar sesión. Si algo falla se
+  // conserva lo guardado: nunca deja al usuario sin menú ni sin permisos.
+  async function refrescarMenu(): Promise<boolean> {
+    // recién traído por el login o el cambio de sucursal
+    if (Date.now() - menuCargadoAt < 30_000) return false;
+    menuCargadoAt = Date.now();
+    try {
+      const [menu, permisos] = await Promise.all([
+        axios<ApiResponse<ItemMenu[]>>({ method: "post", url: import.meta.env.VITE_URL_MAIN + "menu_session" }),
+        axios<ApiResponse<MyPermissions>>({ method: "get", url: import.meta.env.VITE_URL_MAIN + "my_permissions" }),
+      ]);
+      if (!Array.isArray(menu.data?.data) || !permisos.data?.data) return false;
+      for (const storage of [sessionStorage, localStorage]) {
+        storage.setItem("menu", JSON.stringify(menu.data.data));
+        storage.setItem("permissions", JSON.stringify(permisos.data.data));
+      }
+      const appStore = useAppStore();
+      appStore._setItemsMenu(menu.data.data);
+      appStore.lstMenu = menu.data.data;
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async function validarUsuarioAdmin(data: unknown): Promise<ApiResponse | null> {
@@ -310,6 +339,7 @@ export const useSecuritysStore = defineStore("securitys", () => {
     retomarSesion,
     ReEstablecerContrasenia,
     _getMenuItem,
+    refrescarMenu,
     validarUsuarioAdmin,
     dataMenu,
   };
