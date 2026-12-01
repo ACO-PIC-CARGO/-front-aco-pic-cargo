@@ -259,7 +259,10 @@ const itemsOrdenados = computed(() => {
   if (sol) {
     // solicitud del Reporte de Cuentas por Cobrar: todos los house / correlativos amarrados
     items = items.filter((i) =>
-      sol.multiexpedienteflag
+      // Reporte de CxC Administrativas: solo los documentos de la solicitud
+      sol.administrativaflag
+        ? !!documentoSolicitud(i)
+        : sol.multiexpedienteflag
         ? !!expedienteSolicitud(i)
         : !i.admin_invoice_id &&
           i.registro_id === sol.id_house &&
@@ -322,10 +325,17 @@ function expedienteSolicitud(
       Number(e.id_correlativo ?? 0) === Number(item.id_correlativo ?? 0)
   );
 }
-// monto a cobrar de la fila: el del pago del cliente o, en la solicitud del Reporte, el de su expediente
+// administrativa: el documento de esa fila (con su monto solicitado)
+function documentoSolicitud(item: FacturaPorCobrar) {
+  const sol = solicitud.value;
+  if (!sol?.administrativaflag || !item.admin_invoice_id) return undefined;
+  return (sol.documentos ?? []).find((d) => Number(d.id_admininvoice) === Number(item.admin_invoice_id));
+}
+// monto a cobrar de la fila: el del pago del cliente o, en la solicitud del Reporte, el de su expediente / documento
 function montoSolicitudDe(item: FacturaPorCobrar): number {
   const sol = solicitud.value;
   if (!sol) return 0;
+  if (sol.administrativaflag) return aNumero(documentoSolicitud(item)?.monto);
   return sol.multiexpedienteflag
     ? aNumero(expedienteSolicitud(item)?.monto)
     : aNumero(sol.monto);
@@ -922,7 +932,11 @@ onMounted(async () => {
         <b>Ingresos pendientes por confirmar</b> y presiona Registrar en Bancos.
       </v-alert>
       <v-row v-if="!desdeSolicitud || (solicitud && !errorSolicitud)">
-        <v-col cols="12" md="4" class="pb-0">
+        <v-col
+          cols="12"
+          md="4"
+          class="pb-0"
+        >
           <div class="d-flex align-center">
             <v-autocomplete
               label="Cliente"
@@ -972,11 +986,16 @@ onMounted(async () => {
               monto_local
                 ? (errorMesage.monto_local = '')
                 : (errorMesage.monto_local =
-                    'Monto de Depósito en banco es requerido')
+                  'Monto de Depósito en banco es requerido')
             "
           />
         </v-col>
-        <v-col cols="12" md="2" class="pb-0" v-if="mostrarTipoCambio">
+        <v-col
+          cols="12"
+          md="2"
+          class="pb-0"
+          v-if="mostrarTipoCambio"
+        >
           <v-text-field
             variant="outlined"
             density="compact"
@@ -1005,7 +1024,12 @@ onMounted(async () => {
           />
         </v-col>
         <!--  -->
-        <v-col cols="12" md="2" class="pb-0" v-if="mostrarTipoCambio">
+        <v-col
+          cols="12"
+          md="2"
+          class="pb-0"
+          v-if="mostrarTipoCambio"
+        >
           <v-text-field
             label="Tipo Cambio"
             variant="outlined"
@@ -1018,7 +1042,11 @@ onMounted(async () => {
           />
         </v-col>
 
-        <v-col cols="12" v-if="cliente" class="pt-0">
+        <v-col
+          cols="12"
+          v-if="cliente"
+          class="pt-0"
+        >
           <v-tabs
             v-model="pasos"
             align-tabs="center"
@@ -1027,18 +1055,30 @@ onMounted(async () => {
             slider-color="#2e7d32"
             class="ing-tabs"
           >
-            <v-tab key="detallesPago"> Facturas </v-tab>
-            <v-tab key="datosPrincipales" :disabled="!editable">
+            <v-tab key="detallesPago">
+              Facturas
+            </v-tab>
+            <v-tab
+              key="datosPrincipales"
+              :disabled="!editable"
+            >
               Detalles Bancarios
             </v-tab>
-            <v-tab key="gastoBancario" :disabled="!editableGastoBancario">
+            <v-tab
+              key="gastoBancario"
+              :disabled="!editableGastoBancario"
+            >
               Resumen y Comisión Bancario
             </v-tab>
           </v-tabs>
           <v-tabs-window v-model="pasos">
             <v-tabs-window-item key="detallesPago">
               <v-row class="mt-2">
-                <v-col cols="12" md="6" class="py-1">
+                <v-col
+                  cols="12"
+                  md="6"
+                  class="py-1"
+                >
                   <v-autocomplete
                     :items="bancosStore.cuentas"
                     item-title="label"
@@ -1056,7 +1096,11 @@ onMounted(async () => {
                     ]"
                   />
                 </v-col>
-                <v-col cols="12" md="6" class="py-1">
+                <v-col
+                  cols="12"
+                  md="6"
+                  class="py-1"
+                >
                   <v-text-field
                     label="Buscar"
                     v-model="searchTableDetalle"
@@ -1066,14 +1110,18 @@ onMounted(async () => {
                     density="compact"
                     v-if="
                       id_cuenta &&
-                      Object.keys(id_cuenta).length > 0 &&
-                      !!id_cuenta.id
+                        Object.keys(id_cuenta).length > 0 &&
+                        !!id_cuenta.id
                     "
                   />
                 </v-col>
               </v-row>
               <v-row class="mt-1">
-                <v-col cols="12" class="pt-0" v-if="mostrarDetalle">
+                <v-col
+                  cols="12"
+                  class="pt-0"
+                  v-if="mostrarDetalle"
+                >
                   <div class="d-flex justify-center">
                     <v-alert
                       class="mt-0"
@@ -1163,7 +1211,10 @@ onMounted(async () => {
                         class="bg-grey-lighten-4 font-weight-bold"
                         v-if="symbol !== 'USD'"
                       >
-                        <td :colspan="headers.length" class="text-right">
+                        <td
+                          :colspan="headers.length"
+                          class="text-right"
+                        >
                           Total General Seleccionado {{ symbol }}:
                         </td>
                         <td class="text-left">
@@ -1172,10 +1223,15 @@ onMounted(async () => {
                         </td>
                       </tr>
                       <tr class="bg-grey-lighten-4 font-weight-bold">
-                        <td :colspan="headers.length" class="text-right">
+                        <td
+                          :colspan="headers.length"
+                          class="text-right"
+                        >
                           Total General Seleccionado (USD):
                         </td>
-                        <td class="text-left">USD {{ totalGeneralAbonado }}</td>
+                        <td class="text-left">
+                          USD {{ totalGeneralAbonado }}
+                        </td>
                       </tr>
                     </template>
                     <template #[`item.action`]="{ item }">
@@ -1202,7 +1258,10 @@ onMounted(async () => {
                         Solicitud de cobro
                       </v-chip>
                       <!-- desde una solicitud: lápiz para editar (clave de administrador + motivo del error) -->
-                      <div v-else class="d-flex flex-nowrap align-center ga-1">
+                      <div
+                        v-else
+                        class="d-flex flex-nowrap align-center ga-1"
+                      >
                         <v-btn
                           v-if="!!solicitud && !edicionBancos"
                           size="small"
@@ -1301,7 +1360,10 @@ onMounted(async () => {
                     </template>
                   </v-data-table>
                 </v-col>
-                <v-col cols="12" class="pt-1 ing-actions">
+                <v-col
+                  cols="12"
+                  class="pt-1 ing-actions"
+                >
                   <v-btn
                     class="ing-btn ing-btn--ok"
                     variant="flat"
@@ -1322,12 +1384,14 @@ onMounted(async () => {
             <v-tabs-window-item key="datosPrincipales">
               <v-form ref="validacionDatosPrincipales">
                 <v-row class="bank-form">
-                  <v-col cols="12" md="6" class="py-1">
+                  <v-col
+                    cols="12"
+                    md="6"
+                    class="py-1"
+                  >
                     <section class="bank-card ing-card">
                       <div class="ing-card__head">
-                        <span class="ing-card__icon"
-                          ><v-icon size="30">mdi-send-outline</v-icon></span
-                        >
+                        <span class="ing-card__icon"><v-icon size="30">mdi-send-outline</v-icon></span>
                         <div>
                           <h3>BANCO DE ORIGEN (CLIENTE)</h3>
                           <p>
@@ -1336,10 +1400,8 @@ onMounted(async () => {
                         </div>
                       </div>
                       <div class="bank-card__body">
-                        <label class="ing-label"
-                          >Banco del cliente (Origen)
-                          <span class="ing-req">*</span></label
-                        >
+                        <label class="ing-label">Banco del cliente (Origen)
+                          <span class="ing-req">*</span></label>
                         <v-autocomplete
                           :items="appStore.itemsDataBanksList"
                           v-model="id_banco_origen"
@@ -1351,10 +1413,8 @@ onMounted(async () => {
                           density="compact"
                           :rules="[(v) => !!v || 'Dato Requerido']"
                         />
-                        <label class="ing-label"
-                          >Fecha de operación (Transferencia)
-                          <span class="ing-req">*</span></label
-                        >
+                        <label class="ing-label">Fecha de operación (Transferencia)
+                          <span class="ing-req">*</span></label>
                         <FormatFecha
                           outlined
                           dense
@@ -1365,10 +1425,8 @@ onMounted(async () => {
                             (v) => !!fecha_operacion || 'Dato Requerido',
                           ]"
                         />
-                        <label class="ing-label"
-                          >Número de operación / Código de transferencia
-                          <span class="ing-req">*</span></label
-                        >
+                        <label class="ing-label">Número de operación / Código de transferencia
+                          <span class="ing-req">*</span></label>
                         <v-text-field
                           aria-label="Número de operación / Código de transferencia"
                           variant="outlined"
@@ -1379,11 +1437,11 @@ onMounted(async () => {
                           @update:model-value="
                             nro_operacion !== ''
                               ? ((errorMesage.nro_operacion = null),
-                                buscarOperacionAlEscribir())
+                                 buscarOperacionAlEscribir())
                               : ((errorMesage.nro_operacion =
-                                  'Número de Operación es requerido'),
-                                (operacionesSimilares = []),
-                                (esDuplicado = false))
+                                   'Número de Operación es requerido'),
+                                 (operacionesSimilares = []),
+                                 (esDuplicado = false))
                           "
                         />
 
@@ -1400,7 +1458,10 @@ onMounted(async () => {
                             ⚠️ Ya existe un registro con este número exacto.
                           </p>
 
-                          <div v-else class="pl-2">
+                          <div
+                            v-else
+                            class="pl-2"
+                          >
                             <div class="d-flex flex-wrap gap-1 mt-1">
                               <v-chip
                                 v-for="(item, index) in operacionesSimilares"
@@ -1417,12 +1478,14 @@ onMounted(async () => {
                       </div>
                     </section>
                   </v-col>
-                  <v-col cols="12" md="6" class="py-1">
+                  <v-col
+                    cols="12"
+                    md="6"
+                    class="py-1"
+                  >
                     <section class="bank-card ing-card">
                       <div class="ing-card__head">
-                        <span class="ing-card__icon"
-                          ><v-icon size="30">mdi-bank-outline</v-icon></span
-                        >
+                        <span class="ing-card__icon"><v-icon size="30">mdi-bank-outline</v-icon></span>
                         <div>
                           <h3>
                             BANCO Y CUENTA DE DESTINO ({{ nombreEmpresa }})
@@ -1433,10 +1496,8 @@ onMounted(async () => {
                         </div>
                       </div>
                       <div class="bank-card__body">
-                        <label class="ing-label"
-                          >Cuenta de destino (nuestra cuenta)
-                          <span class="ing-req">*</span></label
-                        >
+                        <label class="ing-label">Cuenta de destino (nuestra cuenta)
+                          <span class="ing-req">*</span></label>
                         <v-autocomplete
                           :items="bancosStore.cuentas"
                           item-title="label"
@@ -1453,9 +1514,7 @@ onMounted(async () => {
                               'Dato Requerido',
                           ]"
                         />
-                        <label class="ing-label"
-                          >Banco (destino) <span class="ing-req">*</span></label
-                        >
+                        <label class="ing-label">Banco (destino) <span class="ing-req">*</span></label>
                         <v-text-field
                           readonly
                           v-model="id_cuenta.banco"
@@ -1463,10 +1522,8 @@ onMounted(async () => {
                           variant="outlined"
                           density="compact"
                         />
-                        <label class="ing-label"
-                          >N° de cuenta (destino)
-                          <span class="ing-req">*</span></label
-                        >
+                        <label class="ing-label">N° de cuenta (destino)
+                          <span class="ing-req">*</span></label>
                         <v-text-field
                           readonly
                           v-model="id_cuenta.cuenta"
@@ -1477,9 +1534,14 @@ onMounted(async () => {
                       </div>
                     </section>
                   </v-col>
-                  <v-col cols="12" class="py-1">
+                  <v-col
+                    cols="12"
+                    class="py-1"
+                  >
                     <section class="bank-card ing-card">
-                      <h3 class="ing-card__simple">Comentarios</h3>
+                      <h3 class="ing-card__simple">
+                        Comentarios
+                      </h3>
                       <div class="bank-card__body bank-card__row">
                         <v-textarea
                           label="Comentario del Departamento Operativo"
@@ -1503,7 +1565,10 @@ onMounted(async () => {
                       </div>
                     </section>
                   </v-col>
-                  <v-col cols="12" class="py-1 bank-drop">
+                  <v-col
+                    cols="12"
+                    class="py-1 bank-drop"
+                  >
                     <ArrastraYSolarComponent
                       v-if="solicitud"
                       :initial-url="solicitud.voucher_path || undefined"
@@ -1519,7 +1584,10 @@ onMounted(async () => {
                       ]"
                     />
                   </v-col>
-                  <v-col cols="12" class="ing-actions">
+                  <v-col
+                    cols="12"
+                    class="ing-actions"
+                  >
                     <v-btn
                       class="ing-btn ing-btn--cancel"
                       variant="outlined"
@@ -1571,7 +1639,9 @@ onMounted(async () => {
                         >
                           Total General Seleccionado (USD):
                         </td>
-                        <td class="text-left">USD {{ totalGeneralAbonado }}</td>
+                        <td class="text-left">
+                          USD {{ totalGeneralAbonado }}
+                        </td>
                       </tr>
                     </template>
                     <template #[`item.parcialflag`]="{ item }">
@@ -1600,7 +1670,10 @@ onMounted(async () => {
                   </v-data-table>
                 </v-col>
 
-                <v-col cols="2" offset="7">
+                <v-col
+                  cols="2"
+                  offset="7"
+                >
                   <v-text-field
                     variant="outlined"
                     density="compact"
@@ -1628,7 +1701,10 @@ onMounted(async () => {
                     :persistent-hint="excedenteSolicitud > 0"
                   />
                 </v-col>
-                <v-col cols="3" offset="9">
+                <v-col
+                  cols="3"
+                  offset="9"
+                >
                   <v-text-field
                     variant="outlined"
                     density="compact"
@@ -1639,7 +1715,10 @@ onMounted(async () => {
                     v-model="totalGeneralAbonadoMonLocal"
                   />
                 </v-col>
-                <v-col cols="12" class="ing-actions">
+                <v-col
+                  cols="12"
+                  class="ing-actions"
+                >
                   <v-btn
                     class="ing-btn ing-btn--ok"
                     variant="flat"
@@ -1664,7 +1743,12 @@ onMounted(async () => {
     >
       <v-card class="pa-2">
         <v-card-title class="text-headline-medium pb-2">
-          <v-icon start color="primary"> mdi-hand-coin </v-icon> Confirmar
+          <v-icon
+            start
+            color="primary"
+          >
+            mdi-hand-coin
+          </v-icon> Confirmar
           Depósito
         </v-card-title>
 
@@ -1677,7 +1761,11 @@ onMounted(async () => {
             class="bg-amber-lighten-5 mb-4 rounded-lg"
           >
             <template #prepend>
-              <v-icon size="36" color="amber-darken-2" class="mr-3">
+              <v-icon
+                size="36"
+                color="amber-darken-2"
+                class="mr-3"
+              >
                 mdi-alert
               </v-icon>
             </template>
@@ -1709,10 +1797,19 @@ onMounted(async () => {
 
         <v-card-actions class="pa-4 pt-0">
           <v-spacer />
-          <v-btn color="error" @click="cancelarllenadoDeMonto()" variant="text">
+          <v-btn
+            color="error"
+            @click="cancelarllenadoDeMonto()"
+            variant="text"
+          >
             Cancelar
           </v-btn>
-          <v-btn color="primary" @click="confirmarDeposito"> CONTINUAR </v-btn>
+          <v-btn
+            color="primary"
+            @click="confirmarDeposito"
+          >
+            CONTINUAR
+          </v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>

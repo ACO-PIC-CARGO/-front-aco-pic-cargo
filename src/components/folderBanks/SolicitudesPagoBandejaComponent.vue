@@ -485,7 +485,8 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
     }
   }
   const viva = !anuladaSolicitud(item);
-  if (puedeEditarSolicitud.value && viva && !item.multiexpedienteflag) {
+  // la del reporte (varios expedientes o administrativa) se edita desde el reporte
+  if (puedeEditarSolicitud.value && viva && !item.multiexpedienteflag && !item.administrativaflag) {
     lista.push({
       titulo: "Editar",
       detalle: "Cambia los datos de la solicitud.",
@@ -682,8 +683,24 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
           <span class="text-no-wrap">{{ formatoFecha(item.fechasolicitud) }}</span>
         </template>
         <template #[`item.expediente`]="{ item }">
+          <!-- Reporte de CxP Administrativas: sin expediente, con sus documentos -->
+          <!-- con varios documentos: "Varios" + Ver Detalle (Documentos Asociados) -->
+          <template v-if="item.administrativaflag">
+            <span class="spb__pill spb__pill--admin">Administrativa</span>
+            <div class="spb__sub">
+              <ExpedienteVarios
+                tipo="pago"
+                :solicitud="item"
+              >
+                <template v-if="item.correlativo">
+                  Doc. {{ item.correlativo }}
+                </template>
+              </ExpedienteVarios>
+            </div>
+          </template>
           <!-- varios expedientes (Reporte de Cuentas por Pagar): "Varios" + Ver Detalle -->
           <ExpedienteVarios
+            v-else
             tipo="pago"
             :solicitud="item"
           >
@@ -831,7 +848,7 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
         <template #[`item.cliente_pago`]="{ item }">
           <!-- varios expedientes: cada uno tiene su "Cliente Pagó" en Ver Detalle -->
           <span
-            v-if="tieneVariosExpedientes(item)"
+            v-if="tieneVariosExpedientes(item) || item.administrativaflag"
             class="spb__muted"
           >-</span>
           <ClientePagoChip
@@ -1361,6 +1378,11 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
 </template>
 
 <style scoped>
+/* solicitud del Reporte de CxP Administrativas */
+.spb__pill--admin {
+  background: #fff4e0;
+  color: #9a5b00;
+}
 .spb__sino {
   display: flex;
   gap: 16px;

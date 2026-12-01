@@ -198,6 +198,14 @@ const dialogSolicitud = ref(false);
 const entidadSolicitud = ref<EntidadSolicitudReporte | null>(null);
 const amarrados = ref<ExpedienteSolicitudReporte[]>([]);
 
+// Reporte de Cuentas por Pagar Administrativas: "Solicitar Pago" con los documentos administrativos del proveedor
+const dialogSolicitudAdmin = ref(false);
+const entidadSolicitudAdmin = ref<EntidadSolicitudReporte | null>(null);
+function abrirSolicitudPagoAdmin(item: CuentaPagarAdmin) {
+  if (!item.id_proveedor) return;
+  entidadSolicitudAdmin.value = { id: item.id_proveedor, nombre: item.nameconsigner };
+  dialogSolicitudAdmin.value = true;
+}
 function abrirSolicitudPago(item: CuentaPagarProveedor) {
   if (!item.id) return;
   entidadSolicitud.value = { id: item.id, nombre: item.nameproveedor };
@@ -971,10 +979,22 @@ onMounted(async () => {
               <div class="cuentas-nombre">
                 {{ item.nameconsigner }}
               </div>
+              <!-- Solicitar Pago de los documentos administrativos (mismo botón que la parte operativa) -->
+              <v-btn
+                v-if="can('debstopay', 'NUEVO') && item.id_proveedor"
+                size="small"
+                variant="flat"
+                color="primary"
+                prepend-icon="mdi-send-outline"
+                class="solreq__btn ml-auto"
+                @click.stop="abrirSolicitudPagoAdmin(item)"
+              >
+                Solicitar Pago
+              </v-btn>
               <v-btn
                 size="small"
                 color="primary"
-                class="ml-auto"
+                :class="{ 'ml-auto': !(can('debstopay', 'NUEVO') && item.id_proveedor) }"
                 @click.stop="mostrarComentariosAdmin(item)"
               >
                 <v-icon
@@ -1285,6 +1305,13 @@ onMounted(async () => {
       tipo="pago"
       :entidad="entidadSolicitud"
       @guardado="cargarAmarrados"
+    />
+    <!-- Reporte de CxP Administrativas: la solicitud con los documentos administrativos -->
+    <SolicitudReporteDialog
+      v-model="dialogSolicitudAdmin"
+      tipo="pago"
+      administrativa
+      :entidad="entidadSolicitudAdmin"
     />
     <!-- ver / editar una solicitud registrada desde el reporte -->
     <SolicitudReporteDialog

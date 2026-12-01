@@ -177,6 +177,14 @@ const dialogSolicitud = ref(false);
 const entidadSolicitud = ref<EntidadSolicitudReporte | null>(null);
 const amarrados = ref<ExpedienteSolicitudReporte[]>([]);
 
+// Reporte de Cuentas por Cobrar Administrativas: "Solicitar Cobro" con los documentos administrativos del cliente
+const dialogSolicitudAdmin = ref(false);
+const entidadSolicitudAdmin = ref<EntidadSolicitudReporte | null>(null);
+function abrirSolicitudCobroAdmin(item: ClienteCxcAdmin) {
+  if (!item.id_consigner) return;
+  entidadSolicitudAdmin.value = { id: item.id_consigner, nombre: item.nameconsigner };
+  dialogSolicitudAdmin.value = true;
+}
 function abrirSolicitudCobro(item: ClienteCxc) {
   entidadSolicitud.value = { id: item.id_consigner, nombre: item.nameconsigner };
   dialogSolicitud.value = true;
@@ -743,10 +751,22 @@ onMounted(async () => {
               <div class="cuentas-nombre">
                 {{ item.nameconsigner }}
               </div>
+              <!-- Solicitar Cobro de los documentos administrativos (mismo botón que la parte operativa) -->
+              <v-btn
+                v-if="can('accountsreceivable', 'NUEVO') && item.id_consigner"
+                size="small"
+                variant="flat"
+                color="primary"
+                prepend-icon="mdi-send-outline"
+                class="solreq__btn ml-auto"
+                @click.stop="abrirSolicitudCobroAdmin(item)"
+              >
+                Solicitar Cobro
+              </v-btn>
               <v-btn
                 size="small"
                 color="primary"
-                class="ml-auto"
+                :class="{ 'ml-auto': !(can('accountsreceivable', 'NUEVO') && item.id_consigner) }"
                 @click.stop="mostrarComentariosAdmin(item)"
               >
                 <v-icon
@@ -981,6 +1001,13 @@ onMounted(async () => {
       tipo="cobro"
       :entidad="entidadSolicitud"
       @guardado="cargarAmarrados"
+    />
+    <!-- Reporte de CxC Administrativas: la solicitud con los documentos administrativos -->
+    <SolicitudReporteDialog
+      v-model="dialogSolicitudAdmin"
+      tipo="cobro"
+      administrativa
+      :entidad="entidadSolicitudAdmin"
     />
     <!-- ver / editar una solicitud registrada desde el reporte -->
     <SolicitudReporteDialog

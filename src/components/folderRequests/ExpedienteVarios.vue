@@ -4,6 +4,7 @@
 import { computed, ref } from "vue";
 import { tieneVariosExpedientes } from "@/utils/solicitudVista";
 import ExpedientesAsociadosDialog from "./ExpedientesAsociadosDialog.vue";
+import DocumentosAsociadosDialog from "./DocumentosAsociadosDialog.vue";
 import type { TipoSolicitudReporte } from "@/types/solicitudReporte";
 
 const props = defineProps<{
@@ -16,13 +17,19 @@ const props = defineProps<{
     multiexpedienteflag?: boolean | null;
     /** Control de Gastos: expedientes de la solicitud del reporte separados por coma */
     expedientes_solicitud?: string | null;
+    /** Reporte de CxP Administrativas: los documentos van en "correlativo" separados por coma */
+    administrativaflag?: boolean | null;
   };
   /** solo el botón "Ver Detalle" (tarjetas de Control de Gastos, que no muestran el expediente) */
   soloBoton?: boolean;
 }>();
 
 /** más de un expediente (o correlativo): la bandeja los manda separados por coma */
-const varios = computed(() => tieneVariosExpedientes(props.solicitud));
+// administrativa con más de un documento: "Varios" + Ver Detalle (Documentos Asociados)
+// (la bandeja de cobros no trae la marca: la vista pone "ADMINISTRATIVA" como expediente)
+const esAdministrativa = computed(() => !!props.solicitud.administrativaflag || props.solicitud.expediente === "ADMINISTRATIVA");
+const variosDocumentos = computed(() => esAdministrativa.value && `${props.solicitud.correlativo ?? ""}`.includes(","));
+const varios = computed(() => variosDocumentos.value || tieneVariosExpedientes(props.solicitud));
 const abierto = ref(false);
 </script>
 
@@ -46,7 +53,15 @@ const abierto = ref(false);
     >
       Ver Detalle
     </v-btn>
+    <DocumentosAsociadosDialog
+      v-if="variosDocumentos"
+      v-model="abierto"
+      :tipo="tipo"
+      :id-solicitud="solicitud.id ?? null"
+      :codigo="solicitud.codigo ?? null"
+    />
     <ExpedientesAsociadosDialog
+      v-else
       v-model="abierto"
       :tipo="tipo"
       :id-solicitud="solicitud.id ?? null"

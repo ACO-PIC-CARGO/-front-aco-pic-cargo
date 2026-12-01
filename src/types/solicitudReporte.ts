@@ -40,6 +40,34 @@ export interface ExpedienteSolicitudReporte {
   sucursal?: string | null;
 }
 
+/** Reporte de CxP Administrativas: documento administrativo del proveedor con su deuda (paso 2) */
+export interface DocumentoAdminSolicitudReporte {
+  id_admininvoice: number;
+  documento: string;
+  fecha: string | null;
+  id_coins: number | null;
+  moneda: string | null;
+  monto_inicial: number | string;
+  saldo: number | string;
+  saldo_dolar: number | string;
+  id_solicitud: number | null;
+  codigo_estado: string | null;
+  /** cobro: código (SC-...) y estado de la solicitud viva */
+  codigo_solicitud?: string | null;
+  estado?: string | null;
+}
+
+/** Documento administrativo de una solicitud (Ver solicitud / Nueva Salida) */
+export interface DocumentoAdminSolicitud {
+  id_admininvoice: number;
+  documento: string;
+  fecha: string | null;
+  moneda: string | null;
+  monto_inicial: number | string;
+  monto: number | string;
+  comentario: string | null;
+}
+
 /** Expediente amarrado que devuelve el token de la solicitud (Bancos precarga el movimiento) */
 export interface ExpedienteAmarrado {
   id_master: number;

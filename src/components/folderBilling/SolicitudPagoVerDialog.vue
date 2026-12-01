@@ -569,8 +569,68 @@ watch(
           </div>
         </section>
 
+        <!-- Reporte de CxP Administrativas: los documentos de la solicitud -->
+        <section v-if="detalle.administrativaflag">
+          <div class="pend__title">
+            <v-icon size="18">
+              mdi-file-document-multiple-outline
+            </v-icon>
+            Documentos administrativos
+          </div>
+          <div class="tabla">
+            <table>
+              <thead>
+                <tr>
+                  <th>Documento</th>
+                  <th class="center">
+                    Fecha
+                  </th>
+                  <th class="num">
+                    Monto inicial
+                  </th>
+                  <th class="num">
+                    Monto a pagar
+                  </th>
+                  <th>Comentario</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="d in detalle.documentos ?? []"
+                  :key="d.id_admininvoice"
+                >
+                  <td data-label="Documento">
+                    <b>{{ d.documento }}</b>
+                  </td>
+                  <td
+                    class="center"
+                    data-label="Fecha"
+                  >
+                    {{ d.fecha ? formatoFecha(d.fecha) : "—" }}
+                  </td>
+                  <td
+                    class="num"
+                    data-label="Monto inicial"
+                  >
+                    {{ d.moneda }} {{ formatoMonto(d.monto_inicial) }}
+                  </td>
+                  <td
+                    class="num"
+                    data-label="Monto a pagar"
+                  >
+                    <b>{{ d.moneda }} {{ formatoMonto(d.monto) }}</b>
+                  </td>
+                  <td data-label="Comentario">
+                    {{ d.comentario || "—" }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
         <!-- pagos del expediente -->
-        <section>
+        <section v-else>
           <div class="pend__title">
             <svg
               class="ico ico--sm"
