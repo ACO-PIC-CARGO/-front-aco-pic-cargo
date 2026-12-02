@@ -275,6 +275,53 @@ function abrirInstructivoAprobado() {
   sendingInstructivo.value = false;
   dialogSequenceInstructivo.value = true;
 }
+// "Solicitar Nuevo Pago": secciones 1 y 6 del instructivo; al terminar se cargan en el mismo expediente
+// (ingresos, costos y sus solicitudes) en el siguiente correlativo del house.
+const dialogNuevoPago = ref(false);
+const registrandoNuevoPago = ref(false);
+let llaveNuevoPago = "";
+function abrirNuevoPago() {
+  llaveNuevoPago = generateIdempotencyKey();
+  dialogNuevoPago.value = true;
+}
+async function registrarNuevoPago(datos: Record<string, unknown>) {
+  if (registrandoNuevoPago.value) return;
+  const { isConfirmed } = await Swal.fire({
+    icon: "question",
+    title: "¿Registrar el nuevo pago?",
+    html: "Se cargará en el mismo expediente, en el <b>siguiente correlativo</b>: ingresos, costos y sus solicitudes.",
+    showCancelButton: true,
+    confirmButtonText: "Sí, registrar",
+    cancelButtonText: "Revisar",
+    confirmButtonColor: "#1e5bd8",
+    reverseButtons: true,
+  });
+  if (!isConfirmed) return;
+  registrandoNuevoPago.value = true;
+  void Swal.fire({ title: "Registrando el nuevo pago…", allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+  try {
+    const { data } = await axios.post(
+      import.meta.env.VITE_URL_MAIN + "quote_pago_adicional",
+      { id_quote: route.params.id, datos },
+      { headers: { "idempotency-key": llaveNuevoPago } },
+    );
+    const fila = data?.data?.[0];
+    if (!data?.estadoflag || !fila?.estadoflag) {
+      void Swal.fire({ icon: "warning", text: fila?.mensaje || data?.mensaje || "No se pudo registrar el nuevo pago." });
+      llaveNuevoPago = generateIdempotencyKey();
+      return;
+    }
+    dialogNuevoPago.value = false;
+    void Swal.fire({ icon: "success", title: `Pago N° ${fila.numero} registrado`, text: fila.mensaje });
+    await pricingStore.getInstructivoId({ id: route.params.id as string });
+  } catch (error) {
+    console.error(error);
+    llaveNuevoPago = generateIdempotencyKey();
+    void Swal.fire({ icon: "error", text: "No se pudo registrar el nuevo pago. Inténtalo nuevamente." });
+  } finally {
+    registrandoNuevoPago.value = false;
+  }
+}
 function approvalAmounts(): ApprovalAmounts {
   const approval = pricingStore.listIngresosInstructivoAprobar.find((v) => v.nro_propuesta == nro_propuesta.value)!;
   const total = approval.dataIngresos.find((v) => v.descripcion === "TOTAL")!;
@@ -779,6 +826,22 @@ function getProveedor(element: OpcionCosto) {
         @click="abrirInstructivoAprobado()"
       >
         <v-icon>mdi-email-outline</v-icon> Instructivo
+      </v-btn>
+      <v-btn
+        class="mx-1"
+        color="#2E7D32"
+        elevation="2"
+        size="small"
+        v-if="pricingStore.aprobadoflag && can('lstQuote', 'MODIFICAR')"
+        @click="abrirNuevoPago()"
+      >
+        <v-icon
+          color="white"
+          class="mr-1"
+        >
+          mdi-cash-plus
+        </v-icon>
+        <span style="color: #ffffff">Solicitar Nuevo Pago</span>
       </v-btn>
       <v-btn
         class="mx-1"
@@ -1549,6 +1612,53 @@ function getProveedor(element: OpcionCosto) {
               </v-col>
             </v-row>
           </v-container>
+        </v-card-text>
+      </v-card>
+    </v-dialog>
+    <!-- "Solicitar Nuevo Pago": secciones 1 (Shipper) y 6 (Debemos pagar al proveedor) del instructivo -->
+    <v-dialog
+      v-if="dialogNuevoPago"
+      v-model="dialogNuevoPago"
+      fullscreen
+      persistent
+      scrollable
+    >
+      <v-card
+        tile
+        shadow="none"
+      >
+        <v-card-title class="pa-0">
+          <v-toolbar
+            flat
+            color="white"
+            class="ins-toolbar"
+          >
+            <v-toolbar-title class="font-weight-bold">
+              Solicitar Nuevo Pago
+              <span class="text-medium-emphasis text-body-medium ml-2">Shipper y pago al proveedor · siguiente correlativo del expediente</span>
+            </v-toolbar-title>
+            <v-btn
+              variant="text"
+              icon
+              class="mr-2"
+              color="#1f2a44"
+              aria-label="Cerrar"
+              :disabled="registrandoNuevoPago"
+              @click="dialogNuevoPago = false"
+            >
+              <v-icon>mdi-close</v-icon>
+            </v-btn>
+          </v-toolbar>
+        </v-card-title>
+        <v-card-text class="pa-0">
+          <FileSequenceInstructivo
+            nuevo-pago
+            :quote-id="route.params.id as string"
+            :ver-previsualizacion="false"
+            :ver-datos-preview="true"
+            @nuevo-pago="registrarNuevoPago"
+            @cerrar-dialogo="dialogNuevoPago = false"
+          />
         </v-card-text>
       </v-card>
     </v-dialog>

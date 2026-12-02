@@ -537,6 +537,8 @@ export interface OpcionFiltroSolicitudPago {
 }
 
 export interface FiltrosBandejaSolicitudPago {
+  /** parte del código del expediente */
+  expediente: string;
   estado: EstadoBandejaSolicitudPago | null;
   id_proveedor: number | null;
   banco: string | null;

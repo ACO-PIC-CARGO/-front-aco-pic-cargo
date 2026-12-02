@@ -196,6 +196,7 @@ const porPagina = ref(smAndDown.value ? 100 : 10);
 const busqueda = ref("");
 
 const filtrosVacios = (): FiltrosBandejaSolicitudPago => ({
+  expediente: "",
   estado: null,
   id_proveedor: null,
   banco: null,
@@ -238,6 +239,7 @@ const filtrosActivos = computed(() => {
   if (f.desde || f.hasta) {
     chips.push({ clave: "fechas", texto: `Fecha: ${f.desde ? formatoFecha(f.desde) : "…"} – ${f.hasta ? formatoFecha(f.hasta) : "…"}` });
   }
+  if (f.expediente?.trim()) chips.push({ clave: "expediente", texto: `Expediente: ${f.expediente.trim()}` });
   if (f.estado) chips.push({ clave: "estado", texto: `Estado: ${titulo(opcionesEstado.value, f.estado)}` });
   if (f.id_proveedor) chips.push({ clave: "id_proveedor", texto: `Proveedor: ${titulo(opcionesProveedor.value, f.id_proveedor)}` });
   if (f.banco) chips.push({ clave: "banco", texto: `Banco: ${f.banco}` });
@@ -250,12 +252,14 @@ const hayFiltros = computed(() => filtrosActivos.value.length > 0 || !!busqueda.
 
 // mismas columnas y orden que Pagos Pendientes (Control de Gastos), todas centradas
 const columna = (title: string, key: string) => ({ title, key, sortable: false, align: "center" as const });
+// al hacer scroll horizontal solo quedan fijas Expediente y Proveedor / Cliente (la fecha se va): ancho fijo para calcular su posición
+const fija = (title: string, key: string, width: number) => ({ ...columna(title, key), fixed: "start" as const, width, minWidth: width, maxWidth: width });
 const headers = computed(() => [
   // primera columna en Histórico: ya tiene la salida registrada en Bancos
   ...(esHistorico.value ? [columna("Registrado en banco", "registrado_banco")] : []),
   columna("Fecha de solicitud", "fechasolicitud"),
-  columna("Expediente", "expediente"),
-  columna("Proveedor", "proveedor"),
+  fija("Expediente", "expediente", 160),
+  fija("Proveedor", "proveedor", 170),
   columna("Monto", "monto"),
   // datos para pagar: Método de pago, Banco, SWIFT (del instructivo), Beneficiario, Cuenta y N.° de Factura Comercial
   columna("Método de pago", "tipopago"),
@@ -282,6 +286,7 @@ function parametros(paginar: boolean) {
     tab: props.tab,
     search: busqueda.value.trim() || undefined,
     estado: esRechazadas.value ? undefined : f.estado || undefined,
+    expediente: f.expediente?.trim() || undefined,
     id_proveedor: f.id_proveedor || undefined,
     banco: f.banco || undefined,
     tipopago: f.tipopago || undefined,
@@ -362,7 +367,7 @@ function limpiarBorrador() {
 function quitarFiltro(clave: keyof FiltrosBandejaSolicitudPago | "fechas") {
   if (clave === "fechas") filtros.value = { ...filtros.value, desde: "", hasta: "" };
   else if (clave === "pendiente_pago") filtros.value = { ...filtros.value, pendiente_pago: [] };
-  else filtros.value = { ...filtros.value, [clave]: clave === "desde" || clave === "hasta" ? "" : null };
+  else filtros.value = { ...filtros.value, [clave]: clave === "desde" || clave === "hasta" || clave === "expediente" ? "" : null };
   irPrimeraPagina();
 }
 function limpiarTodo() {
@@ -1282,6 +1287,19 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
             />
           </div>
         </div>
+        <div class="spb__field">
+          <label>Expediente</label>
+          <v-text-field
+            v-model="borrador.expediente"
+            placeholder="Ej. 2026MBL01686 o 01686"
+            prepend-inner-icon="mdi-folder-search-outline"
+            variant="outlined"
+            density="compact"
+            clearable
+            hide-details
+            @click:clear="borrador.expediente = ''"
+          />
+        </div>
         <div
           v-if="!esRechazadas"
           class="spb__field"
@@ -1489,6 +1507,21 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
 }
 .spb__table :deep(tbody tr:hover td) {
   background: #f8fbff;
+}
+/* columnas fijas: fondo propio (lo que pasa por debajo no se ve), títulos en dos líneas y sombra al borde */
+.spb__table :deep(tbody td.v-data-table-column--fixed) {
+  background: #fff;
+}
+.spb__table :deep(tbody tr:hover td.v-data-table-column--fixed) {
+  background: #f8fbff;
+}
+.spb__table :deep(thead th.v-data-table-column--fixed) {
+  z-index: 3;
+  white-space: normal;
+}
+.spb__table :deep(.v-data-table-column--last-fixed) {
+  border-right: 1px solid #dbe5f5 !important;
+  box-shadow: 6px 0 8px -6px rgba(30, 58, 138, 0.25);
 }
 .spb__pill {
   display: inline-block;

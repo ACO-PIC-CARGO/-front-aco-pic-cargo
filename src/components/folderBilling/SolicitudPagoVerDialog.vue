@@ -44,7 +44,7 @@ function tipoArchivo(f: FacturaProveedorCargada): "pdf" | "imagen" | "otro" {
 
 // "Ver Proforma – 1909" | "Solicitud de Pago" (la solicitud siempre al final)
 function tituloPestana(f: FacturaProveedorCargada) {
-  const tipo = f.type_pago == 1 ? "Factura" : f.type_pago == 2 ? "Proforma" : "Archivo";
+  const tipo = f.type_pago == 1 ? "Factura" : f.type_pago == 2 ? "Proforma" : detalle.value?.administrativaflag ? "Documento" : "Archivo";
   return `${smAndDown.value ? "" : "Ver "}${tipo}${f.number ? ` – ${f.number}` : ""}`;
 }
 const pestanas = computed(() => [
@@ -59,6 +59,13 @@ const pestanas = computed(() => [
 const facturaActual = computed(() => facturas.value.find((f) => f.id === tab.value) ?? null);
 
 async function cargarFacturas(d: SolicitudPagoDetalle) {
+  // administrativa: el archivo adjunto de cada documento (Reporte de CxP Administrativas)
+  if (d.administrativaflag) {
+    facturas.value = (d.documentos ?? [])
+      .filter((doc) => doc.archivo)
+      .map((doc) => ({ id: doc.id_admininvoice, path: doc.archivo!, type: doc.tipo_archivo ?? undefined, number: doc.documento }));
+    return;
+  }
   const response = await request<FacturaProveedorCargada>({
     method: "get",
     url: import.meta.env.VITE_URL_MAIN + "list_invoice_path",

@@ -66,6 +66,10 @@ export interface DocumentoAdminSolicitud {
   monto_inicial: number | string;
   monto: number | string;
   comentario: string | null;
+  /** archivo adjunto al registrar la cuenta administrativa (factura / proforma) */
+  archivo?: string | null;
+  tipo_archivo?: string | null;
+  nombre_archivo?: string | null;
 }
 
 /** Expediente amarrado que devuelve el token de la solicitud (Bancos precarga el movimiento) */

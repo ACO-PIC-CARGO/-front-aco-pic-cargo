@@ -151,6 +151,8 @@ const porPagina = ref(smAndDown.value ? 25 : 10);
 const busqueda = ref("");
 
 interface Filtros {
+  /** parte del código del expediente */
+  expediente: string;
   estado: CodigoEstadoSolicitudCobro | null;
   id_cliente: number | null;
   id_cuentabancaria: number | null;
@@ -159,7 +161,7 @@ interface Filtros {
   // Histórico: "Cliente pagó" Sí / No (Sí = lo mismo que Pendiente de Pago)
   pendiente_pago: ("SI" | "NO")[];
 }
-const filtrosVacios = (): Filtros => ({ estado: null, id_cliente: null, id_cuentabancaria: null, desde: "", hasta: "", pendiente_pago: [] });
+const filtrosVacios = (): Filtros => ({ expediente: "", estado: null, id_cliente: null, id_cuentabancaria: null, desde: "", hasta: "", pendiente_pago: [] });
 const filtros = ref<Filtros>(filtrosVacios());
 const panelFiltros = ref(false);
 const borrador = ref<Filtros>(filtrosVacios());
@@ -186,16 +188,18 @@ const opcionesCliente = computed(() => opcionesDe("CLIENTE"));
 const opcionesCuenta = computed(() => opcionesDe("CUENTA"));
 const hayFiltros = computed(() => {
   const f = filtros.value;
-  return !!(f.estado || f.id_cliente || f.id_cuentabancaria || f.desde || f.hasta || pendientePagoDe(f) || busqueda.value.trim());
+  return !!(f.expediente.trim() || f.estado || f.id_cliente || f.id_cuentabancaria || f.desde || f.hasta || pendientePagoDe(f) || busqueda.value.trim());
 });
 
 const columna = (title: string, key: string) => ({ title, key, sortable: false, align: "center" as const });
+// al hacer scroll horizontal solo quedan fijas Expediente y Proveedor / Cliente (la fecha se va): ancho fijo para calcular su posición
+const fija = (title: string, key: string, width: number) => ({ ...columna(title, key), fixed: "start" as const, width, minWidth: width, maxWidth: width });
 const headers = computed(() => [
   // primera columna en Histórico: el pago del cliente ya está registrado en Bancos (ingreso)
   ...(esHistorico.value ? [columna("Registrado en banco", "registrado_banco")] : []),
   columna("Fecha de solicitud", "fechasolicitud"),
-  columna("Expediente", "expediente"),
-  columna("Cliente", "cliente"),
+  fija("Expediente", "expediente", 160),
+  fija("Cliente", "cliente", 170),
   columna("Monto", "monto"),
   columna("Banco", "banco"),
   columna("N° de cuenta / Código", "nrocuenta"),
@@ -217,6 +221,7 @@ function parametros(paginar: boolean) {
     tab: props.tab,
     search: busqueda.value.trim() || undefined,
     estado: esRechazadas.value ? undefined : f.estado || undefined,
+    expediente: f.expediente.trim() || undefined,
     id_cliente: f.id_cliente || undefined,
     id_cuentabancaria: f.id_cuentabancaria || undefined,
     pendiente_pago: pendientePagoDe(f),
@@ -910,6 +915,16 @@ function verVouchers(codigo: string) {
             class="mb-2"
             @click:clear="busqueda = ''"
           />
+          <v-text-field
+            v-model="borrador.expediente"
+            label="Expediente"
+            placeholder="Ej. 2026MBL01686 o 01686"
+            prepend-inner-icon="mdi-folder-search-outline"
+            variant="outlined"
+            density="compact"
+            clearable
+            @click:clear="borrador.expediente = ''"
+          />
           <v-select
             v-if="!esRechazadas"
             v-model="borrador.estado"
@@ -1190,6 +1205,21 @@ button.cobl__exp:hover {
 }
 .scb__tabla :deep(tbody tr:hover td) {
   background: #f8fbff;
+}
+/* columnas fijas: fondo propio (lo que pasa por debajo no se ve), títulos en dos líneas y sombra al borde */
+.scb__tabla :deep(tbody td.v-data-table-column--fixed) {
+  background: #fff;
+}
+.scb__tabla :deep(tbody tr:hover td.v-data-table-column--fixed) {
+  background: #f8fbff;
+}
+.scb__tabla :deep(thead th.v-data-table-column--fixed) {
+  z-index: 3;
+  white-space: normal;
+}
+.scb__tabla :deep(.v-data-table-column--last-fixed) {
+  border-right: 1px solid #dbe5f5 !important;
+  box-shadow: 6px 0 8px -6px rgba(30, 58, 138, 0.25);
 }
 /* celular: grupos por estado (como Solicitudes de Pago) */
 .scb-grupo + .scb-grupo {
