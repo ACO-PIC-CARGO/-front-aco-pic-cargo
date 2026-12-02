@@ -5,10 +5,8 @@ import Swal from "sweetalert2";
 import router from "@/router";
 import EditarPricing from "./EditarPricing.vue";
 import QuoteUpdateRequestSummary from "@/components/folderPricing/QuoteUpdateRequest/QuoteUpdateRequestSummary.vue";
-import { calendarDateLabel } from "@/components/HouseFile/houseTrackingFormat";
 import { usePricingStore } from "@/stores/pricing";
 import { pendingRequestedChanges, useQuoteUpdateRequestStore } from "@/stores/quoteUpdateRequest";
-import { notifySuccess } from "@/utils/request";
 
 // "Editar a la solicitud de Operaciones": la edición de siempre (EditarPricing) sobre la cotización del House,
 // con el resumen de lo pedido. Guardar registra una cotización nueva (ver NotasComponent → saveFromOperations).
@@ -54,14 +52,6 @@ onMounted(async () => {
 function onQuoteLoaded() {
   store.rememberLoadedQuote();
   summary.value = true;
-}
-
-// Aplica a la opción seleccionada la vigencia que pidió Operaciones (se guarda con "Guardar").
-function applyRequestedValidity() {
-  const date = detail.value?.date_end_operaciones;
-  if (!date) return;
-  pricingStore.opcionCostos.filter((option) => option.selected).forEach((option) => (option.date_end = date));
-  notifySuccess(`Vigencia al ${calendarDateLabel(date)}. Pulsa «Guardar» para registrar la cotización.`);
 }
 
 // Guarda todo: cotización nueva con lo editado, asociada al House (y Control de Gastos si cambió la carga o los costos).
@@ -113,45 +103,6 @@ async function save() {
       </v-btn>
     </Teleport>
 
-    <v-card
-      v-if="detail && ready"
-      variant="outlined"
-      color="primary"
-      class="ma-3 pa-3"
-    >
-      <div class="d-flex flex-wrap align-center ga-3">
-        <div class="validity-box validity-box--client">
-          <div class="validity-box__label">
-            Vigencia de la Cotización (Cliente)
-          </div>
-          <div class="validity-box__value">
-            {{ calendarDateLabel(detail.date_end_original) }}
-          </div>
-        </div>
-        <div class="validity-box validity-box--operations">
-          <div class="validity-box__label">
-            Vigencia para Operaciones
-          </div>
-          <div class="validity-box__value">
-            {{ calendarDateLabel(detail.date_end_operaciones) }}
-          </div>
-        </div>
-        <v-btn
-          color="primary"
-          variant="flat"
-          size="large"
-          prepend-icon="mdi-sync"
-          @click="applyRequestedValidity"
-        >
-          Actualizar vigencia para Operaciones
-        </v-btn>
-        <v-spacer />
-        <div class="text-body-small text-medium-emphasis">
-          Solicitud {{ detail.codigo }} · House {{ detail.code_house || "—" }}
-        </div>
-      </div>
-    </v-card>
-
     <EditarPricing
       v-if="detail && ready"
       :quote-id="detail.id_quote"
@@ -166,29 +117,3 @@ async function save() {
     />
   </div>
 </template>
-
-<style scoped>
-.validity-box {
-  min-width: 220px;
-  padding: 8px 16px;
-  border-radius: 6px;
-}
-
-.validity-box--client {
-  background: #eef1f5;
-}
-
-.validity-box--operations {
-  background: #e8f1fb;
-}
-
-.validity-box__label {
-  font-size: 12px;
-  color: #4a5263;
-}
-
-.validity-box__value {
-  font-size: 20px;
-  font-weight: 700;
-}
-</style>

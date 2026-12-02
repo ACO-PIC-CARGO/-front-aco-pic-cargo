@@ -206,12 +206,13 @@ const solicitudesMaster = useSolicitudesMasterStore();
 const { can } = usePermissions();
 const puedeConfirmarCobro = computed(() => can("ingresosPendientesConfirmar", "MODIFICAR") || can("listControlGastos", "MODIFICAR"));
 const mastersCobro = computed(() =>
-  [...new Set(props.items.filter((s) => !s.multiexpedienteflag && Number(s.id_master) > 0).map((s) => Number(s.id_master)))].join(","));
+  [...new Set(props.items.filter((s) => s.pago_instructivoflag && !s.multiexpedienteflag && Number(s.id_master) > 0).map((s) => Number(s.id_master)))].join(","));
 watch(mastersCobro, (ids) => {
   ids.split(",").filter(Boolean).forEach((id) => void solicitudesMaster.asegurarCobros(Number(id)));
 }, { immediate: true });
+// solo las solicitudes que vienen del instructivo (pago al proveedor de Pricing) muestran el pago del cliente
 const cobrosDe = (s: SolicitudPagoMovilItem) =>
-  s.multiexpedienteflag || !s.id_master
+  !s.pago_instructivoflag || s.multiexpedienteflag || !s.id_master
     ? []
     : (solicitudesMaster.cobros[Number(s.id_master)] ?? []).filter((c) => !["ELIMINADA", "RECHAZADA", "BORRADOR"].includes(c.codigo_estado));
 // la solicitud de cobro a mostrar: la pendiente por confirmar primero, luego la que tiene voucher
