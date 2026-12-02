@@ -1006,7 +1006,7 @@ function verVouchers(codigo: string) {
     <SolicitudCobroVerDialog
       v-model="dialogVouchers"
       :codigo="codigoVouchers"
-      tab-inicial="voucher"
+      solo-archivos
     />
   </div>
 </template>

@@ -938,7 +938,7 @@ function cobroConfirmado() {
     <SolicitudCobroVerDialog
       v-model="dialogPagoCliente"
       :codigo="codigoPagoCliente"
-      tab-inicial="voucher"
+      solo-archivos
     />
     <ConfirmarCobroDialog
       v-model="dialogConfirmarCobro"

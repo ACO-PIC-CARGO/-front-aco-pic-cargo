@@ -1,20 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { onMounted, ref } from "vue";
 import QuoteUpdateRequestDialog from "./QuoteUpdateRequestDialog.vue";
-import { QUOTE_EXPIRY_MARGIN_DAYS } from "./stepValidation";
 import { useQuoteUpdateRequestStore } from "@/stores/quoteUpdateRequest";
 import type { QuoteUpdateHouseState } from "@/types/quoteUpdateRequest";
 
-// "Solicitar Actualización a Pricing": shown while the house's rate is expired or expires within 5 days.
+// "Solicitar Actualización a Pricing": available whenever the house has a Pricing quote (no date rule).
 const props = defineProps<{ houseId: number }>();
 
 const store = useQuoteUpdateRequestStore();
 const state = ref<QuoteUpdateHouseState | null>(null);
 const dialog = ref(false);
-
-const expiring = computed(
-  () => state.value?.dias_para_vencer !== null && state.value?.dias_para_vencer !== undefined && state.value.dias_para_vencer <= QUOTE_EXPIRY_MARGIN_DAYS,
-);
 
 async function load() {
   state.value = (await store.houseState(props.houseId)).state;
@@ -34,7 +29,7 @@ onMounted(load);
     >
       Actualización solicitada · {{ state.codigo_request }}
     </v-chip>
-    <template v-else-if="expiring">
+    <template v-else-if="state.id_quote">
       <v-tooltip
         :disabled="state.puede_solicitar"
         :text="state.motivo ?? ''"

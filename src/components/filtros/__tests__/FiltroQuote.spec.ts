@@ -67,7 +67,7 @@ test("the deleted quotes filter lists only deleted quotes, and clearing the filt
 });
 
 test("executive and pricing filters reuse the executives loaded by the list panel without fetching again", async () => {
-  const executives = [{ id_branch: 1, id_entitie: 91, status: 1, name: "ANA PEREZ" }];
+  const executives = [{ id: 91, nombrecompleto: "ANA PEREZ" }];
   await mountFiltroQuote();
   usePricingStore().listEjecutivo = executives;
   await flushPromises();
@@ -76,8 +76,8 @@ test("executive and pricing filters reuse the executives loaded by the list pane
   for (const label of ["Ejecutivo.", "Pricing."]) {
     const filter = filters.find((item) => item.props("label") === label);
     expect(filter?.props("items")).toEqual(executives);
-    expect(filter?.props("itemTitle")).toBe("name");
-    expect(filter?.props("itemValue")).toBe("id_entitie");
+    expect(filter?.props("itemTitle")).toBe("nombrecompleto");
+    expect(filter?.props("itemValue")).toBe("id");
   }
   for (const endpoint of ["cargar_ejecutivo", "cargar_trabajadores", "get_personal_pricing", "getModulesEntities"]) {
     expect(httpMock.mock.calls.some(([config]) => String(config.url).startsWith(URL_MAIN + endpoint))).toBe(false);

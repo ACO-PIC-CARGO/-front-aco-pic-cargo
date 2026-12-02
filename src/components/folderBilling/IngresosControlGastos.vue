@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 import ExpedienteVarios from "@/components/folderRequests/ExpedienteVarios.vue";
 import { avisarOrigenSolicitud } from "@/utils/solicitudOrigen";
-import { reversarCotizacion } from "@/utils/reversarCotizacion";
+import { reversarCotizacion, reversarPagoAdicional } from "@/utils/reversarCotizacion";
 import SolicitudOrigenNota from "@/components/comun/SolicitudOrigenNota.vue";
 import { useDisplay } from "vuetify";
 import { useRoute, useRouter } from "vue-router";
@@ -319,6 +319,32 @@ const warnIfRefused = (response: ApiResponse) => {
 const masterHouses = computed(
   () => componentProps.master_houses as unknown as HouseIngreso[]
 );
+// "Nuevo Pago" del instructivo (2.º, 3.º…) por house y correlativo: su reversión es solo de ese correlativo
+interface PagoAdicionalCorrelativo { id_house: number; id_correlativo: number; numero: number; correlativo: string }
+const pagosAdicionales = ref(new Map<string, PagoAdicionalCorrelativo>());
+const clavePago = (idHouse: unknown, idCorrelativo: unknown) => `${Number(idHouse)}-${Number(idCorrelativo)}`;
+async function cargarPagosAdicionales() {
+  // el nuevo pago nunca va en el correlativo 0001: solo se consultan las cotizaciones con más correlativos
+  const quotes = [...new Set((masterHouses.value ?? [])
+    .filter((h) => Number(h.id_correlativo) > 1)
+    .map((h) => Number(h.id_quote))
+    .filter((id) => id > 0))];
+  const mapa = new Map<string, PagoAdicionalCorrelativo>();
+  await Promise.all(
+    quotes.map(async (idQuote) => {
+      const res = await request<PagoAdicionalCorrelativo>({
+        method: "get",
+        url: import.meta.env.VITE_URL_MAIN + "quote_pagos_adicionales",
+        params: { id_quote: idQuote },
+      });
+      if (!res.estadoflag) return;
+      res.data.forEach((p) => mapa.set(clavePago(p.id_house, p.id_correlativo), p));
+    })
+  );
+  pagosAdicionales.value = mapa;
+}
+const pagoAdicionalDe = (h: HouseIngreso) => pagosAdicionales.value.get(clavePago(h.id_house, h.id_correlativo));
+watch(masterHouses, () => void cargarPagosAdicionales(), { immediate: true });
 const datosManuales = undefined as unknown as Record<string, unknown>;
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 let ingreso: object | undefined;
@@ -373,8 +399,12 @@ function continueStep2() {
   firstCompleteProforma.value = true;
 }
 async function reversar(houseIngreso: HouseIngreso) {
-  if (!(await reversarCotizacion(houseIngreso.id_quote, houseIngreso.quote)))
-    return;
+  // correlativo de un nuevo pago del instructivo: solo ese correlativo
+  const pago = pagoAdicionalDe(houseIngreso);
+  const hecho = pago
+    ? await reversarPagoAdicional(pago)
+    : await reversarCotizacion(houseIngreso.id_quote, houseIngreso.quote);
+  if (!hecho) return;
   await controlGastosStore.getListControlGastosHouses(
     route.params.id as string
   );
@@ -1961,7 +1991,7 @@ watch(
                     "
                     @click="reversar(houseIngreso)"
                   >
-                    Reversar aprobación
+                    {{ pagoAdicionalDe(houseIngreso) ? `Reversar Pago N° ${pagoAdicionalDe(houseIngreso)!.numero}` : "Reversar aprobación" }}
                   </v-btn>
 
                   <v-btn
@@ -2137,7 +2167,7 @@ watch(
                       <button
                         type="button"
                         class="cobreq__info"
-                        title="Ver solicitud de cobro"
+                        title="Confirmación de ingreso (archivos del cliente)"
                         @click="
                           verSolicitud(solicitudCobroEnviada(houseIngreso)!)
                         "
@@ -2216,8 +2246,8 @@ watch(
                           size="x-small"
                           variant="text"
                           color="blue"
-                          title="Ver solicitud de cobro"
-                          aria-label="Ver solicitud de cobro"
+                          title="Confirmación de ingreso (archivos del cliente)"
+                          aria-label="Confirmación de ingreso"
                           @click="
                             verSolicitud(solicitudCobroEnviada(houseIngreso)!)
                           "
@@ -3869,7 +3899,12 @@ watch(
       :entidad="entidadCobroReporteVer"
       :solicitud="solicitudCobroReporteVer"
     />
-    <SolicitudCobroVerDialog v-model="dialogVer" :codigo="codigoVer" />
+    <!-- Ingresos: "Confirmación de ingreso", solo los archivos cargados (sin el formato de solicitud de cobro) -->
+    <SolicitudCobroVerDialog
+      v-model="dialogVer"
+      :codigo="codigoVer"
+      solo-archivos
+    />
     <CargarPagoClienteDialog
       v-model="dialogPagoCliente"
       :destino="destinoPagoCliente"

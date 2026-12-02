@@ -47,7 +47,8 @@ interface SolicitudCobroDetalle {
 }
 
 // tabInicial: pestaña con la que abre (el ojo del soporte del cliente abre en "voucher" con todos sus archivos)
-const props = defineProps<{ codigo: string | null; tabInicial?: "solicitud" | "voucher" }>();
+// soloArchivos: "Confirmación de ingreso" en Ingresos: solo los archivos cargados del pago del cliente (sin el formato de solicitud)
+const props = defineProps<{ codigo: string | null; tabInicial?: "solicitud" | "voucher"; soloArchivos?: boolean }>();
 const abierto = defineModel<boolean>({ default: false });
 const { smAndDown } = useDisplay();
 
@@ -85,7 +86,7 @@ const enMoneda = (c: ConceptoSolicitudCobro) => conceptoEnMoneda(c, detalle.valu
 
 watch(abierto, async (valor) => {
   if (!valor || !props.codigo) return;
-  tab.value = props.tabInicial ?? "solicitud";
+  tab.value = props.soloArchivos ? "voucher" : props.tabInicial ?? "solicitud";
   indiceVoucher.value = 0;
   detalle.value = null;
   error.value = "";
@@ -144,7 +145,7 @@ const autorizaciones = computed(() => [
           </v-icon>
         </div>
         <div class="vercob__titles">
-          <h3>SOLICITUD DE COBRO</h3>
+          <h3>{{ soloArchivos ? "CONFIRMACIÓN DE INGRESO" : "SOLICITUD DE COBRO" }}</h3>
           <span v-if="detalle">{{ detalle.expediente }}{{ detalle.correlativo ? ` - Corr. ${detalle.correlativo}` : "" }}</span>
         </div>
         <v-btn
@@ -157,6 +158,7 @@ const autorizaciones = computed(() => [
       </div>
 
       <v-tabs
+        v-if="!soloArchivos"
         v-model="tab"
         color="primary"
         density="compact"
@@ -348,6 +350,14 @@ const autorizaciones = computed(() => [
             </v-tabs-window-item>
 
             <v-tabs-window-item value="voucher">
+              <v-alert
+                v-if="!vouchers.length"
+                type="info"
+                variant="tonal"
+                density="compact"
+              >
+                El cliente aún no tiene archivos cargados.
+              </v-alert>
               <div
                 v-if="vouchers.length > 1"
                 class="vercob__files"
@@ -367,7 +377,10 @@ const autorizaciones = computed(() => [
                   <span class="text-truncate">{{ archivo.nombre || `Archivo ${indice + 1}` }}</span>
                 </button>
               </div>
-              <div class="vercob__voucher-bar">
+              <div
+                v-if="vouchers.length"
+                class="vercob__voucher-bar"
+              >
                 <span class="text-truncate">{{ voucherActual?.nombre || "Voucher" }}</span>
                 <v-btn
                   size="small"
@@ -380,14 +393,14 @@ const autorizaciones = computed(() => [
                 </v-btn>
               </div>
               <iframe
-                v-if="esPdf"
+                v-if="vouchers.length && esPdf"
                 :key="voucherActual?.ruta"
                 :src="voucherActual?.ruta || undefined"
                 class="vercob__pdf"
                 title="Voucher del cliente"
               />
               <img
-                v-else
+                v-else-if="vouchers.length"
                 :src="voucherActual?.ruta || undefined"
                 class="vercob__img"
                 alt="Voucher del cliente"
