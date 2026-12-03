@@ -9,7 +9,6 @@ const cargo = (fields: Partial<QuoteCargo> = {}): QuoteCargo => ({
   packages: 2,
   weight_kg: 500,
   volume_m3: 4,
-  tariff_lines: 3,
   fob: 10000,
   freight: 1000,
   insurance: 50,
@@ -19,7 +18,7 @@ const multipliers: QuoteMultiplier[] = [
   { code: "1", name: "EMBARQUE", id_shipment: FCL, id_container: null, valor: 2 },
   { code: "7", name: "20 ST CONTENEDOR", id_shipment: FCL, id_container: 1, valor: 1 },
 ];
-const byMultiplier = (code: string) => ({ basis: "MULTIPLIER" as const, multiplier_code: code, included_lines: null, quantity: null });
+const byMultiplier = (code: string) => ({ multiplier_code: code });
 
 describe("quantityFor on a multiplier", () => {
   test.each([
@@ -53,17 +52,5 @@ describe("quantityFor on a multiplier", () => {
   test("a container-coded multiplier counts that container type only", () => {
     expect(quantityFor(byMultiplier("7"), cargo({ containers: [{ container_id: 1, quantity: "3" }] }), multipliers, FCL)).toBe(3);
     expect(quantityFor(byMultiplier("7"), cargo({ containers: [{ container_id: 4, quantity: 2 }] }), multipliers, FCL)).toBe(0);
-  });
-});
-
-describe("quantityFor on the other bases", () => {
-  test("QUANTITY uses the typed quantity", () => {
-    expect(quantityFor({ basis: "QUANTITY", multiplier_code: null, included_lines: null, quantity: "2.5" }, cargo(), [], LCL)).toBe(2.5);
-  });
-
-  test("TARIFF_LINE charges the lines above the included ones, never below 0", () => {
-    const tariff = (included: number) => ({ basis: "TARIFF_LINE" as const, multiplier_code: null, included_lines: included, quantity: null });
-    expect(quantityFor(tariff(1), cargo(), [], LCL)).toBe(2);
-    expect(quantityFor(tariff(5), cargo(), [], LCL)).toBe(0);
   });
 });

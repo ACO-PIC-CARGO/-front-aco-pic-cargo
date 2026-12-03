@@ -42,17 +42,16 @@ const IGV = tax({
 });
 
 const candidate = (fields: Partial<CostCandidate> = {}): CostCandidate => ({
-  id: "100", service_id: "1", service: "Despacho", service_position: 1, concept: "Honorario", billing_nature: "AGENT_FEE",
-  provider_id: null, provider: null, basis: "QUANTITY", multiplier_code: null, quantity_unit: "trámite", default_quantity: "1",
-  included_lines: null, cost: "0", sale: "1000", minimum: "0", use_minimum: false, preloaded: true, tax_ids: ["1", "2"],
+  id: "100", service_id: "1", service: "Despacho", service_position: 1, concept: "Honorario", provider_id: null, provider: null,
+  multiplier_code: "1", price: "1000", minimum: "0", use_minimum: false,
   ...fields,
 });
 
-const cargo: QuoteCargo = { containers: [], packages: 2, weight_kg: 500, volume_m3: 4, tariff_lines: 1, fob: 10000, freight: 1000, insurance: 50 };
+const cargo: QuoteCargo = { containers: [], packages: 2, weight_kg: 500, volume_m3: 4, fob: 10000, freight: 1000, insurance: 50 };
 const context: LineContext = { cargo, multipliers: [], shipmentId: 3 };
 
 const manualLine = (serviceId: string): QuoteLine => ({
-  ...lineFromCandidate(candidate({ service_id: serviceId, concept: "Manual", tax_ids: [] })),
+  ...lineFromCandidate(candidate({ service_id: serviceId, concept: "Manual" })),
   predefined_cost_id: null,
 });
 const optionWith = (lines: QuoteLine[]): QuoteOption => ({ ...newOption(1, TODAY), lines });
@@ -73,10 +72,12 @@ describe("sideTotal", () => {
 });
 
 describe("lineFromCandidate", () => {
-  test("copies the cost and brings no taxes, even the ones the catalog still assigns to it", () => {
-    const line = lineFromCandidate(candidate({ tax_ids: ["1", "2"] }));
+  test("starts the cost and the sale at the catalog price, keeps its multiplier and brings no taxes", () => {
+    const line = lineFromCandidate(candidate({ price: "120.50", multiplier_code: "13" }));
 
-    expect(line).toMatchObject({ predefined_cost_id: "100", concept: "Honorario", quantity: "1", unit_sale: "1000" });
+    expect(line).toMatchObject({
+      predefined_cost_id: "100", concept: "Honorario", multiplier_code: "13", unit_cost: "120.50", unit_sale: "120.50",
+    });
     expect(line.taxes).toEqual([]);
   });
 });
@@ -84,13 +85,13 @@ describe("lineFromCandidate", () => {
 describe("servicesFromCandidates", () => {
   const candidates = [
     candidate(),
-    candidate({ id: "101", service_id: "2", service: "Almacén", service_position: 2, preloaded: false }),
+    candidate({ id: "101", service_id: "2", service: "Almacén", service_position: 2 }),
   ];
 
-  test("a service starts checked only when it has preloaded costs", () => {
+  test("every service with costs on the route starts checked, as Pricing loads all of them", () => {
     expect(servicesFromCandidates(candidates, [], []).map((service) => [service.name, service.included])).toEqual([
       ["Despacho", true],
-      ["Almacén", false],
+      ["Almacén", true],
     ]);
   });
 
@@ -106,7 +107,7 @@ describe("servicesFromCandidates", () => {
 
     expect(services.map((service) => [service.name, service.included])).toEqual([
       ["Despacho", false],
-      ["Almacén", false],
+      ["Almacén", true],
       ["Manual", true],
     ]);
   });
@@ -164,7 +165,7 @@ describe("withoutOption", () => {
 describe("options", () => {
   const candidates = [
     candidate({ concept: "A" }),
-    candidate({ id: "101", concept: "B opcional", preloaded: false }),
+    candidate({ id: "101", concept: "B" }),
     candidate({ id: "102", service_id: "2", concept: "C", service: "Almacén" }),
   ];
   const services: QuoteService[] = [
@@ -172,10 +173,10 @@ describe("options", () => {
     { service_id: "2", name: "Almacén", position: 2, included: false },
   ];
 
-  test("the first option loads the preloaded costs of checked services and the goods taxes, valid 7 days with 35 transit days", () => {
+  test("the first option loads every cost of the checked services and the goods taxes, valid 7 days with 35 transit days", () => {
     const option = firstOption(candidates, services, [IGV], TODAY);
 
-    expect(concepts(option)).toEqual(["A"]);
+    expect(concepts(option)).toEqual(["A", "B"]);
     expect(option.goods_taxes.map((item) => item.definition.code)).toEqual(["IGV"]);
     expect(option).toMatchObject({ number: 1, valid_until: "2026-12-04", transit_days: 35, selected: true });
   });
@@ -198,8 +199,8 @@ describe("options", () => {
     const again = toggleService(on, "1", true, candidates);
 
     expect(off[0]!.lines.map((line) => String(line.service_id))).toEqual(["2"]);
-    expect(concepts(on[0]!)).toEqual(["Manual", "A"]);
-    expect(concepts(again[0]!)).toEqual(["Manual", "A"]);
+    expect(concepts(on[0]!)).toEqual(["Manual", "A", "B"]);
+    expect(concepts(again[0]!)).toEqual(["Manual", "A", "B"]);
   });
 
   test("a route reload replaces catalog lines and goods taxes and keeps manual ones", () => {
@@ -226,27 +227,23 @@ describe("optionSections", () => {
     { service_id: "3", name: "Desmarcado", position: 3, included: false },
   ];
   const candidates = [
-    candidate({ id: "100", cost: "40", sale: "100" }),
-    candidate({ id: "101", concept: "Opcional", preloaded: false }),
-    candidate({ id: "102", concept: "Opcional ya agregado", preloaded: false }),
-    candidate({ id: "103", service_id: "3", preloaded: false }),
+    candidate({ id: "100", price: "40" }),
+    candidate({ id: "102", concept: "Ya agregado" }),
   ];
 
-  test("one section per checked service with its lines, totals and the optional concepts still to add", () => {
+  test("one section per checked service with its lines and totals", () => {
     const option = optionWith([
       lineFromCandidate(candidates[0]!),
       { ...manualLine("1"), unit_cost: 5, unit_sale: 7.5 },
-      { ...lineFromCandidate(candidates[2]!), unit_cost: 0, unit_sale: 0 },
+      { ...lineFromCandidate(candidates[1]!), unit_cost: 0, unit_sale: 0 },
     ]);
 
     const sections = optionSections(option, services, candidates, context);
 
     expect(sections.map(({ service, lines, cost, sale }) => [service.name, lines.length, cost, sale])).toEqual([
-      ["Despacho", 3, 45, 107.5],
+      ["Despacho", 3, 45, 47.5],
       ["Almacén", 0, 0, 0],
     ]);
-    expect(sections[0]!.optional.map((item) => item.concept)).toEqual(["Opcional"]);
-    expect(sections[1]!.optional).toEqual([]);
   });
 });
 
@@ -267,9 +264,9 @@ describe("totals", () => {
     const option: QuoteOption = { ...optionWith([savedBefore]), goods_taxes: firstOption([], [], [IGV], TODAY).goods_taxes };
 
     expect(optionTotals(option, context)).toEqual({
-      cost: 0,
+      cost: 1000,
       sale: 1000,
-      profit: 1000,
+      profit: 0,
       conceptTaxes: 60,
       goodsTaxes: 1768,
       total: 2828,
@@ -296,14 +293,10 @@ describe("lineFromForm", () => {
     expect(line.predefined_cost_id).toBe("100");
   });
 
-  test("only the chosen basis keeps its fields", () => {
-    const line = lineFromForm(
-      { ...lineFormFrom(lineFromCandidate(candidate())), basis: "MULTIPLIER", multiplier_code: "2", quantity_unit: "hora" },
-      null,
-      null,
-    );
+  test("a cost typed by hand is charged by the multiplier chosen in its dialog", () => {
+    const line = lineFromForm({ ...lineFormFrom(lineFromCandidate(candidate())), multiplier_code: "2" }, null, null);
 
-    expect(line).toMatchObject({ basis: "MULTIPLIER", multiplier_code: "2", quantity_unit: null, quantity: null, included_lines: null });
+    expect(line).toMatchObject({ predefined_cost_id: null, multiplier_code: "2" });
   });
 });
 

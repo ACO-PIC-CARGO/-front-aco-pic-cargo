@@ -27,7 +27,6 @@ const taxFromSaved = ({ base_amount, amount, formula, ...tax }: SavedTax): Quote
 const lineFromSaved = ({ quantity, cost_total, sale_total, taxes, ...line }: SavedLine): QuoteLine => ({
   ...line,
   key: newKey("l"),
-  quantity: line.basis === "QUANTITY" ? quantity : null,
   taxes: taxes.map(taxFromSaved),
   saved: { quantity, cost_total, sale_total },
 });
@@ -69,7 +68,6 @@ export const stateFromSaved = (quote: SavedQuote): QuoteState => {
       packages: quote.packages,
       weight_kg: quote.weight_kg,
       volume_m3: quote.volume_m3,
-      tariff_lines: quote.tariff_lines,
       fob: quote.fob,
       freight: quote.freight,
       insurance: quote.insurance,
@@ -101,7 +99,7 @@ export const servicesOnRoute = (saved: QuoteService[], candidates: CostCandidate
     const offered = candidates.filter((candidate) => String(candidate.service_id) === String(service.service_id));
     return {
       ...service,
-      by_user: service.included !== offered.some((candidate) => candidate.preloaded),
+      by_user: service.included !== offered.length > 0,
       added: offered.length === 0,
     };
   });

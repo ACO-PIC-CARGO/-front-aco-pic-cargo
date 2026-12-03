@@ -15,9 +15,8 @@ vi.mock("@/api/http", () => ({ default: vi.fn() }));
 vi.mock("sweetalert2", () => ({ default: { fire: vi.fn() } }));
 
 const CANDIDATE: CostCandidate = {
-  id: "100", service_id: "1", service: "Despacho", service_position: 1, concept: "A", billing_nature: "AGENT_FEE",
-  provider_id: null, provider: null, basis: "QUANTITY", multiplier_code: null, quantity_unit: "trámite", default_quantity: "1",
-  included_lines: null, cost: "0", sale: "1000", minimum: "0", use_minimum: false, preloaded: true, tax_ids: [],
+  id: "100", service_id: "1", service: "Despacho", service_position: 1, concept: "A",
+  provider_id: null, provider: null, multiplier_code: "1", price: "1000", minimum: "0", use_minimum: false,
 };
 
 let wrapper: VueWrapper | undefined;

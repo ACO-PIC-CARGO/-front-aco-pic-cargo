@@ -1,4 +1,3 @@
-import type { ChargeBasis } from "@/types/aduanaCatalog";
 import type { Amount, Id, QuoteCargo, QuoteMultiplier } from "@/types/aduanaQuote";
 
 export const toNumber = (value: Amount | undefined) => {
@@ -16,10 +15,7 @@ export const PERCENT_CODES = ["5", "13", "14", "15"];
 const VOLUMETRIC_FACTOR = 166.66;
 
 export interface QuantityBasis {
-  basis: ChargeBasis;
   multiplier_code: string | null;
-  included_lines: number | null;
-  quantity: Amount;
 }
 
 export const multiplierFor = (multipliers: QuoteMultiplier[], code: string, shipmentId: Id | null) =>
@@ -27,9 +23,6 @@ export const multiplierFor = (multipliers: QuoteMultiplier[], code: string, ship
 
 /** How many times a line's price is charged, mirroring Pricing's calcularFac and calcularValor. */
 export function quantityFor(line: QuantityBasis, cargo: QuoteCargo, multipliers: QuoteMultiplier[], shipmentId: Id | null): number {
-  if (line.basis === "QUANTITY") return toNumber(line.quantity);
-  if (line.basis === "TARIFF_LINE") return Math.max(toNumber(cargo.tariff_lines) - toNumber(line.included_lines), 0);
-
   const code = String(line.multiplier_code ?? "");
   const multiplier = multiplierFor(multipliers, code, shipmentId);
   if (multiplier && multiplier.id_container !== null) {

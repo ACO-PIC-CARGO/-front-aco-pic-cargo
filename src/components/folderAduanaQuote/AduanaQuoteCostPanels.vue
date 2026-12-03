@@ -3,11 +3,11 @@ import { computed, shallowRef } from "vue";
 import { storeToRefs } from "pinia";
 import { amountRule } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
-import type { CostCandidate, QuoteLine } from "@/types/aduanaQuote";
+import type { QuoteLine } from "@/types/aduanaQuote";
 import { currencyFormat } from "@/utils/cotizacion";
 import AduanaChargeSelect from "./AduanaChargeSelect.vue";
 import AduanaProviderField from "./AduanaProviderField.vue";
-import { chargeChoiceOf, isPercentCharge, withCharge } from "./aduanaQuoteCharge";
+import { isPercentCharge } from "./aduanaQuoteCharge";
 import { lineTotals, type OptionSection } from "./aduanaQuoteLines";
 import { toNumber } from "./aduanaQuoteQuantity";
 
@@ -17,7 +17,6 @@ const emit = defineEmits<{
   create: [];
   edit: [line: QuoteLine];
   remove: [line: QuoteLine];
-  addOptional: [candidate: CostCandidate];
   reviewed: [];
 }>();
 
@@ -40,7 +39,6 @@ function showNext() {
 }
 
 const totalsOf = (line: QuoteLine) => lineTotals(line, store.context);
-const changeCharge = (line: QuoteLine, choice: string | null) => choice && Object.assign(line, withCharge(line, choice));
 </script>
 
 <template>
@@ -158,24 +156,12 @@ const changeCharge = (line: QuoteLine, choice: string | null) => choice && Objec
                 </td>
                 <td class="cost-panel__charge">
                   <AduanaChargeSelect
-                    :model-value="chargeChoiceOf(line)"
+                    v-model="line.multiplier_code"
                     aria-label="Multiplicador"
-                    @update:model-value="changeCharge(line, $event)"
                   />
                 </td>
                 <td class="cost-panel__amount text-end">
-                  <v-text-field
-                    v-if="line.basis === 'QUANTITY'"
-                    v-model="line.quantity"
-                    density="compact"
-                    type="number"
-                    min="0"
-                    step="any"
-                    aria-label="Cantidad"
-                    :title="line.quantity_unit ?? ''"
-                    :rules="priceRules"
-                  />
-                  <span v-else>{{ totalsOf(line).quantity }}</span>
+                  {{ totalsOf(line).quantity }}
                 </td>
                 <td class="cost-panel__amount">
                   <v-text-field
@@ -202,28 +188,6 @@ const changeCharge = (line: QuoteLine, choice: string | null) => choice && Objec
               </tr>
             </tbody>
           </v-table>
-          <v-menu v-if="section.optional.length">
-            <template #activator="{ props: menu }">
-              <v-btn
-                v-bind="menu"
-                class="ma-1"
-                size="small"
-                variant="text"
-                color="primary"
-                prepend-icon="mdi-plus"
-              >
-                Agregar concepto del catálogo
-              </v-btn>
-            </template>
-            <v-list density="compact">
-              <v-list-item
-                v-for="candidate in section.optional"
-                :key="String(candidate.id)"
-                :title="candidate.concept"
-                @click="emit('addOptional', candidate)"
-              />
-            </v-list>
-          </v-menu>
         </v-expansion-panel-text>
       </v-expansion-panel>
     </v-expansion-panels>

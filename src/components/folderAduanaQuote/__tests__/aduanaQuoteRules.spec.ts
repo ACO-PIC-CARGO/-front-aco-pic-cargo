@@ -5,12 +5,11 @@ import type { QuoteCargo, QuoteHeader, QuoteLine, QuoteOption } from "@/types/ad
 
 const TODAY = "2026-11-27";
 const cargo = (fields: Partial<QuoteCargo> = {}): QuoteCargo => ({
-  containers: [], packages: 1, weight_kg: 10, volume_m3: 1, tariff_lines: 1, fob: null, freight: null, insurance: null, ...fields,
+  containers: [], packages: 1, weight_kg: 10, volume_m3: 1, fob: null, freight: null, insurance: null, ...fields,
 });
 const line = (fields: Partial<QuoteLine> = {}): QuoteLine => ({
-  key: "l1", service_id: 1, predefined_cost_id: null, concept: "Honorario", billing_nature: "AGENT_FEE", provider_id: null,
-  provider: null, basis: "QUANTITY", multiplier_code: null, quantity_unit: "trámite", included_lines: null, quantity: 1,
-  unit_cost: 0, unit_sale: 150, minimum: 0, use_minimum: false, taxes: [], ...fields,
+  key: "l1", service_id: 1, predefined_cost_id: null, concept: "Honorario", provider_id: null, provider: null,
+  multiplier_code: "1", unit_cost: 0, unit_sale: 150, minimum: 0, use_minimum: false, taxes: [], ...fields,
 });
 const option = (fields: Partial<QuoteOption> = {}): QuoteOption => ({ ...newOption(1, TODAY), lines: [line()], ...fields });
 const goods = manualTax({ name: "IVA importación", effect: "ADD", calc: "PERCENT", rate: 16, amount: null, components: ["FOB"] }, "GOODS", 1);
@@ -21,7 +20,7 @@ describe("completeProblem", () => {
     [[option(), option({ number: 2, lines: [] })], "Agrega al menos un costo a la opción 2 antes de guardar la cotización."],
     [[option(), option({ number: 2, valid_until: "2026-11-26" })], "La vigencia de la opción 2 ya pasó. Elige una fecha desde hoy."],
     [[option({ goods_taxes: [goods] })], "Escribe el FOB, el flete y el seguro: los necesita IVA importación."],
-    [[option({ lines: [line({ concept: "Comisión", basis: "MULTIPLIER", multiplier_code: "15" })] })], "Escribe el FOB, el flete y el seguro: los necesita Comisión."],
+    [[option({ lines: [line({ concept: "Comisión", multiplier_code: "15" })] })], "Escribe el FOB, el flete y el seguro: los necesita Comisión."],
   ])("%#: refuses with the matching message", (options, message) => {
     expect(completeProblem(options, cargo(), TODAY)).toBe(message);
   });
@@ -84,7 +83,7 @@ describe("cargoProblem", () => {
 });
 
 describe("routeKeyOf", () => {
-  const header = { modality_id: 1, shipment_id: 2, port_origin_id: 10, port_destination_id: 20, regime_id: "5" } as QuoteHeader;
+  const header = { modality_id: 1, shipment_id: 2, incoterm_id: 9, port_origin_id: 10, port_destination_id: 20, regime_id: "5" } as QuoteHeader;
 
   test("container quantities never change the route; container types do, on FCL only", () => {
     const two = cargo({ containers: [{ container_id: 1, quantity: 2 }] });
@@ -94,6 +93,14 @@ describe("routeKeyOf", () => {
     expect(routeKeyOf(header, two, true)).toBe(routeKeyOf(header, five, true));
     expect(routeKeyOf(header, two, true)).not.toBe(routeKeyOf(header, other, true));
     expect(routeKeyOf(header, two, false)).toBe(routeKeyOf(header, other, false));
-    expect(routeKeyOf(header, two, true)).not.toBe(routeKeyOf({ ...header, regime_id: 6 }, two, true));
+  });
+
+  test("the incoterm picks the costs, as in Pricing; ports and regime no longer do", () => {
+    const route = cargo();
+
+    expect(routeKeyOf(header, route, false)).not.toBe(routeKeyOf({ ...header, incoterm_id: 10 }, route, false));
+    expect(routeKeyOf(header, route, false)).toBe(
+      routeKeyOf({ ...header, port_origin_id: 11, port_destination_id: 21, regime_id: 6 }, route, false),
+    );
   });
 });

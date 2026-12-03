@@ -21,7 +21,7 @@ describe("stateFromSaved", () => {
     expect(payload).toMatchObject({
       status_id: 3, priority_id: 4, marketing_id: 1, client_id: 7, seller_id: null, pricing_user_id: 9, modality_id: 1,
       shipment_id: 2, shipment_subtype_id: 5, incoterm_id: 6, regime_id: 8, port_origin_id: 10, port_destination_id: 20,
-      packages: 3, weight_kg: 120.5, volume_m3: 1.5, tariff_lines: 2, dangerous_goods: null, goods_description: "Repuestos",
+      packages: 3, weight_kg: 120.5, volume_m3: 1.5, dangerous_goods: null, goods_description: "Repuestos",
       fob: 1000, freight: null, insurance: null, supplier_name: null, notes: saved.notes,
     });
     expect(saved.options).toMatchObject(payload.options);
@@ -76,24 +76,23 @@ describe("withLiveAmounts", () => {
 
 describe("servicesOnRoute", () => {
   const service = (id: number, name: string, included: boolean): QuoteService => ({ service_id: id, name, position: id, included });
-  const candidate = (id: string, name: string, preloaded: boolean): CostCandidate => ({
-    id: `c${id}`, service_id: id, service: name, service_position: Number(id), concept: name, billing_nature: "AGENT_FEE",
-    provider_id: null, provider: null, basis: "QUANTITY", multiplier_code: null, quantity_unit: "trámite", default_quantity: "1",
-    included_lines: null, cost: "0", sale: "10", minimum: "0", use_minimum: false, preloaded, tax_ids: [],
+  const candidate = (id: string, name: string): CostCandidate => ({
+    id: `c${id}`, service_id: id, service: name, service_position: Number(id), concept: name, provider_id: null, provider: null,
+    multiplier_code: "1", price: "10", minimum: "0", use_minimum: false,
   });
   const flags = (services: QuoteService[]) => services.map(({ name, included }) => [name, included]);
   const options = stateFromSaved(savedQuote()).options;
 
   test("keeps what was saved although the catalog would decide otherwise", () => {
     const saved = [service(2, "Almacén", false), service(3, "Permisos", true)];
-    const offered = [candidate("2", "Almacén", true), candidate("3", "Permisos", false)];
+    const offered = [candidate("2", "Almacén"), candidate("3", "Permisos")];
 
     expect(flags(servicesOnRoute(saved, offered, []))).toEqual([["Almacén", false], ["Permisos", true]]);
   });
 
   test("a service added to the catalog later starts unchecked once the quote has costs, as it has none", () => {
     const saved = [service(1, "Despacho", true)];
-    const offered = [candidate("1", "Despacho", true), candidate("4", "Nuevo", true)];
+    const offered = [candidate("1", "Despacho"), candidate("4", "Nuevo")];
 
     expect(flags(servicesOnRoute(saved, offered, options))).toEqual([["Despacho", true], ["Nuevo", false]]);
     expect(flags(servicesOnRoute(saved, offered, []))).toEqual([["Despacho", true], ["Nuevo", true]]);
@@ -102,6 +101,6 @@ describe("servicesOnRoute", () => {
   test("a checked service the route does not offer stays", () => {
     const saved = [service(1, "Despacho", true), service(9, "Especial", true)];
 
-    expect(flags(servicesOnRoute(saved, [candidate("1", "Despacho", true)], []))).toEqual([["Despacho", true], ["Especial", true]]);
+    expect(flags(servicesOnRoute(saved, [candidate("1", "Despacho")], []))).toEqual([["Despacho", true], ["Especial", true]]);
   });
 });

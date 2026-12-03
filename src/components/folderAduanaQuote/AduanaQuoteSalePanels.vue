@@ -5,7 +5,7 @@ import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import type { QuoteLine } from "@/types/aduanaQuote";
 import { currencyFormat } from "@/utils/cotizacion";
 import AduanaChargeSelect from "./AduanaChargeSelect.vue";
-import { chargeChoiceOf, isPercentCharge, withCharge } from "./aduanaQuoteCharge";
+import { isPercentCharge } from "./aduanaQuoteCharge";
 import { lineTotals, type OptionSection } from "./aduanaQuoteLines";
 import { toNumber } from "./aduanaQuoteQuantity";
 
@@ -19,7 +19,6 @@ const store = useAduanaQuoteStore();
 const { readonly } = storeToRefs(store);
 const priceRules = [amountRule("Escribe un número de 0 o más.")];
 const totalsOf = (line: QuoteLine) => lineTotals(line, store.context);
-const changeCharge = (line: QuoteLine, choice: string | null) => choice && Object.assign(line, withCharge(line, choice));
 </script>
 
 <template>
@@ -91,9 +90,8 @@ const changeCharge = (line: QuoteLine, choice: string | null) => choice && Objec
                 </td>
                 <td class="sale-panel__charge">
                   <AduanaChargeSelect
-                    :model-value="chargeChoiceOf(line)"
+                    v-model="line.multiplier_code"
                     aria-label="Multiplicador"
-                    @update:model-value="changeCharge(line, $event)"
                   />
                 </td>
                 <td class="sale-panel__amount">

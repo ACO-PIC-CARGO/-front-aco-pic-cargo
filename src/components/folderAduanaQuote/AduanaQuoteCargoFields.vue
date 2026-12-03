@@ -129,22 +129,6 @@ defineExpose({ validate });
               @update:search="searchPorts('destination', $event)"
             />
           </v-col>
-          <v-col
-            cols="12"
-            lg="6"
-            class="py-1"
-          >
-            <v-text-field
-              v-model="cargo.tariff_lines"
-              label="Líneas Arancelarias"
-              variant="outlined"
-              density="compact"
-              class="my-1"
-              type="number"
-              min="1"
-              :rules="packagesRules"
-            />
-          </v-col>
         </v-row>
         <v-row>
           <v-col cols="12">

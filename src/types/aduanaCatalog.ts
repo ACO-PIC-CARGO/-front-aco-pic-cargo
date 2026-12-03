@@ -1,17 +1,4 @@
 export type BillingNature = "AGENT_FEE" | "GOVERNMENT_FEE" | "THIRD_PARTY";
-export type ChargeBasis = "MULTIPLIER" | "QUANTITY" | "TARIFF_LINE";
-
-export const BILLING_NATURES: { value: BillingNature; title: string }[] = [
-  { value: "AGENT_FEE", title: "Honorario" },
-  { value: "GOVERNMENT_FEE", title: "Tasa estatal" },
-  { value: "THIRD_PARTY", title: "Gasto de terceros" },
-];
-
-export const CHARGE_BASES: { value: ChargeBasis; title: string }[] = [
-  { value: "MULTIPLIER", title: "Multiplicador" },
-  { value: "QUANTITY", title: "Por cantidad" },
-  { value: "TARIFF_LINE", title: "Por línea arancelaria" },
-];
 
 export interface AduanaService {
   id: number;

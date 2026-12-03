@@ -11,9 +11,8 @@ const IVA: AduanaTax = {
   base: [{ component: "LINE_AMOUNT", ref_tax_id: null }], in_use: false, active: true, created_at: null, updated_at: null,
 };
 const candidate: CostCandidate = {
-  id: "100", service_id: "1", service: "Despacho", service_position: 1, concept: "  Honorario  ", billing_nature: "AGENT_FEE",
-  provider_id: null, provider: null, basis: "QUANTITY", multiplier_code: null, quantity_unit: "trámite", default_quantity: "2",
-  included_lines: null, cost: "10", sale: "500", minimum: "0", use_minimum: false, preloaded: true, tax_ids: ["1"],
+  id: "100", service_id: "1", service: "Despacho", service_position: 1, concept: "  Honorario  ", provider_id: null,
+  provider: null, multiplier_code: "1", price: "500", minimum: "0", use_minimum: false,
 };
 const header: QuoteHeader = {
   status_id: 3, priority_id: null, marketing_id: 1, client_id: 7, client_name: "Cliente", client_phone: "", seller_id: 8,
@@ -23,7 +22,7 @@ const header: QuoteHeader = {
 };
 const cargo: QuoteCargo = {
   containers: [{ container_id: 1, quantity: "2" }, { container_id: null, quantity: 1 }, { container_id: 4, quantity: 0 }],
-  packages: "3", weight_kg: "", volume_m3: "1.5", tariff_lines: "1", fob: "", freight: null, insurance: "0",
+  packages: "3", weight_kg: "", volume_m3: "1.5", fob: "", freight: null, insurance: "0",
 };
 const state = (): QuoteState => ({
   header,
@@ -32,7 +31,11 @@ const state = (): QuoteState => ({
   options: [{ ...newOption(1, "2026-11-27"), lines: [{ ...lineFromCandidate(candidate), taxes: [quoteTaxFrom(IVA)] }] }],
   notes: { MAIN: ["  Principal  ", " "], INCLUDES: ["Despacho"], EXCLUDES: [] },
 });
-const context: LineContext = { cargo, multipliers: [], shipmentId: 2 };
+const context: LineContext = {
+  cargo,
+  multipliers: [{ code: "1", name: "EMBARQUE", id_shipment: 2, id_container: null, valor: 2 }],
+  shipmentId: 2,
+};
 
 describe("quotePayload", () => {
   test("sends containers with a type and a quantity, and only on FCL", () => {
@@ -49,7 +52,7 @@ describe("quotePayload", () => {
   test("lines carry their computed quantity, totals and the engine's tax snapshot", () => {
     const line = quotePayload(state(), context, { isComplete: true, isFcl: false }).options[0]!.lines[0]!;
 
-    expect(line).toMatchObject({ concept: "Honorario", quantity: 2, unit_sale: 500, cost_total: 20, sale_total: 1000, quantity_unit: "trámite" });
+    expect(line).toMatchObject({ concept: "Honorario", multiplier_code: "1", quantity: 2, unit_sale: 500, cost_total: 1000, sale_total: 1000 });
     expect(line.taxes[0]).toMatchObject({ tax_id: "1", applied: true, base_amount: 1000, amount: 160 });
     expect(line.taxes[0]!.definition.code).toBe("IVA");
   });

@@ -24,8 +24,6 @@ export interface LineContext {
 export interface OptionSection {
   service: QuoteService;
   lines: QuoteLine[];
-  /** Catalog concepts that are not preloaded and the option does not have yet. */
-  optional: CostCandidate[];
   cost: number;
   sale: number;
 }
@@ -100,41 +98,36 @@ const cloneTax = (tax: QuoteTax): QuoteTax => ({
 
 const cloneLine = (line: QuoteLine): QuoteLine => ({ ...line, key: newKey("l"), taxes: line.taxes.map(cloneTax) });
 
-/** A catalog cost as a quote line; costs carry no taxes since only the goods are taxed. */
+/** A catalog cost as a quote line: cost and sale start at its price, as Pricing does; only the goods are taxed. */
 export const lineFromCandidate = (candidate: CostCandidate): QuoteLine => ({
   key: newKey("l"),
   service_id: candidate.service_id,
   predefined_cost_id: candidate.id,
   concept: candidate.concept,
-  billing_nature: candidate.billing_nature,
   provider_id: candidate.provider_id,
   provider: candidate.provider,
-  basis: candidate.basis,
   multiplier_code: candidate.multiplier_code,
-  quantity_unit: candidate.quantity_unit,
-  included_lines: candidate.included_lines,
-  quantity: candidate.basis === "QUANTITY" ? candidate.default_quantity : null,
-  unit_cost: candidate.cost,
-  unit_sale: candidate.sale,
+  unit_cost: candidate.price,
+  unit_sale: candidate.price,
   minimum: candidate.minimum,
   use_minimum: candidate.use_minimum,
   taxes: [],
 });
 
-const preloadedOf = (candidates: CostCandidate[], serviceId: Id) =>
-  candidates.filter((candidate) => candidate.preloaded && sameId(candidate.service_id, serviceId));
+const candidatesOf = (candidates: CostCandidate[], serviceId: Id) =>
+  candidates.filter((candidate) => sameId(candidate.service_id, serviceId));
 
 const catalogLines = (candidates: CostCandidate[], services: QuoteService[]) =>
   services
     .filter((service) => service.included)
-    .flatMap((service) => preloadedOf(candidates, service.service_id).map(lineFromCandidate));
+    .flatMap((service) => candidatesOf(candidates, service.service_id).map(lineFromCandidate));
 
 export const serviceLineCount = (options: QuoteOption[], serviceId: Id) =>
   options.reduce((total, option) => total + option.lines.filter((line) => sameId(line.service_id, serviceId)).length, 0);
 
 /**
- * The route's services, plus the ones off the route that still have costs or were added by hand. A service with costs
- * is always checked; the rest keep the user's choice or are checked when they preload costs.
+ * The route's services, plus the ones off the route that still have costs or were added by hand. The route's services
+ * start checked, as Pricing loads all their costs; the user's choice and a service with costs in the quote win.
  */
 export const servicesFromCandidates = (
   candidates: CostCandidate[],
@@ -148,7 +141,7 @@ export const servicesFromCandidates = (
       service_id: candidate.service_id,
       name: candidate.service,
       position: candidate.service_position,
-      included: (found.get(key)?.included ?? false) || candidate.preloaded,
+      included: true,
     });
   }
   const fromRoute = [...found.values()].map((service) => {
@@ -213,7 +206,7 @@ export const toggleService = (
   options.map((option) => {
     if (!included) return { ...option, lines: option.lines.filter((line) => !sameId(line.service_id, serviceId)) };
     const present = new Set(option.lines.map((line) => String(line.predefined_cost_id)));
-    const added = preloadedOf(candidates, serviceId)
+    const added = candidatesOf(candidates, serviceId)
       .filter((candidate) => !present.has(String(candidate.id)))
       .map(lineFromCandidate);
     return { ...option, lines: [...option.lines, ...added] };
@@ -252,7 +245,6 @@ export const optionSections = (
   candidates: CostCandidate[],
   context: LineContext,
 ): OptionSection[] => {
-  const present = new Set(option.lines.map((line) => String(line.predefined_cost_id)));
   return services
     .filter((service) => service.included)
     .map((service) => {
@@ -261,9 +253,6 @@ export const optionSections = (
       return {
         service,
         lines,
-        optional: candidates.filter(
-          (candidate) => !candidate.preloaded && sameId(candidate.service_id, service.service_id) && !present.has(String(candidate.id)),
-        ),
         cost: roundMoney(totals.reduce((total, line) => total + line.cost_total, 0)),
         sale: roundMoney(totals.reduce((total, line) => total + line.sale_total, 0)),
       };
@@ -365,13 +354,8 @@ export const manualTax = (form: ManualTaxForm, scope: TaxScope, sequence: number
 export const emptyLineForm = (): QuoteLineForm => ({
   service_id: null,
   concept: "",
-  billing_nature: "AGENT_FEE",
   provider_id: null,
-  basis: "QUANTITY",
   multiplier_code: null,
-  quantity_unit: "",
-  quantity: 1,
-  included_lines: 0,
   unit_cost: 0,
   unit_sale: 0,
   minimum: 0,
@@ -381,13 +365,8 @@ export const emptyLineForm = (): QuoteLineForm => ({
 export const lineFormFrom = (line: QuoteLine): QuoteLineForm => ({
   service_id: line.service_id,
   concept: line.concept,
-  billing_nature: line.billing_nature,
   provider_id: line.provider_id,
-  basis: line.basis,
   multiplier_code: line.multiplier_code,
-  quantity_unit: line.quantity_unit ?? "",
-  quantity: line.quantity ?? 1,
-  included_lines: line.included_lines ?? 0,
   unit_cost: line.unit_cost,
   unit_sale: line.unit_sale,
   minimum: line.minimum,
@@ -400,14 +379,9 @@ export const lineFromForm = (form: QuoteLineForm, previous: QuoteLine | null, pr
   service_id: form.service_id as Id,
   predefined_cost_id: previous?.predefined_cost_id ?? null,
   concept: form.concept.trim(),
-  billing_nature: form.billing_nature,
   provider_id: form.provider_id,
   provider,
-  basis: form.basis,
-  multiplier_code: form.basis === "MULTIPLIER" ? form.multiplier_code : null,
-  quantity_unit: form.basis === "QUANTITY" ? form.quantity_unit.trim() : null,
-  included_lines: form.basis === "TARIFF_LINE" ? toNumber(form.included_lines) : null,
-  quantity: form.basis === "QUANTITY" ? form.quantity : null,
+  multiplier_code: form.multiplier_code ?? "",
   unit_cost: form.unit_cost,
   unit_sale: form.unit_sale,
   minimum: form.minimum,

@@ -3,12 +3,11 @@ import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from "vue"
 import { storeToRefs } from "pinia";
 import { amountRule } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
-import { BILLING_NATURES } from "@/types/aduanaCatalog";
 import type { QuoteLine, QuoteLineForm } from "@/types/aduanaQuote";
 import AduanaChargeSelect from "./AduanaChargeSelect.vue";
 import AduanaProviderField from "./AduanaProviderField.vue";
-import { chargeChoiceOf, chargeOf, isPercentCharge } from "./aduanaQuoteCharge";
-import { required, wholeFrom } from "./aduanaQuoteFieldRules";
+import { isPercentCharge } from "./aduanaQuoteCharge";
+import { required } from "./aduanaQuoteFieldRules";
 import { emptyLineForm, lineFormFrom, lineFromForm } from "./aduanaQuoteLines";
 
 const open = defineModel<boolean>({ required: true });
@@ -19,15 +18,10 @@ const { setup } = storeToRefs(useAduanaQuoteStore());
 const draft = ref<QuoteLineForm>(emptyLineForm());
 const provider = shallowRef<string | null>(null);
 const form = useTemplateRef("form");
-const charge = computed({
-  get: () => chargeChoiceOf(draft.value),
-  set: (choice) => Object.assign(draft.value, chargeOf(choice)),
-});
 const prefix = computed(() => (isPercentCharge(draft.value) ? undefined : "$"));
 const suffix = computed(() => (isPercentCharge(draft.value) ? "%" : undefined));
 const priceRules = [amountRule("Escribe un número de 0 o más.")];
 const optionalAmount = [amountRule(null)];
-const includedRules = wholeFrom(0, "Escribe un número entero de 0 o más.");
 
 watch(open, async (isOpen) => {
   if (!isOpen) return;
@@ -91,63 +85,9 @@ async function submit() {
               class="py-1"
             >
               <AduanaChargeSelect
-                v-model="charge"
+                v-model="draft.multiplier_code"
                 label="Multiplicador"
                 :rules="required('Elige el multiplicador.')"
-              />
-            </v-col>
-            <v-col
-              cols="12"
-              sm="6"
-              class="py-1"
-            >
-              <v-select
-                v-model="draft.billing_nature"
-                density="compact"
-                :items="BILLING_NATURES"
-                label="Naturaleza"
-              />
-            </v-col>
-            <template v-if="draft.basis === 'QUANTITY'">
-              <v-col
-                cols="6"
-                class="py-1"
-              >
-                <v-text-field
-                  v-model="draft.quantity"
-                  density="compact"
-                  label="Cantidad"
-                  type="number"
-                  min="0"
-                  step="any"
-                  :rules="priceRules"
-                />
-              </v-col>
-              <v-col
-                cols="6"
-                class="py-1"
-              >
-                <v-text-field
-                  v-model="draft.quantity_unit"
-                  density="compact"
-                  label="Unidad"
-                  maxlength="30"
-                  :rules="required('Escribe la unidad, por ejemplo hora o trámite.')"
-                />
-              </v-col>
-            </template>
-            <v-col
-              v-if="draft.basis === 'TARIFF_LINE'"
-              cols="12"
-              class="py-1"
-            >
-              <v-text-field
-                v-model="draft.included_lines"
-                density="compact"
-                label="Líneas incluidas en el precio"
-                type="number"
-                min="0"
-                :rules="includedRules"
               />
             </v-col>
             <v-col

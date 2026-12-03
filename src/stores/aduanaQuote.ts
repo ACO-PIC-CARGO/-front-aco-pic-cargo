@@ -74,7 +74,6 @@ const emptyCargo = (): QuoteCargo => ({
   packages: null,
   weight_kg: null,
   volume_m3: null,
-  tariff_lines: 1,
   fob: null,
   freight: null,
   insurance: null,
@@ -137,7 +136,9 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   const currentTotals = computed(() => (currentOption.value ? optionTotals(currentOption.value, context.value) : null));
   const barColor = computed(() => profitColor(currentTotals.value?.profit ?? 0));
   const routeKey = computed(() => routeKeyOf(header.value, cargo.value, fcl.value));
-  const routeReady = computed(() => header.value.modality_id !== null && header.value.shipment_id !== null);
+  const routeReady = computed(
+    () => header.value.modality_id !== null && header.value.shipment_id !== null && header.value.incoterm_id !== null,
+  );
   const notesOutdated = computed(
     () =>
       notesTouched.value &&
@@ -314,7 +315,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   }
 
   async function fetchCosts() {
-    const { modality_id, shipment_id, port_origin_id, port_destination_id, regime_id } = header.value;
+    const { modality_id, shipment_id, incoterm_id } = header.value;
     loadingCosts.value = true;
     const answer = await request<CostCandidate>({
       method: "get",
@@ -323,9 +324,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
       params: {
         modality_id,
         shipment_id,
-        port_origin_id: port_origin_id ?? undefined,
-        port_destination_id: port_destination_id ?? undefined,
-        regime_id: regime_id ?? undefined,
+        incoterm_id,
         container_ids: fcl.value ? containerIds(cargo.value).join(",") || undefined : undefined,
       },
     });

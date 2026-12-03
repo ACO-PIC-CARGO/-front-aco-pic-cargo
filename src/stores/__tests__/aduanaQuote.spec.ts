@@ -12,9 +12,8 @@ const httpMock = vi.mocked(http as unknown as (config: unknown) => Promise<{ dat
 const VALID_UNTIL = (day: string) => `Opción 1: válida hasta el ${day}, tiempo de tránsito 35 días.`;
 
 const candidate = (fields: Partial<CostCandidate> = {}): CostCandidate => ({
-  id: "100", service_id: "1", service: "Despacho", service_position: 1, concept: "A", billing_nature: "AGENT_FEE",
-  provider_id: null, provider: null, basis: "QUANTITY", multiplier_code: null, quantity_unit: "trámite", default_quantity: "1",
-  included_lines: null, cost: "0", sale: "1000", minimum: "0", use_minimum: false, preloaded: true, tax_ids: [],
+  id: "100", service_id: "1", service: "Despacho", service_position: 1, concept: "A",
+  provider_id: null, provider: null, multiplier_code: "1", price: "1000", minimum: "0", use_minimum: false,
   ...fields,
 });
 const STORAGE = candidate({ id: "200", service_id: "2", service: "Almacén", service_position: 2, concept: "B" });
@@ -32,6 +31,7 @@ describe("aduanaQuote store", () => {
       const store = useAduanaQuoteStore();
       store.header.modality_id = 1;
       store.header.shipment_id = 3;
+      store.header.incoterm_id = 5;
       return store;
     };
     const concepts = (store: ReturnType<typeof onRoute>) => store.options[0]!.lines.map((line) => line.concept);
@@ -43,7 +43,7 @@ describe("aduanaQuote store", () => {
       httpMock.mockResolvedValueOnce(answered([candidate()])).mockResolvedValueOnce(answered([STORAGE]));
       await store.syncRoute(vi.fn());
       store.startCosts();
-      store.header.regime_id = 6;
+      store.header.incoterm_id = 6;
       return store;
     };
 
@@ -71,7 +71,7 @@ describe("aduanaQuote store", () => {
       httpMock.mockResolvedValueOnce(answered([])).mockResolvedValueOnce(answered([candidate()]));
       await store.syncRoute(confirmReload);
       store.startCosts();
-      store.header.regime_id = 6;
+      store.header.incoterm_id = 6;
 
       await store.syncRoute(confirmReload);
 
@@ -94,7 +94,7 @@ describe("aduanaQuote store", () => {
       const store = onRoute();
       httpMock
         .mockImplementationOnce(async () => {
-          store.header.regime_id = 6;
+          store.header.incoterm_id = 6;
           return answered([candidate()]);
         })
         .mockResolvedValueOnce(answered([STORAGE]));
@@ -113,6 +113,28 @@ describe("aduanaQuote store", () => {
 
       expect(await store.syncRoute(vi.fn())).toBe("Sin permiso");
       expect(store.loadedRoute).toBeNull();
+    });
+
+    test("without an incoterm the costs are not asked for, as Pricing keys them by incoterm", async () => {
+      const store = onRoute();
+      store.header.incoterm_id = null;
+
+      expect(await store.syncRoute(vi.fn())).toBeNull();
+      expect(httpMock).not.toHaveBeenCalled();
+    });
+
+    test("the costs are asked for with the incoterm and without ports or regime", async () => {
+      const store = onRoute();
+      store.header.port_destination_id = 20;
+      store.header.regime_id = 6;
+      httpMock.mockResolvedValueOnce(answered([candidate()]));
+
+      await store.syncRoute(vi.fn());
+
+      const [config] = httpMock.mock.calls[0] as [{ params: Record<string, unknown> }];
+      expect(config.params).toMatchObject({ modality_id: 1, shipment_id: 3, incoterm_id: 5 });
+      expect(Object.keys(config.params)).not.toContain("regime_id");
+      expect(config.params.port_destination_id).toBeUndefined();
     });
   });
 
@@ -174,6 +196,7 @@ describe("aduanaQuote store", () => {
     const store = useAduanaQuoteStore();
     store.header.modality_id = 1;
     store.header.shipment_id = 3;
+    store.header.incoterm_id = 5;
     store.setup.services = [{ id: 9, name: "Peritaje", position: 9 }];
     httpMock.mockResolvedValue(answered([candidate()]));
     store.includeService(9);

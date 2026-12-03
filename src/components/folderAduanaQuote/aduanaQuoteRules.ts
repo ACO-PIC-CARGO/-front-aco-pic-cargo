@@ -14,9 +14,7 @@ export const routeKeyOf = (header: QuoteHeader, cargo: QuoteCargo, fcl: boolean)
   JSON.stringify([
     header.modality_id,
     header.shipment_id === null ? null : String(header.shipment_id),
-    header.port_origin_id === null ? null : String(header.port_origin_id),
-    header.port_destination_id === null ? null : String(header.port_destination_id),
-    header.regime_id === null ? null : String(header.regime_id),
+    header.incoterm_id === null ? null : String(header.incoterm_id),
     fcl ? containerIds(cargo) : [],
   ]);
 
@@ -29,7 +27,7 @@ export const needsCif = (options: QuoteOption[]): string | null => {
   if (tax) return tax.definition.name;
   const line = selected
     .flatMap((option) => option.lines)
-    .find((item) => item.basis === "MULTIPLIER" && PERCENT_CODES.includes(String(item.multiplier_code)));
+    .find((item) => PERCENT_CODES.includes(String(item.multiplier_code)));
   return line ? line.concept : null;
 };
 
@@ -50,7 +48,7 @@ export const valuesProblem = (options: QuoteOption[], cargo: QuoteCargo): string
   const lineNegative = options.some((option) =>
     option.lines.some(
       (line) =>
-        [line.quantity, line.unit_cost, line.unit_sale, line.minimum].some(negative) || line.taxes.some(taxNegative),
+        [line.unit_cost, line.unit_sale, line.minimum].some(negative) || line.taxes.some(taxNegative),
     ),
   );
   const goodsNegative = options.some((option) => option.goods_taxes.some(taxNegative) || negative(option.transit_days));

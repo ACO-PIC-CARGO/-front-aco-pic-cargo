@@ -4,14 +4,14 @@ import { storeToRefs } from "pinia";
 import Swal from "sweetalert2";
 import moment from "moment";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
-import type { CostCandidate, QuoteLine } from "@/types/aduanaQuote";
+import type { QuoteLine } from "@/types/aduanaQuote";
 import { currencyFormat } from "@/utils/cotizacion";
 import AduanaQuoteCostPanels from "./AduanaQuoteCostPanels.vue";
 import AduanaQuoteLineDialog from "./AduanaQuoteLineDialog.vue";
 import AduanaQuoteSalePanels from "./AduanaQuoteSalePanels.vue";
 import AduanaQuoteTaxTable from "./AduanaQuoteTaxTable.vue";
 import { optionalWholeFrom, required } from "./aduanaQuoteFieldRules";
-import { cifOf, goodsComponents, lineFromCandidate, optionSections } from "./aduanaQuoteLines";
+import { cifOf, goodsComponents, optionSections } from "./aduanaQuoteLines";
 import { toNumber } from "./aduanaQuoteQuantity";
 
 const emit = defineEmits<{ compare: []; notes: [] }>();
@@ -110,11 +110,6 @@ function saveLine(line: QuoteLine) {
   current.lines = current.lines.some((item) => item.key === line.key)
     ? current.lines.map((item) => (item.key === line.key ? line : item))
     : [...current.lines, line];
-}
-
-function addOptional(candidate: CostCandidate) {
-  const current = option.value;
-  if (current) current.lines = [...current.lines, lineFromCandidate(candidate)];
 }
 
 async function removeLine(line: QuoteLine) {
@@ -216,7 +211,6 @@ async function removeLine(line: QuoteLine) {
           @create="editLine(null)"
           @edit="editLine"
           @remove="removeLine"
-          @add-optional="addOptional"
           @reviewed="reviewedOptions.push(option.number)"
         />
         <div
@@ -251,7 +245,6 @@ async function removeLine(line: QuoteLine) {
               @create="editLine(null)"
               @edit="editLine"
               @remove="removeLine"
-              @add-optional="addOptional"
             />
           </v-col>
           <v-col

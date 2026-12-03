@@ -1,5 +1,5 @@
 import type { TaxBaseRow } from "@/components/Configuracion/Aduanas/aduanaTaxCalculator";
-import type { AduanaTax, BillingNature, ChargeBasis, TaxCalc, TaxEffect, TaxScope } from "@/types/aduanaCatalog";
+import type { AduanaTax, TaxCalc, TaxEffect, TaxScope } from "@/types/aduanaCatalog";
 
 /** Postgres bigint ids arrive as strings, ids inside jsonb as numbers: compare them with String(). */
 export type Id = number | string;
@@ -64,20 +64,13 @@ export interface CostCandidate {
   service: string;
   service_position: number;
   concept: string;
-  billing_nature: BillingNature;
   provider_id: number | null;
   provider: string | null;
-  basis: ChargeBasis;
-  multiplier_code: string | null;
-  quantity_unit: string | null;
-  default_quantity: Amount;
-  included_lines: number | null;
-  cost: Amount;
-  sale: Amount;
+  multiplier_code: string;
+  /** The single catalog price; a line's cost and sale both start at it, as in Pricing. */
+  price: Amount;
   minimum: Amount;
   use_minimum: boolean;
-  preloaded: boolean;
-  tax_ids: Id[];
 }
 
 /** The engine's input plus what a later phase needs to rebuild the tax without the catalog. */
@@ -116,15 +109,9 @@ export interface QuoteLine {
   service_id: Id;
   predefined_cost_id: Id | null;
   concept: string;
-  billing_nature: BillingNature;
   provider_id: number | null;
   provider: string | null;
-  basis: ChargeBasis;
-  multiplier_code: string | null;
-  quantity_unit: string | null;
-  included_lines: number | null;
-  /** Typed only on the QUANTITY basis; the other bases compute it from the cargo. */
-  quantity: Amount;
+  multiplier_code: string;
   unit_cost: Amount;
   unit_sale: Amount;
   minimum: Amount;
@@ -137,13 +124,8 @@ export interface QuoteLine {
 export interface QuoteLineForm {
   service_id: Id | null;
   concept: string;
-  billing_nature: BillingNature;
   provider_id: number | null;
-  basis: ChargeBasis;
   multiplier_code: string | null;
-  quantity_unit: string;
-  quantity: Amount;
-  included_lines: Amount;
   unit_cost: Amount;
   unit_sale: Amount;
   minimum: Amount;
@@ -204,7 +186,6 @@ export interface QuoteCargo {
   packages: Amount;
   weight_kg: Amount;
   volume_m3: Amount;
-  tariff_lines: Amount;
   fob: Amount;
   freight: Amount;
   insurance: Amount;
