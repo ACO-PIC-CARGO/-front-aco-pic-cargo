@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { quotePayload, type QuoteState } from "@/components/folderAduanaQuote/aduanaQuotePayload";
-import { lineFromCandidate, newOption, type LineContext } from "@/components/folderAduanaQuote/aduanaQuoteLines";
+import { lineFromCandidate, newOption, quoteTaxFrom, type LineContext } from "@/components/folderAduanaQuote/aduanaQuoteLines";
 import type { AduanaTax } from "@/types/aduanaCatalog";
 import type { CostCandidate, QuoteCargo, QuoteHeader } from "@/types/aduanaQuote";
 
@@ -29,7 +29,7 @@ const state = (): QuoteState => ({
   header,
   cargo,
   services: [{ service_id: "1", name: "Despacho", position: 1, included: true }],
-  options: [{ ...newOption(1, "2026-11-27"), lines: [lineFromCandidate(candidate, [IVA])] }],
+  options: [{ ...newOption(1, "2026-11-27"), lines: [{ ...lineFromCandidate(candidate), taxes: [quoteTaxFrom(IVA)] }] }],
   notes: { MAIN: ["  Principal  ", " "], INCLUDES: ["Despacho"], EXCLUDES: [] },
 });
 const context: LineContext = { cargo, multipliers: [], shipmentId: 2 };

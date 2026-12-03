@@ -91,7 +91,7 @@ describe("endDateRule", () => {
 });
 
 describe("costPayload taxes", () => {
-  test("sends the chosen tax ids as they are", () => {
-    expect(costPayload({ ...emptyCostForm("2026-11-27"), tax_ids: ["3", "5"] }).tax_ids).toEqual(["3", "5"]);
+  test("a cost carries no concept taxes, so the server keeps the links it had", () => {
+    expect(costPayload(emptyCostForm("2026-11-27"))).not.toHaveProperty("tax_ids");
   });
 });

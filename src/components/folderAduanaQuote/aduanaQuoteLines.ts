@@ -100,12 +100,8 @@ const cloneTax = (tax: QuoteTax): QuoteTax => ({
 
 const cloneLine = (line: QuoteLine): QuoteLine => ({ ...line, key: newKey("l"), taxes: line.taxes.map(cloneTax) });
 
-const catalogTaxes = (ids: Id[], taxes: AduanaTax[]) =>
-  ids
-    .map((id) => taxes.find((tax) => sameId(tax.id, id)))
-    .filter((tax): tax is AduanaTax => tax !== undefined);
-
-export const lineFromCandidate = (candidate: CostCandidate, taxes: AduanaTax[]): QuoteLine => ({
+/** A catalog cost as a quote line; costs carry no taxes since only the goods are taxed. */
+export const lineFromCandidate = (candidate: CostCandidate): QuoteLine => ({
   key: newKey("l"),
   service_id: candidate.service_id,
   predefined_cost_id: candidate.id,
@@ -122,16 +118,16 @@ export const lineFromCandidate = (candidate: CostCandidate, taxes: AduanaTax[]):
   unit_sale: candidate.sale,
   minimum: candidate.minimum,
   use_minimum: candidate.use_minimum,
-  taxes: catalogTaxes(candidate.tax_ids, taxes).map(quoteTaxFrom),
+  taxes: [],
 });
 
 const preloadedOf = (candidates: CostCandidate[], serviceId: Id) =>
   candidates.filter((candidate) => candidate.preloaded && sameId(candidate.service_id, serviceId));
 
-const catalogLines = (candidates: CostCandidate[], services: QuoteService[], taxes: AduanaTax[]) =>
+const catalogLines = (candidates: CostCandidate[], services: QuoteService[]) =>
   services
     .filter((service) => service.included)
-    .flatMap((service) => preloadedOf(candidates, service.service_id).map((candidate) => lineFromCandidate(candidate, taxes)));
+    .flatMap((service) => preloadedOf(candidates, service.service_id).map(lineFromCandidate));
 
 export const serviceLineCount = (options: QuoteOption[], serviceId: Id) =>
   options.reduce((total, option) => total + option.lines.filter((line) => sameId(line.service_id, serviceId)).length, 0);
@@ -186,12 +182,11 @@ export const newOption = (number: number, today: string): QuoteOption => ({
 export const firstOption = (
   candidates: CostCandidate[],
   services: QuoteService[],
-  taxes: AduanaTax[],
   goodsTaxes: AduanaTax[],
   today: string,
 ): QuoteOption => ({
   ...newOption(1, today),
-  lines: catalogLines(candidates, services, taxes),
+  lines: catalogLines(candidates, services),
   goods_taxes: goodsTaxes.map(quoteTaxFrom),
 });
 
@@ -214,14 +209,13 @@ export const toggleService = (
   serviceId: Id,
   included: boolean,
   candidates: CostCandidate[],
-  taxes: AduanaTax[],
 ): QuoteOption[] =>
   options.map((option) => {
     if (!included) return { ...option, lines: option.lines.filter((line) => !sameId(line.service_id, serviceId)) };
     const present = new Set(option.lines.map((line) => String(line.predefined_cost_id)));
     const added = preloadedOf(candidates, serviceId)
       .filter((candidate) => !present.has(String(candidate.id)))
-      .map((candidate) => lineFromCandidate(candidate, taxes));
+      .map(lineFromCandidate);
     return { ...option, lines: [...option.lines, ...added] };
   });
 
@@ -229,11 +223,10 @@ export const reloadCatalogLines = (
   options: QuoteOption[],
   candidates: CostCandidate[],
   services: QuoteService[],
-  taxes: AduanaTax[],
 ): QuoteOption[] =>
   options.map((option) => ({
     ...option,
-    lines: [...option.lines.filter((line) => line.predefined_cost_id === null), ...catalogLines(candidates, services, taxes)],
+    lines: [...option.lines.filter((line) => line.predefined_cost_id === null), ...catalogLines(candidates, services)],
   }));
 
 export const reloadGoodsTaxes = (options: QuoteOption[], goodsTaxes: AduanaTax[]): QuoteOption[] =>
@@ -383,7 +376,6 @@ export const emptyLineForm = (): QuoteLineForm => ({
   unit_sale: 0,
   minimum: 0,
   use_minimum: false,
-  tax_ids: [],
 });
 
 export const lineFormFrom = (line: QuoteLine): QuoteLineForm => ({
@@ -400,38 +392,25 @@ export const lineFormFrom = (line: QuoteLine): QuoteLineForm => ({
   unit_sale: line.unit_sale,
   minimum: line.minimum,
   use_minimum: line.use_minimum,
-  tax_ids: line.taxes.filter((tax) => tax.tax_id !== null).map((tax) => String(tax.tax_id)),
 });
 
-/** The edited line: kept taxes keep their overrides, manual taxes stay, newly chosen catalog taxes start applied. */
-export const lineFromForm = (
-  form: QuoteLineForm,
-  previous: QuoteLine | null,
-  catalog: AduanaTax[],
-  provider: string | null,
-): QuoteLine => {
-  const kept = (previous?.taxes ?? []).filter((tax) => tax.tax_id === null || form.tax_ids.includes(String(tax.tax_id)));
-  const added = catalogTaxes(
-    form.tax_ids.filter((id) => !kept.some((tax) => sameId(tax.tax_id, id))),
-    catalog,
-  ).map((tax) => ({ ...quoteTaxFrom(tax), applied: true }));
-  return {
-    key: previous?.key ?? newKey("l"),
-    service_id: form.service_id as Id,
-    predefined_cost_id: previous?.predefined_cost_id ?? null,
-    concept: form.concept.trim(),
-    billing_nature: form.billing_nature,
-    provider_id: form.provider_id,
-    provider,
-    basis: form.basis,
-    multiplier_code: form.basis === "MULTIPLIER" ? form.multiplier_code : null,
-    quantity_unit: form.basis === "QUANTITY" ? form.quantity_unit.trim() : null,
-    included_lines: form.basis === "TARIFF_LINE" ? toNumber(form.included_lines) : null,
-    quantity: form.basis === "QUANTITY" ? form.quantity : null,
-    unit_cost: form.unit_cost,
-    unit_sale: form.unit_sale,
-    minimum: form.minimum,
-    use_minimum: form.use_minimum,
-    taxes: [...kept, ...added],
-  };
-};
+/** The line saved from its dialog; a line saved before taxes on concepts were dropped loses them here. */
+export const lineFromForm = (form: QuoteLineForm, previous: QuoteLine | null, provider: string | null): QuoteLine => ({
+  key: previous?.key ?? newKey("l"),
+  service_id: form.service_id as Id,
+  predefined_cost_id: previous?.predefined_cost_id ?? null,
+  concept: form.concept.trim(),
+  billing_nature: form.billing_nature,
+  provider_id: form.provider_id,
+  provider,
+  basis: form.basis,
+  multiplier_code: form.basis === "MULTIPLIER" ? form.multiplier_code : null,
+  quantity_unit: form.basis === "QUANTITY" ? form.quantity_unit.trim() : null,
+  included_lines: form.basis === "TARIFF_LINE" ? toNumber(form.included_lines) : null,
+  quantity: form.basis === "QUANTITY" ? form.quantity : null,
+  unit_cost: form.unit_cost,
+  unit_sale: form.unit_sale,
+  minimum: form.minimum,
+  use_minimum: form.use_minimum,
+  taxes: [],
+});

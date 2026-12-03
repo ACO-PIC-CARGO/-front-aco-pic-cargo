@@ -368,12 +368,12 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
 
   function startCosts() {
     if (options.value.length) return;
-    options.value = [firstOption(candidates.value, services.value, setup.value.taxes, goodsTaxes.value, today())];
+    options.value = [firstOption(candidates.value, services.value, goodsTaxes.value, today())];
   }
 
   function reloadFromCatalog() {
     options.value = reloadGoodsTaxes(
-      reloadCatalogLines(options.value, candidates.value, services.value, setup.value.taxes),
+      reloadCatalogLines(options.value, candidates.value, services.value),
       goodsTaxes.value,
     );
     services.value = servicesFromCandidates(candidates.value, services.value, options.value);
@@ -383,7 +383,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     services.value = services.value.map((service) =>
       sameId(service.service_id, serviceId) ? { ...service, included, by_user: true } : service,
     );
-    options.value = toggleService(options.value, serviceId, included, candidates.value, setup.value.taxes);
+    options.value = toggleService(options.value, serviceId, included, candidates.value);
   }
 
   /** A cost typed by hand turns its service on without loading that service's catalog costs. */

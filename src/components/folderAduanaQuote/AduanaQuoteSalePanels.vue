@@ -6,22 +6,19 @@ import type { QuoteLine } from "@/types/aduanaQuote";
 import { currencyFormat } from "@/utils/cotizacion";
 import AduanaChargeSelect from "./AduanaChargeSelect.vue";
 import { chargeChoiceOf, isPercentCharge, withCharge } from "./aduanaQuoteCharge";
-import { lineTotals, taxResults, type OptionSection } from "./aduanaQuoteLines";
+import { lineTotals, type OptionSection } from "./aduanaQuoteLines";
 import { toNumber } from "./aduanaQuoteQuantity";
 
 defineProps<{ sections: OptionSection[]; total: number }>();
 const emit = defineEmits<{
   create: [];
   remove: [line: QuoteLine];
-  taxes: [line: QuoteLine];
 }>();
 
 const store = useAduanaQuoteStore();
 const { readonly } = storeToRefs(store);
 const priceRules = [amountRule("Escribe un número de 0 o más.")];
 const totalsOf = (line: QuoteLine) => lineTotals(line, store.context);
-const taxesOf = (line: QuoteLine) =>
-  taxResults(line.taxes, { LINE_AMOUNT: totalsOf(line).sale_total }).filter((result) => result.applied);
 const changeCharge = (line: QuoteLine, choice: string | null) => choice && Object.assign(line, withCharge(line, choice));
 </script>
 
@@ -83,18 +80,6 @@ const changeCharge = (line: QuoteLine, choice: string | null) => choice && Objec
                   >
                     <v-icon>mdi-delete</v-icon>
                   </v-btn>
-                  <v-btn
-                    variant="text"
-                    icon
-                    color="primary"
-                    size="x-small"
-                    density="comfortable"
-                    class="mx-1"
-                    aria-label="Editar los impuestos del concepto"
-                    @click="emit('taxes', line)"
-                  >
-                    <v-icon>mdi-percent-outline</v-icon>
-                  </v-btn>
                 </td>
                 <td class="sale-panel__concept">
                   <v-text-field
@@ -131,13 +116,6 @@ const changeCharge = (line: QuoteLine, choice: string | null) => choice && Objec
                     class="sale-panel__detail text-medium-emphasis"
                   >
                     Mín. {{ currencyFormat(toNumber(line.minimum)) }}
-                  </div>
-                  <div
-                    v-for="result in taxesOf(line)"
-                    :key="result.id"
-                    class="sale-panel__detail text-primary"
-                  >
-                    {{ result.code }} {{ currencyFormat(result.amount) }}
                   </div>
                 </td>
               </tr>

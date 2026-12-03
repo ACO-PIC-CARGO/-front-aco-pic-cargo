@@ -113,7 +113,6 @@ export interface AduanaCostForm {
   valid_from: string | null;
   valid_to: string | null;
   active: boolean;
-  tax_ids: (string | number)[];
 }
 
 export type TaxScope = "CONCEPT" | "GOODS";

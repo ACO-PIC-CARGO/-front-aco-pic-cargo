@@ -38,7 +38,7 @@ beforeEach(() => {
   store.header.modality_id = 1;
   store.header.shipment_id = 3;
   store.services = [{ service_id: "1", name: "Despacho", position: 1, included: true }];
-  store.options = [{ ...newOption(1, "2026-11-29"), lines: [lineFromCandidate(CANDIDATE, [])] }, newOption(2, "2026-11-29")];
+  store.options = [{ ...newOption(1, "2026-11-29"), lines: [lineFromCandidate(CANDIDATE)] }, newOption(2, "2026-11-29")];
 });
 
 afterEach(() => wrapper?.unmount());

@@ -15,7 +15,6 @@ import {
   saleFollowsCost,
   selectableOptions,
 } from "@/components/Configuracion/Aduanas/aduanaCostRules";
-import { suggestedTaxIds, taxOptionTitle } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
 import { useDialogSave } from "@/composables/useDialogSave";
 import { usePermissions } from "@/composables/usePermissions";
 import { useAduanaCatalogStore } from "@/stores/aduanaCatalog";
@@ -43,7 +42,6 @@ const headers = [
   { title: "Costo", key: "cost", align: "end" },
   { title: "Venta", key: "sale", align: "end" },
   { title: "Mínimo", key: "minimum", align: "end" },
-  { title: "Impuestos", key: "tax_codes", sortable: false },
   { title: "Vigencia", key: "valid_from" },
   { title: "Activo", key: "active", sortable: false },
   { title: "Acciones", key: "actions", sortable: false, align: "end" },
@@ -52,7 +50,7 @@ const headers = [
 const store = useAduanaCatalogStore();
 const pricingStore = usePricingStore();
 const proveedorStore = useProveedorStore();
-const { costs, services, regimes, multiplierCodes, taxes } = storeToRefs(store);
+const { costs, services, regimes, multiplierCodes } = storeToRefs(store);
 const { smAndDown, xs } = useDisplay();
 const { can } = usePermissions();
 const canCreate = can(SCREEN, "NUEVO");
@@ -67,7 +65,6 @@ const onlyCurrent = ref(true);
 const dialog = shallowRef(false);
 const draft = ref<AduanaCostForm>(emptyCostForm(today));
 const saleEdited = shallowRef(false);
-const taxesEdited = shallowRef(false);
 const portItems = ref<Puerto[]>([]);
 const form = useTemplateRef("form");
 const { saving, serverError, save } = useDialogSave(dialog, form, persist);
@@ -89,11 +86,6 @@ const emptyText = computed(() =>
 );
 const serviceOptions = computed(() => selectableOptions(services.value, draft.value.service_id));
 const regimeOptions = computed(() => selectableOptions(regimes.value, draft.value.regime_id));
-const taxOptions = computed(() =>
-  taxes.value.filter(
-    (tax) => tax.scope === "CONCEPT" && (tax.active || draft.value.tax_ids.map(String).includes(String(tax.id))),
-  ),
-);
 const conceptOptions = computed(() => [
   ...new Set(costs.value.filter((cost) => cost.service_id === draft.value.service_id).map((cost) => cost.concept)),
 ]);
@@ -133,13 +125,6 @@ const validFromRules = required("Elige la fecha de inicio de la vigencia.");
 const validToRules = [() => endDateRule(draft.value.valid_from, draft.value.valid_to)];
 
 watch(
-  () => draft.value.billing_nature,
-  (nature) => {
-    if (!draft.value.id && !taxesEdited.value) draft.value.tax_ids = suggestedTaxIds(taxes.value, nature);
-  },
-);
-
-watch(
   () => [draft.value.cost, draft.value.billing_nature] as const,
   ([cost, nature]) => {
     draft.value.sale = nextSale(nature, cost, draft.value.sale, saleEdited.value);
@@ -148,7 +133,7 @@ watch(
 
 async function load() {
   loading.value = true;
-  const answers = await Promise.all([store.loadCosts(), store.loadServices(), store.loadRegimes(), store.loadTaxes()]);
+  const answers = await Promise.all([store.loadCosts(), store.loadServices(), store.loadRegimes()]);
   loading.value = false;
   const failed = answers.find(hasFailed);
   if (failed) Swal.fire({ icon: "error", text: failed.mensaje });
@@ -193,16 +178,13 @@ async function persist() {
 
 async function openDialog(cost: AduanaPredefinedCost | null) {
   saleEdited.value = cost ? Number(cost.sale) !== Number(cost.cost) : false;
-  taxesEdited.value = Boolean(cost);
-  const blank = emptyCostForm(today);
   draft.value = cost
     ? costFormFrom(cost)
     : {
-        ...blank,
+        ...emptyCostForm(today),
         modality_id: modalityFilter.value,
         service_id: serviceFilter.value,
         shipment_id: shipmentFilter.value,
-        tax_ids: suggestedTaxIds(taxes.value, blank.billing_nature),
       };
   portItems.value = cost?.port_id ? [{ id_port: cost.port_id, name: cost.port ?? "" }] : [];
   serverError.value = "";
@@ -322,9 +304,6 @@ onMounted(() =>
       </template>
       <template #[`item.minimum`]="{ item }">
         {{ money(item.minimum) }}
-      </template>
-      <template #[`item.tax_codes`]="{ item }">
-        {{ item.tax_codes ?? "—" }}
       </template>
       <template #[`item.valid_from`]="{ item }">
         {{ validity(item) }}
@@ -598,22 +577,6 @@ onMounted(() =>
                   min="0"
                   prefix="$"
                   :rules="amountRules"
-                />
-              </v-col>
-              <v-col cols="12">
-                <v-autocomplete
-                  id="aduana-cost-taxes"
-                  v-model="draft.tax_ids"
-                  :items="taxOptions"
-                  :item-title="taxOptionTitle"
-                  item-value="id"
-                  label="Impuestos"
-                  hint="Impuestos sobre el concepto. Al crear un costo se sugieren según la naturaleza."
-                  persistent-hint
-                  multiple
-                  chips
-                  closable-chips
-                  @update:model-value="taxesEdited = true"
                 />
               </v-col>
               <v-col

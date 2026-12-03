@@ -1,4 +1,4 @@
-import type { AduanaTax, AduanaTaxForm, BillingNature, TaxComponent } from "@/types/aduanaCatalog";
+import type { AduanaTax, AduanaTaxForm, TaxComponent } from "@/types/aduanaCatalog";
 import { TAX_COMPONENTS } from "@/types/aduanaCatalog";
 
 const GOODS_COMPONENTS = TAX_COMPONENTS.map((component) => component.value);
@@ -84,9 +84,6 @@ export const goodsTaxesFor = (taxes: AduanaTax[], modalityId: number | null, reg
       (tax.modality_id === null || String(tax.modality_id) === String(modalityId)) &&
       (tax.regime_id === null || String(tax.regime_id) === String(regimeId)),
   );
-
-export const suggestedTaxIds = (taxes: AduanaTax[], nature: BillingNature) =>
-  taxes.filter((tax) => tax.active && tax.scope === "CONCEPT" && tax.suggested_nature === nature).map((tax) => String(tax.id));
 
 export const taxOptionTitle = (tax: Pick<AduanaTax, "code" | "name"> & { active?: boolean }) => `${tax.code} · ${tax.name}${tax.active ? "" : " (inactivo)"}`;
 

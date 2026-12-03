@@ -148,7 +148,6 @@ export interface QuoteLineForm {
   unit_sale: Amount;
   minimum: Amount;
   use_minimum: boolean;
-  tax_ids: string[];
 }
 
 export interface QuoteOption {

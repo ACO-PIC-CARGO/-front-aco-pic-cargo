@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { storeToRefs } from "pinia";
-import { amountRule, suggestedTaxIds, taxOptionTitle } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
+import { amountRule } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
-import { BILLING_NATURES, type AduanaTax } from "@/types/aduanaCatalog";
-import type { QuoteLine, QuoteLineForm, QuoteTaxDefinition } from "@/types/aduanaQuote";
+import { BILLING_NATURES } from "@/types/aduanaCatalog";
+import type { QuoteLine, QuoteLineForm } from "@/types/aduanaQuote";
 import AduanaChargeSelect from "./AduanaChargeSelect.vue";
 import AduanaProviderField from "./AduanaProviderField.vue";
 import { chargeChoiceOf, chargeOf, isPercentCharge } from "./aduanaQuoteCharge";
@@ -18,16 +18,7 @@ const emit = defineEmits<{ save: [line: QuoteLine] }>();
 const { setup } = storeToRefs(useAduanaQuoteStore());
 const draft = ref<QuoteLineForm>(emptyLineForm());
 const provider = shallowRef<string | null>(null);
-const taxesTouched = shallowRef(false);
 const form = useTemplateRef("form");
-/** The catalog's taxes, plus the ones this cost already had that were deactivated later. */
-const conceptTaxes = computed<(AduanaTax | QuoteTaxDefinition)[]>(() => {
-  const listed = setup.value.taxes.filter((tax) => tax.scope === "CONCEPT");
-  const kept = (props.line?.taxes ?? []).filter(
-    (tax) => tax.tax_id !== null && !listed.some((item) => String(item.id) === String(tax.tax_id)),
-  );
-  return [...listed, ...kept.map((tax) => tax.definition)];
-});
 const charge = computed({
   get: () => chargeChoiceOf(draft.value),
   set: (choice) => Object.assign(draft.value, chargeOf(choice)),
@@ -42,22 +33,13 @@ watch(open, async (isOpen) => {
   if (!isOpen) return;
   draft.value = props.line ? lineFormFrom(props.line) : emptyLineForm();
   provider.value = props.line?.provider ?? null;
-  taxesTouched.value = props.line !== null;
-  if (!props.line) draft.value.tax_ids = suggestedTaxIds(setup.value.taxes, draft.value.billing_nature);
   await nextTick();
   form.value?.resetValidation();
 });
 
-watch(
-  () => draft.value.billing_nature,
-  (nature) => {
-    if (!taxesTouched.value) draft.value.tax_ids = suggestedTaxIds(setup.value.taxes, nature);
-  },
-);
-
 async function submit() {
   if (!(await form.value?.validate())?.valid) return;
-  emit("save", lineFromForm(draft.value, props.line, setup.value.taxes, provider.value));
+  emit("save", lineFromForm(draft.value, props.line, provider.value));
   open.value = false;
 }
 </script>
@@ -235,24 +217,6 @@ async function submit() {
                 v-model="draft.use_minimum"
                 density="compact"
                 label="Usar mínimo"
-              />
-            </v-col>
-            <v-col
-              cols="12"
-              class="py-1"
-            >
-              <v-autocomplete
-                v-model="draft.tax_ids"
-                density="compact"
-                :items="conceptTaxes"
-                :item-title="taxOptionTitle"
-                :item-value="(tax: AduanaTax | QuoteTaxDefinition) => String(tax.id)"
-                label="Impuestos del concepto"
-                no-data-text="No hay impuestos de concepto. Regístralos en Ficheros › Aduanas."
-                multiple
-                chips
-                closable-chips
-                @update:model-value="taxesTouched = true"
               />
             </v-col>
             <v-col

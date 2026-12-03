@@ -4,12 +4,11 @@ import { storeToRefs } from "pinia";
 import Swal from "sweetalert2";
 import moment from "moment";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
-import type { CostCandidate, QuoteLine, QuoteTax } from "@/types/aduanaQuote";
+import type { CostCandidate, QuoteLine } from "@/types/aduanaQuote";
 import { currencyFormat } from "@/utils/cotizacion";
 import AduanaQuoteCostPanels from "./AduanaQuoteCostPanels.vue";
 import AduanaQuoteLineDialog from "./AduanaQuoteLineDialog.vue";
 import AduanaQuoteSalePanels from "./AduanaQuoteSalePanels.vue";
-import AduanaQuoteTaxesDialog from "./AduanaQuoteTaxesDialog.vue";
 import AduanaQuoteTaxTable from "./AduanaQuoteTaxTable.vue";
 import { optionalWholeFrom, required } from "./aduanaQuoteFieldRules";
 import { cifOf, goodsComponents, lineFromCandidate, optionSections } from "./aduanaQuoteLines";
@@ -18,7 +17,7 @@ import { toNumber } from "./aduanaQuoteQuantity";
 const emit = defineEmits<{ compare: []; notes: [] }>();
 
 const store = useAduanaQuoteStore();
-const { saved, readonly, options, usedOptions, currentOption: option, currentTotals: totals, currentNumber, selling, cargo, setup } =
+const { saved, readonly, options, usedOptions, currentOption: option, currentTotals: totals, currentNumber, selling, cargo } =
   storeToRefs(store);
 const optionForm = useTemplateRef("optionForm");
 const taxesBlock = useTemplateRef<HTMLElement>("taxesBlock");
@@ -115,7 +114,7 @@ function saveLine(line: QuoteLine) {
 
 function addOptional(candidate: CostCandidate) {
   const current = option.value;
-  if (current) current.lines = [...current.lines, lineFromCandidate(candidate, setup.value.taxes)];
+  if (current) current.lines = [...current.lines, lineFromCandidate(candidate)];
 }
 
 async function removeLine(line: QuoteLine) {
@@ -129,18 +128,6 @@ async function removeLine(line: QuoteLine) {
   });
   const current = option.value;
   if (isConfirmed && current) current.lines = current.lines.filter((item) => item.key !== line.key);
-}
-
-const taxesDialog = shallowRef(false);
-const taxedLine = shallowRef<QuoteLine | null>(null);
-
-function editTaxes(line: QuoteLine) {
-  taxedLine.value = line;
-  taxesDialog.value = true;
-}
-
-function changeTaxes(taxes: QuoteTax[]) {
-  if (taxedLine.value) taxedLine.value.taxes = taxes;
 }
 </script>
 
@@ -277,7 +264,6 @@ function changeTaxes(taxes: QuoteTax[]) {
               :total="totals.sale"
               @create="editLine(null)"
               @remove="removeLine"
-              @taxes="editTaxes"
             />
           </v-col>
         </v-row>
@@ -344,7 +330,7 @@ function changeTaxes(taxes: QuoteTax[]) {
                       {{ currencyFormat(totals.sale) }}
                     </td>
                   </tr>
-                  <tr>
+                  <tr v-if="totals.conceptTaxes !== 0">
                     <td>Impuestos de los conceptos</td>
                     <td class="text-end">
                       {{ currencyFormat(totals.conceptTaxes) }}
@@ -401,11 +387,6 @@ function changeTaxes(taxes: QuoteTax[]) {
       v-model="lineDialog"
       :line="editingLine"
       @save="saveLine"
-    />
-    <AduanaQuoteTaxesDialog
-      v-model="taxesDialog"
-      :line="taxedLine"
-      @change="changeTaxes"
     />
   </v-container>
 </template>

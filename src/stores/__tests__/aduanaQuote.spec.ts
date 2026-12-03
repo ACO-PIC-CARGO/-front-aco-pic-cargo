@@ -119,7 +119,7 @@ describe("aduanaQuote store", () => {
   describe("the option on screen", () => {
     const withLine = (number: number, unit_cost: number, unit_sale: number) => ({
       ...newOption(number, "2026-11-27"),
-      lines: [{ ...lineFromCandidate(candidate(), []), unit_cost, unit_sale }],
+      lines: [{ ...lineFromCandidate(candidate()), unit_cost, unit_sale }],
     });
 
     test("a new option is shown, and removing it goes back to the one before it", () => {
@@ -372,7 +372,7 @@ describe("aduanaQuote store", () => {
 
         expect([store.readonly, store.editing]).toEqual([false, true]);
         expect(store.currentOption!.number).toBe(2);
-        expect(store.currentTotals).toMatchObject({ cost: 10, sale: 100, total: 206 });
+        expect(store.currentTotals).toMatchObject({ cost: 10, sale: 100, total: 190 });
         expect(store.candidates.map((item) => item.concept)).toEqual(["A", "B"]);
         expect(store.services.map((service) => [service.name, service.included])).toEqual([["Despacho", true], ["Almacén", false]]);
         expect(store.options.flatMap((option) => option.lines.map((line) => line.concept))).toEqual(["Honorario", "Comisión"]);

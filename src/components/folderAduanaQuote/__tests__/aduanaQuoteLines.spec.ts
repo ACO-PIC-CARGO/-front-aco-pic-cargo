@@ -10,6 +10,7 @@ import {
   optionProviders,
   optionSections,
   optionTotals,
+  quoteTaxFrom,
   reloadCatalogLines,
   reloadGoodsTaxes,
   serviceLineCount,
@@ -35,12 +36,10 @@ const tax = (fields: Partial<AduanaTax> = {}): AduanaTax => ({
 });
 const IVA = tax();
 const ISR = tax({ id: "2", code: "ISR", name: "ISR 10%", effect: "WITHHOLD", rate: "10", sequence: 20 });
-const RET = tax({ id: "4", code: "RET", name: "Retención", effect: "WITHHOLD", rate: "4", sequence: 30 });
 const IGV = tax({
   id: "3", code: "IGV", name: "IGV", scope: "GOODS", sequence: 10,
   base: [{ component: "FOB", ref_tax_id: null }, { component: "FREIGHT", ref_tax_id: null }, { component: "INSURANCE", ref_tax_id: null }],
 });
-const TAXES = [IVA, ISR, RET, IGV];
 
 const candidate = (fields: Partial<CostCandidate> = {}): CostCandidate => ({
   id: "100", service_id: "1", service: "Despacho", service_position: 1, concept: "Honorario", billing_nature: "AGENT_FEE",
@@ -53,7 +52,7 @@ const cargo: QuoteCargo = { containers: [], packages: 2, weight_kg: 500, volume_
 const context: LineContext = { cargo, multipliers: [], shipmentId: 3 };
 
 const manualLine = (serviceId: string): QuoteLine => ({
-  ...lineFromCandidate(candidate({ service_id: serviceId, concept: "Manual", tax_ids: [] }), TAXES),
+  ...lineFromCandidate(candidate({ service_id: serviceId, concept: "Manual", tax_ids: [] })),
   predefined_cost_id: null,
 });
 const optionWith = (lines: QuoteLine[]): QuoteOption => ({ ...newOption(1, TODAY), lines });
@@ -74,11 +73,11 @@ describe("sideTotal", () => {
 });
 
 describe("lineFromCandidate", () => {
-  test("copies the cost and loads its concept taxes, skipping taxes missing from the catalog", () => {
-    const line = lineFromCandidate(candidate({ tax_ids: ["1", "2", "99"] }), TAXES);
+  test("copies the cost and brings no taxes, even the ones the catalog still assigns to it", () => {
+    const line = lineFromCandidate(candidate({ tax_ids: ["1", "2"] }));
 
     expect(line).toMatchObject({ predefined_cost_id: "100", concept: "Honorario", quantity: "1", unit_sale: "1000" });
-    expect(line.taxes.map((item) => [item.definition.code, item.applied])).toEqual([["IVA", true], ["ISR", true]]);
+    expect(line.taxes).toEqual([]);
   });
 });
 
@@ -174,7 +173,7 @@ describe("options", () => {
   ];
 
   test("the first option loads the preloaded costs of checked services and the goods taxes, valid 7 days with 35 transit days", () => {
-    const option = firstOption(candidates, services, TAXES, [IGV], TODAY);
+    const option = firstOption(candidates, services, [IGV], TODAY);
 
     expect(concepts(option)).toEqual(["A"]);
     expect(option.goods_taxes.map((item) => item.definition.code)).toEqual(["IGV"]);
@@ -182,7 +181,7 @@ describe("options", () => {
   });
 
   test("a new option copies the lines deeply, so editing the copy leaves the original alone", () => {
-    const original = firstOption(candidates, services, TAXES, [IGV], TODAY);
+    const original = firstOption(candidates, services, [IGV], TODAY);
     const copy = copyOption(original, 2, TODAY);
     copy.lines[0]!.unit_sale = "1";
 
@@ -192,11 +191,11 @@ describe("options", () => {
   });
 
   test("unchecking a service removes only its lines; checking it again never duplicates catalog lines", () => {
-    const start = [optionWith([lineFromCandidate(candidates[0]!, TAXES), manualLine("1"), manualLine("2")])];
+    const start = [optionWith([lineFromCandidate(candidates[0]!), manualLine("1"), manualLine("2")])];
 
-    const off = toggleService(start, "1", false, candidates, TAXES);
-    const on = toggleService(off, "1", true, candidates, TAXES);
-    const again = toggleService(on, "1", true, candidates, TAXES);
+    const off = toggleService(start, "1", false, candidates);
+    const on = toggleService(off, "1", true, candidates);
+    const again = toggleService(on, "1", true, candidates);
 
     expect(off[0]!.lines.map((line) => String(line.service_id))).toEqual(["2"]);
     expect(concepts(on[0]!)).toEqual(["Manual", "A"]);
@@ -205,12 +204,12 @@ describe("options", () => {
 
   test("a route reload replaces catalog lines and goods taxes and keeps manual ones", () => {
     const start: QuoteOption = {
-      ...optionWith([lineFromCandidate(candidates[0]!, TAXES), manualLine("1")]),
+      ...optionWith([lineFromCandidate(candidates[0]!), manualLine("1")]),
       goods_taxes: [manualTax({ name: "Tasa", effect: "ADD", calc: "FIXED", rate: null, amount: 5, components: [] }, "GOODS", 1)],
     };
     const fresh = [candidate({ id: "200", concept: "A nueva ruta" })];
 
-    const reloaded = reloadGoodsTaxes(reloadCatalogLines([start], fresh, services, TAXES), [IGV]);
+    const reloaded = reloadGoodsTaxes(reloadCatalogLines([start], fresh, services), [IGV]);
 
     expect(reloaded[0]!.lines.map((line) => [line.concept, line.predefined_cost_id])).toEqual([
       ["Manual", null],
@@ -235,9 +234,9 @@ describe("optionSections", () => {
 
   test("one section per checked service with its lines, totals and the optional concepts still to add", () => {
     const option = optionWith([
-      lineFromCandidate(candidates[0]!, TAXES),
+      lineFromCandidate(candidates[0]!),
       { ...manualLine("1"), unit_cost: 5, unit_sale: 7.5 },
-      { ...lineFromCandidate(candidates[2]!, TAXES), unit_cost: 0, unit_sale: 0 },
+      { ...lineFromCandidate(candidates[2]!), unit_cost: 0, unit_sale: 0 },
     ]);
 
     const sections = optionSections(option, services, candidates, context);
@@ -263,8 +262,9 @@ describe("optionProviders", () => {
 });
 
 describe("totals", () => {
-  test("an option adds sale, cost, concept taxes (VAT minus withholding) and goods taxes on the CIF", () => {
-    const option: QuoteOption = { ...optionWith([lineFromCandidate(candidate(), TAXES)]), goods_taxes: firstOption([], [], TAXES, [IGV], TODAY).goods_taxes };
+  test("an option adds sale, cost, the concept taxes saved before they were dropped, and goods taxes on the CIF", () => {
+    const savedBefore = { ...lineFromCandidate(candidate()), taxes: [IVA, ISR].map(quoteTaxFrom) };
+    const option: QuoteOption = { ...optionWith([savedBefore]), goods_taxes: firstOption([], [], [IGV], TODAY).goods_taxes };
 
     expect(optionTotals(option, context)).toEqual({
       cost: 0,
@@ -286,28 +286,20 @@ describe("totals", () => {
 });
 
 describe("lineFromForm", () => {
-  test("editing keeps manual taxes and the overrides of kept taxes, adds new ones and drops unchecked ones", () => {
-    const previous = lineFromCandidate(candidate(), TAXES);
-    previous.taxes[0]!.manual_amount = "5";
-    const manual = manualTax({ name: "Ajuste", effect: "ADD", calc: "FIXED", rate: null, amount: 1, components: [] }, "CONCEPT", 99);
-    previous.taxes.push(manual);
+  test("a cost saved from its dialog has no taxes, even the ones it had", () => {
+    const previous = { ...lineFromCandidate(candidate()), taxes: [IVA, ISR].map(quoteTaxFrom) };
 
-    const line = lineFromForm({ ...lineFormFrom(previous), tax_ids: ["1", "4"] }, previous, TAXES, null);
+    const line = lineFromForm(lineFormFrom(previous), previous, null);
 
-    expect(line.taxes.map((item) => [item.definition.code, item.manual_amount])).toEqual([
-      ["IVA", "5"],
-      ["MANUAL", null],
-      ["RET", null],
-    ]);
+    expect(line.taxes).toEqual([]);
     expect(line.key).toBe(previous.key);
     expect(line.predefined_cost_id).toBe("100");
   });
 
   test("only the chosen basis keeps its fields", () => {
     const line = lineFromForm(
-      { ...lineFormFrom(lineFromCandidate(candidate(), TAXES)), basis: "MULTIPLIER", multiplier_code: "2", quantity_unit: "hora" },
+      { ...lineFormFrom(lineFromCandidate(candidate())), basis: "MULTIPLIER", multiplier_code: "2", quantity_unit: "hora" },
       null,
-      TAXES,
       null,
     );
 
@@ -318,7 +310,7 @@ describe("lineFromForm", () => {
 describe("serviceLineCount", () => {
   test("counts a service's lines across every option, catalog and manual alike", () => {
     const options = [
-      optionWith([lineFromCandidate(candidate(), TAXES), manualLine("1"), manualLine("2")]),
+      optionWith([lineFromCandidate(candidate()), manualLine("1"), manualLine("2")]),
       optionWith([manualLine("1")]),
     ];
 

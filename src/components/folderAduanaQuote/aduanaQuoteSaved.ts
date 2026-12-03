@@ -86,7 +86,8 @@ const liveTax = (tax: QuoteTax): QuoteTax => ({ ...tax, saved: undefined });
 export const withLiveAmounts = (options: QuoteOption[]): QuoteOption[] =>
   options.map((option) => ({
     ...option,
-    lines: option.lines.map((line) => ({ ...line, saved: undefined, taxes: line.taxes.map(liveTax) })),
+    // Taxes on concepts were dropped on 2026-12-03; an edited quote loses the ones it had.
+    lines: option.lines.map((line) => ({ ...line, saved: undefined, taxes: [] })),
     goods_taxes: option.goods_taxes.map(liveTax),
   }));
 

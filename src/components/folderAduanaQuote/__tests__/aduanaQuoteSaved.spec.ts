@@ -53,11 +53,11 @@ describe("saved amounts", () => {
 });
 
 describe("withLiveAmounts", () => {
-  test("an edited quote computes its amounts again, keeping the taxes' own rates and manual amounts", () => {
+  test("an edited quote computes its amounts again, drops its concept taxes and keeps the customs taxes' rates and manual amounts", () => {
     const state = stateFromSaved(savedQuote());
 
     expect(optionTotals(withLiveAmounts(state.options)[1]!, contextOf(state))).toEqual({
-      cost: 10, sale: 100, profit: 90, conceptTaxes: 16, goodsTaxes: 90, total: 206,
+      cost: 10, sale: 100, profit: 90, conceptTaxes: 0, goodsTaxes: 90, total: 190,
     });
   });
 
