@@ -47,70 +47,61 @@ export interface AduanaRegimeForm {
   active: boolean;
 }
 
-export interface AduanaMultiplierCode {
-  code: string;
+export type AduanaCostSection = "ADUANA" | "ALMACEN";
+
+/** What a set of predefined costs is keyed by, as in Pricing. */
+export interface AduanaCostRoute {
+  modality_id: number;
+  shipment_id: number;
+  incoterm_id: number;
+}
+
+export interface AduanaCostIncoterm {
+  id: number;
+  name: string;
+  costs: number;
+  updated_config: string | null;
+}
+
+/** A multiplier as Pricing's cargar_multiplicador_config_costo lists it. */
+export interface AduanaCostMultiplier {
+  id: number;
+  code: number;
   name: string;
 }
 
 export interface AduanaPredefinedCost {
-  id: number;
-  service_id: number;
-  service: string;
-  concept: string;
-  billing_nature: BillingNature;
+  id: string;
   modality_id: number;
-  modality: string;
-  shipment_id: number | null;
-  shipment: string | null;
-  port_id: number | null;
-  port: string | null;
-  regime_id: number | null;
-  regime: string | null;
-  basis: ChargeBasis;
-  multiplier_code: string | null;
-  multiplier: string | null;
-  quantity_unit: string | null;
-  default_quantity: number | string | null;
-  included_lines: number | null;
-  cost: number | string;
-  sale: number | string;
-  minimum: number | string;
-  use_minimum: boolean;
-  provider_id: number | null;
+  shipment_id: number;
+  incoterm_id: number;
+  section: AduanaCostSection;
+  service_id: string;
+  service: string;
+  provider_id: number;
   provider: string | null;
-  preloaded: boolean;
-  valid_from: string;
-  valid_to: string | null;
+  multiplier_id: number;
+  multiplier: string | null;
+  multiplier_code: string | null;
+  concept: string;
+  price: string;
+  use_minimum: boolean;
+  minimum: string;
   active: boolean;
-  created_at: string | null;
-  updated_at: string | null;
-  tax_ids: string[];
-  tax_codes: string | null;
 }
 
 type Amount = number | string | null;
 
 export interface AduanaCostForm {
-  id: number | null;
-  service_id: number | null;
-  concept: string;
-  billing_nature: BillingNature;
-  modality_id: number | null;
-  shipment_id: number | null;
-  port_id: number | null;
-  basis: ChargeBasis;
-  multiplier_code: string | null;
-  quantity_unit: string;
-  default_quantity: Amount;
-  included_lines: Amount;
-  cost: Amount;
-  sale: Amount;
-  minimum: Amount;
-  use_minimum: boolean;
+  id: string | null;
+  section: AduanaCostSection;
+  service_id: number | string | null;
   provider_id: number | null;
-  preloaded: boolean;
-  valid_from: string | null;
-  valid_to: string | null;
+  multiplier_id: number | null;
+  concept: string;
+  price: Amount;
+  use_minimum: boolean;
+  minimum: Amount;
   active: boolean;
 }
 

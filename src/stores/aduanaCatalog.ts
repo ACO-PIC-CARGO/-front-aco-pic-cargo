@@ -1,10 +1,12 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
-import { costPayload } from "@/components/Configuracion/Aduanas/aduanaCostRules";
+import { costsPayload } from "@/components/Configuracion/Aduanas/aduanaCostRules";
 import { taxPayload } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
 import type {
   AduanaCostForm,
-  AduanaMultiplierCode,
+  AduanaCostIncoterm,
+  AduanaCostMultiplier,
+  AduanaCostRoute,
   AduanaPredefinedCost,
   AduanaRegime,
   AduanaRegimeForm,
@@ -15,6 +17,7 @@ import type {
 } from "@/types/aduanaCatalog";
 import type { AduanaNote, AduanaNoteForm, Id } from "@/types/aduanaQuote";
 import { request } from "@/utils/request";
+import { sessionBranchId } from "@/utils/sesion";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const url = (path: string) => import.meta.env.VITE_URL_MAIN + path;
@@ -27,8 +30,9 @@ const saveTo = (path: string, id: number | string | null, data: object) =>
 export const useAduanaCatalogStore = defineStore("aduanaCatalog", () => {
   const services = ref<AduanaService[]>([]);
   const regimes = ref<AduanaRegime[]>([]);
+  const costIncoterms = ref<AduanaCostIncoterm[]>([]);
   const costs = ref<AduanaPredefinedCost[]>([]);
-  const multiplierCodes = ref<AduanaMultiplierCode[]>([]);
+  const costMultipliers = ref<AduanaCostMultiplier[]>([]);
   const taxes = ref<AduanaTax[]>([]);
   const notes = ref<AduanaNote[]>([]);
 
@@ -44,24 +48,37 @@ export const useAduanaCatalogStore = defineStore("aduanaCatalog", () => {
     return answer;
   }
 
-  async function loadCosts() {
+  async function loadCostIncoterms(modalityId: number, shipmentId: number) {
+    const answer = await request<AduanaCostIncoterm>({
+      method: "get",
+      url: url("aduana_predefined_costs/incoterms"),
+      headers: JSON_HEADERS,
+      params: { modality_id: modalityId, shipment_id: shipmentId },
+    });
+    costIncoterms.value = answer.estadoflag ? answer.data : [];
+    return answer;
+  }
+
+  async function loadCosts(route: AduanaCostRoute) {
     const answer = await request<AduanaPredefinedCost>({
       method: "get",
       url: url("aduana_predefined_costs"),
       headers: JSON_HEADERS,
+      params: route,
     });
     costs.value = answer.estadoflag ? answer.data : [];
     return answer;
   }
 
-  async function loadMultiplierCodes(shipmentId: number | null) {
-    const answer = await request<AduanaMultiplierCode>({
+  /** Pricing's own multiplier list for a shipment type, the one its cost screen offers. */
+  async function loadCostMultipliers(shipmentId: number) {
+    const answer = await request<AduanaCostMultiplier>({
       method: "get",
-      url: url("aduana_multiplier_codes"),
+      url: url("cargar_multiplicador_config_costo"),
       headers: JSON_HEADERS,
-      params: { shipment_id: shipmentId ?? undefined },
+      params: { id_shipment: shipmentId, id_branch: sessionBranchId() },
     });
-    multiplierCodes.value = answer.estadoflag ? answer.data : [];
+    costMultipliers.value = answer.estadoflag ? answer.data : [];
     return answer;
   }
 
@@ -84,7 +101,16 @@ export const useAduanaCatalogStore = defineStore("aduanaCatalog", () => {
   const removeTax = (id: number | string) =>
     request({ method: "delete", url: url(`aduana_taxes/${id}`), headers: JSON_HEADERS });
 
-  const saveCost = (form: AduanaCostForm) => saveTo("aduana_predefined_costs", form.id, costPayload(form));
+  /** A new cost is created (NUEVO) and a saved one edited (MODIFICAR), one at a time. */
+  const saveCost = (route: AduanaCostRoute, form: AduanaCostForm) =>
+    request({
+      method: form.id ? "put" : "post",
+      url: url("aduana_predefined_costs"),
+      headers: JSON_HEADERS,
+      data: costsPayload(route, form),
+    });
+  const removeCost = (id: string) =>
+    request({ method: "delete", url: url(`aduana_predefined_costs/${id}`), headers: JSON_HEADERS });
 
   async function loadNotes() {
     const answer = await request<AduanaNote>({ method: "get", url: url("aduana_catalog_notes"), headers: JSON_HEADERS });
@@ -108,20 +134,23 @@ export const useAduanaCatalogStore = defineStore("aduanaCatalog", () => {
     removeNote,
     services,
     regimes,
+    costIncoterms,
     costs,
-    multiplierCodes,
+    costMultipliers,
     taxes,
     loadTaxes,
     saveTax,
     removeTax,
     loadServices,
     loadRegimes,
+    loadCostIncoterms,
     loadCosts,
-    loadMultiplierCodes,
+    loadCostMultipliers,
     saveService,
     removeService,
     saveRegime,
     removeRegime,
     saveCost,
+    removeCost,
   };
 });

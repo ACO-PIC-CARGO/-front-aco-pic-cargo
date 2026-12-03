@@ -1,105 +1,98 @@
 import { describe, expect, test } from "vitest";
 import {
+  copyCostForm,
   costFormFrom,
-  costPayload,
+  costsPayload,
   emptyCostForm,
-  endDateRule,
-  isCurrentOn,
-  nextSale,
   selectableOptions,
+  withCurrentMultiplier,
 } from "@/components/Configuracion/Aduanas/aduanaCostRules";
-import type { AduanaPredefinedCost } from "@/types/aduanaCatalog";
+import type { AduanaCostMultiplier, AduanaPredefinedCost } from "@/types/aduanaCatalog";
 
-describe("nextSale", () => {
-  test("a reimbursement copies the cost until the user types a sale", () => {
-    expect(nextSale("THIRD_PARTY", 80, 10, false)).toBe(80);
-    expect(nextSale("GOVERNMENT_FEE", 80, 10, false)).toBe(80);
-    expect(nextSale("THIRD_PARTY", 80, 95, true)).toBe(95);
-  });
+const ROUTE = { modality_id: 1, shipment_id: 2, incoterm_id: 9 };
+const saved: AduanaPredefinedCost = {
+  id: "41",
+  modality_id: 1,
+  shipment_id: 2,
+  incoterm_id: 9,
+  section: "ALMACEN",
+  service_id: "85",
+  service: "ALMACEN ADUANERO",
+  provider_id: 17,
+  provider: "ALMACÉN DEMO SAC",
+  multiplier_id: 3,
+  multiplier: "M3",
+  multiplier_code: "2",
+  concept: "Almacenaje",
+  price: "15.00",
+  use_minimum: true,
+  minimum: "30.0000",
+  active: false,
+};
 
-  test("an agent fee never copies the cost", () => {
-    expect(nextSale("AGENT_FEE", 80, 150, false)).toBe(150);
-  });
-});
+describe("costsPayload", () => {
+  test("sends the route and one row, with a trimmed concept and numbers for its amounts", () => {
+    const form = { ...emptyCostForm("ADUANA"), service_id: "85", provider_id: 17, multiplier_id: 3, concept: "  Despacho ", price: "120.5" };
 
-describe("costPayload", () => {
-  test("only the chosen basis' fields travel, so switching basis never sends a stale value", () => {
-    const form = {
-      ...emptyCostForm("2026-11-27"),
-      basis: "TARIFF_LINE" as const,
-      multiplier_code: "7",
-      quantity_unit: "hora",
-      default_quantity: "3",
-      included_lines: "5",
-    };
-
-    expect(costPayload(form)).toMatchObject({
-      basis: "TARIFF_LINE",
-      multiplier_code: null,
-      quantity_unit: null,
-      default_quantity: null,
-      included_lines: 5,
+    expect(costsPayload(ROUTE, form)).toEqual({
+      ...ROUTE,
+      costs: [
+        {
+          id: null, section: "ADUANA", service_id: "85", provider_id: 17, multiplier_id: 3, concept: "Despacho",
+          price: 120.5, use_minimum: false, minimum: null, active: true,
+        },
+      ],
     });
   });
 
-  test("numbers typed as text become numbers, an empty minimum is 0 and an empty end date is open", () => {
-    const form = { ...emptyCostForm("2026-11-27"), cost: "12.5", sale: "", minimum: "", valid_to: "" };
-
-    expect(costPayload(form)).toMatchObject({ cost: 12.5, sale: null, minimum: 0, valid_to: null });
+  test("a blank price travels as null, so the server answers with its own message", () => {
+    expect(costsPayload(ROUTE, { ...emptyCostForm("ADUANA"), price: "  " }).costs[0]!.price).toBeNull();
   });
 
-  test("a cost saves without regime, so one that had a regime loads for every regime once edited", () => {
-    const withRegime = { ...emptyCostForm("2026-11-27"), id: 9, regime_id: 347 } as unknown as AduanaPredefinedCost;
+  test("the minimum only travels while the switch is on", () => {
+    const form = { ...costFormFrom(saved) };
 
-    expect(costPayload(costFormFrom(withRegime)).regime_id).toBeNull();
+    expect(costsPayload(ROUTE, form).costs[0]!.minimum).toBe(30);
+    expect(costsPayload(ROUTE, { ...form, use_minimum: false }).costs[0]!.minimum).toBeNull();
   });
 });
 
-describe("isCurrentOn", () => {
-  const cost = { active: true, valid_from: "2026-01-01", valid_to: "2026-06-30" };
+describe("costFormFrom", () => {
+  test("opens the amounts as plain numbers, not with the four decimals the column keeps", () => {
+    expect(costFormFrom(saved)).toMatchObject({ price: 15, minimum: 30 });
+  });
+});
 
-  test("both validity ends count as current", () => {
-    expect(isCurrentOn(cost, "2026-01-01")).toBe(true);
-    expect(isCurrentOn(cost, "2026-06-30")).toBe(true);
-    expect(isCurrentOn(cost, "2026-07-01")).toBe(false);
-    expect(isCurrentOn(cost, "2025-12-31")).toBe(false);
+describe("copyCostForm", () => {
+  test("keeps every value of the saved cost but becomes a new one", () => {
+    expect(copyCostForm(saved)).toEqual({ ...costFormFrom(saved), id: null });
+  });
+});
+
+describe("withCurrentMultiplier", () => {
+  const multipliers: AduanaCostMultiplier[] = [{ id: 3, code: 2, name: "M3" }];
+
+  test("adds the cost's own multiplier when the list no longer offers it, so the field shows its name", () => {
+    expect(withCurrentMultiplier(multipliers, { multiplier_id: 70, multiplier: "CONTENEDOR VIEJO", multiplier_code: "12" })).toEqual([
+      { id: 70, code: 12, name: "CONTENEDOR VIEJO" },
+      ...multipliers,
+    ]);
   });
 
-  test("an open end stays current and an inactive cost never is", () => {
-    expect(isCurrentOn({ ...cost, valid_to: null }, "2030-01-01")).toBe(true);
-    expect(isCurrentOn({ ...cost, active: false }, "2026-03-01")).toBe(false);
+  test("leaves the list alone when it has the multiplier or the cost is new", () => {
+    expect(withCurrentMultiplier(multipliers, { multiplier_id: 3, multiplier: "M3", multiplier_code: "2" })).toBe(multipliers);
+    expect(withCurrentMultiplier(multipliers, null)).toBe(multipliers);
   });
 });
 
 describe("selectableOptions", () => {
-  test("inactive options are hidden unless the edited cost already uses them", () => {
+  test("offers active items plus the one already chosen", () => {
     const items = [
       { id: 1, active: true },
       { id: 2, active: false },
+      { id: 3, active: false },
     ];
 
-    expect(selectableOptions(items, null).map((item) => item.id)).toEqual([1]);
-    expect(selectableOptions(items, 2).map((item) => item.id)).toEqual([1, 2]);
-  });
-});
-
-describe("endDateRule", () => {
-  const END_BEFORE_START = "La fecha de fin debe ser igual o posterior a la fecha de inicio.";
-
-  test("compares the ISO dates, so an early-month end date after the start is accepted", () => {
-    expect(endDateRule("2026-11-27", "2026-12-15")).toBe(true);
-    expect(endDateRule("2026-11-27", "2026-11-27")).toBe(true);
-  });
-
-  test("an end before the start is refused, and an open end is fine", () => {
-    expect(endDateRule("2026-11-27", "2026-11-26")).toBe(END_BEFORE_START);
-    expect(endDateRule("2026-11-27", null)).toBe(true);
-    expect(endDateRule(null, "2026-01-01")).toBe(true);
-  });
-});
-
-describe("costPayload taxes", () => {
-  test("a cost carries no concept taxes, so the server keeps the links it had", () => {
-    expect(costPayload(emptyCostForm("2026-11-27"))).not.toHaveProperty("tax_ids");
+    expect(selectableOptions(items, "2").map((item) => item.id)).toEqual([1, 2]);
   });
 });
