@@ -80,7 +80,7 @@ describe("baseTaxOptions", () => {
 });
 
 describe("goodsTaxesFor", () => {
-  test("keeps the active goods taxes whose direction and regime match or are left open", () => {
+  test("keeps the active goods taxes whose direction matches or is left open, whatever regime they once had", () => {
     const taxes = [
       tax({ id: "1", scope: "GOODS", suggested_nature: null }),
       tax({ id: "2", scope: "GOODS", suggested_nature: null, modality_id: 1 }),
@@ -90,8 +90,7 @@ describe("goodsTaxesFor", () => {
       tax({ id: "6", scope: "CONCEPT" }),
     ];
 
-    expect(goodsTaxesFor(taxes, 1, "7").map((item) => item.id)).toEqual(["1", "2"]);
-    expect(goodsTaxesFor(taxes, 1, "9").map((item) => item.id)).toEqual(["1", "2", "4"]);
+    expect(goodsTaxesFor(taxes, 1).map((item) => item.id)).toEqual(["1", "2", "4"]);
   });
 });
 

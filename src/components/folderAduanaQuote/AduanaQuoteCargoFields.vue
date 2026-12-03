@@ -26,7 +26,7 @@ const CONTAINER_HEADERS = [
 ];
 
 const store = useAduanaQuoteStore();
-const { readonly, cargo, header, setup, shipment, fcl, containerTypes, portsOrigin, portsDestination } = storeToRefs(store);
+const { readonly, cargo, header, shipment, fcl, containerTypes, portsOrigin, portsDestination } = storeToRefs(store);
 const routeForm = useTemplateRef("routeForm");
 const piecesForm = useTemplateRef("piecesForm");
 const draft = ref<Record<keyof CargoTotals, Amount>>({ packages: null, weight_kg: null, volume_m3: null });
@@ -127,23 +127,6 @@ defineExpose({ validate });
               no-data-text="Escribe para buscar el puerto."
               :rules="required('Elige el puerto de destino.')"
               @update:search="searchPorts('destination', $event)"
-            />
-          </v-col>
-          <v-col
-            cols="12"
-            lg="6"
-            class="py-1"
-          >
-            <v-autocomplete
-              v-model="header.regime_id"
-              label="Régimen Aduanero"
-              variant="outlined"
-              density="compact"
-              class="my-1"
-              :items="setup.regimes"
-              item-title="name"
-              item-value="id"
-              :rules="required('Elige el régimen.')"
             />
           </v-col>
           <v-col

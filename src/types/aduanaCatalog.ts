@@ -98,7 +98,6 @@ export interface AduanaCostForm {
   modality_id: number | null;
   shipment_id: number | null;
   port_id: number | null;
-  regime_id: number | null;
   basis: ChargeBasis;
   multiplier_code: string | null;
   quantity_unit: string;

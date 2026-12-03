@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  costFormFrom,
   costPayload,
   emptyCostForm,
   endDateRule,
@@ -7,6 +8,7 @@ import {
   nextSale,
   selectableOptions,
 } from "@/components/Configuracion/Aduanas/aduanaCostRules";
+import type { AduanaPredefinedCost } from "@/types/aduanaCatalog";
 
 describe("nextSale", () => {
   test("a reimbursement copies the cost until the user types a sale", () => {
@@ -44,6 +46,12 @@ describe("costPayload", () => {
     const form = { ...emptyCostForm("2026-11-27"), cost: "12.5", sale: "", minimum: "", valid_to: "" };
 
     expect(costPayload(form)).toMatchObject({ cost: 12.5, sale: null, minimum: 0, valid_to: null });
+  });
+
+  test("a cost saves without regime, so one that had a regime loads for every regime once edited", () => {
+    const withRegime = { ...emptyCostForm("2026-11-27"), id: 9, regime_id: 347 } as unknown as AduanaPredefinedCost;
+
+    expect(costPayload(costFormFrom(withRegime)).regime_id).toBeNull();
   });
 });
 

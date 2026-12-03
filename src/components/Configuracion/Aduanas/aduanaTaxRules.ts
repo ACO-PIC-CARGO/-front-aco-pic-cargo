@@ -75,14 +75,11 @@ export const baseTaxOptions = (taxes: AduanaTax[], form: Pick<AduanaTaxForm, "id
   );
 };
 
-/** Goods taxes that load for a direction and regime: a tax with either key empty applies to every value. */
-export const goodsTaxesFor = (taxes: AduanaTax[], modalityId: number | null, regimeId: number | string | null) =>
+/** Goods taxes that load for a direction: a tax without one applies to both. */
+export const goodsTaxesFor = (taxes: AduanaTax[], modalityId: number | null) =>
   taxes.filter(
     (tax) =>
-      tax.active &&
-      tax.scope === "GOODS" &&
-      (tax.modality_id === null || String(tax.modality_id) === String(modalityId)) &&
-      (tax.regime_id === null || String(tax.regime_id) === String(regimeId)),
+      tax.active && tax.scope === "GOODS" && (tax.modality_id === null || String(tax.modality_id) === String(modalityId)),
   );
 
 export const taxOptionTitle = (tax: Pick<AduanaTax, "code" | "name"> & { active?: boolean }) => `${tax.code} · ${tax.name}${tax.active ? "" : " (inactivo)"}`;

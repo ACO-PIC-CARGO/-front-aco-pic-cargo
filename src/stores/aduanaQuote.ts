@@ -128,7 +128,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     multipliers: setup.value.multipliers,
     shipmentId: header.value.shipment_id,
   }));
-  const goodsTaxes = computed(() => goodsTaxesFor(setup.value.taxes, header.value.modality_id, header.value.regime_id));
+  const goodsTaxes = computed(() => goodsTaxesFor(setup.value.taxes, header.value.modality_id));
   const usedOptions = computed(() => options.value.filter((option) => option.selected));
   const currentOption = computed(() => {
     const shown = selling.value ? usedOptions.value : options.value;

@@ -85,7 +85,7 @@ const simulation = ref({
 const cif = computed(() => Number(simulation.value.fob) + Number(simulation.value.freight) + Number(simulation.value.insurance));
 const byDefault = (list: AduanaTax[]) =>
   Object.fromEntries(list.map((tax): [string, TaxOverride] => [String(tax.id), { applied: tax.applies_by_default }]));
-const simulatedGoods = computed(() => goodsTaxesFor(taxes.value, simulation.value.modality_id, null));
+const simulatedGoods = computed(() => goodsTaxesFor(taxes.value, simulation.value.modality_id));
 const goodsResults = computed(() =>
   computeTaxes(
     simulatedGoods.value,

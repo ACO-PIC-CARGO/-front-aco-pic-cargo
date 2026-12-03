@@ -971,11 +971,6 @@ const routes = [
         component: () => import("../views/Configuracion/Aduanas/AduanaServices.vue"),
       },
       {
-        path: "configuracion/aduanas/regimenes",
-        name: "aduanaRegimes",
-        component: () => import("../views/Configuracion/Aduanas/AduanaRegimes.vue"),
-      },
-      {
         path: "configuracion/aduanas/impuestos",
         name: "aduanaTaxes",
         component: () => import("../views/Configuracion/Aduanas/AduanaTaxes.vue"),

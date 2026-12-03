@@ -37,7 +37,6 @@ const headers = [
   { title: "Sentido", key: "modality" },
   { title: "Embarque", key: "shipment" },
   { title: "Puerto", key: "port" },
-  { title: "Régimen", key: "regime" },
   { title: "Base", key: "basis", sortable: false },
   { title: "Costo", key: "cost", align: "end" },
   { title: "Venta", key: "sale", align: "end" },
@@ -50,7 +49,7 @@ const headers = [
 const store = useAduanaCatalogStore();
 const pricingStore = usePricingStore();
 const proveedorStore = useProveedorStore();
-const { costs, services, regimes, multiplierCodes } = storeToRefs(store);
+const { costs, services, multiplierCodes } = storeToRefs(store);
 const { smAndDown, xs } = useDisplay();
 const { can } = usePermissions();
 const canCreate = can(SCREEN, "NUEVO");
@@ -85,7 +84,6 @@ const emptyText = computed(() =>
     : "Aún no hay costos predefinidos para estos filtros.",
 );
 const serviceOptions = computed(() => selectableOptions(services.value, draft.value.service_id));
-const regimeOptions = computed(() => selectableOptions(regimes.value, draft.value.regime_id));
 const conceptOptions = computed(() => [
   ...new Set(costs.value.filter((cost) => cost.service_id === draft.value.service_id).map((cost) => cost.concept)),
 ]);
@@ -133,7 +131,7 @@ watch(
 
 async function load() {
   loading.value = true;
-  const answers = await Promise.all([store.loadCosts(), store.loadServices(), store.loadRegimes()]);
+  const answers = await Promise.all([store.loadCosts(), store.loadServices()]);
   loading.value = false;
   const failed = answers.find(hasFailed);
   if (failed) Swal.fire({ icon: "error", text: failed.mensaje });
@@ -290,9 +288,6 @@ onMounted(() =>
       <template #[`item.port`]="{ item }">
         {{ item.port ?? "Todos" }}
       </template>
-      <template #[`item.regime`]="{ item }">
-        {{ item.regime ?? "Todos" }}
-      </template>
       <template #[`item.basis`]="{ item }">
         {{ basisLabel(item) }}
       </template>
@@ -407,7 +402,7 @@ onMounted(() =>
               </v-col>
               <v-col
                 cols="12"
-                sm="4"
+                sm="6"
               >
                 <v-autocomplete
                   id="aduana-cost-shipment"
@@ -424,7 +419,7 @@ onMounted(() =>
               </v-col>
               <v-col
                 cols="12"
-                sm="4"
+                sm="6"
               >
                 <v-autocomplete
                   id="aduana-cost-port"
@@ -440,22 +435,6 @@ onMounted(() =>
                   no-filter
                   @update:search="searchPorts"
                   @update:focused="(focused: boolean) => focused && searchPorts(null)"
-                />
-              </v-col>
-              <v-col
-                cols="12"
-                sm="4"
-              >
-                <v-select
-                  id="aduana-cost-regime"
-                  v-model="draft.regime_id"
-                  :items="regimeOptions"
-                  item-title="name"
-                  item-value="id"
-                  label="Régimen"
-                  hint="Vacío: aplica a todos."
-                  persistent-hint
-                  clearable
                 />
               </v-col>
               <v-col

@@ -18,7 +18,6 @@ const headers = [
   { title: "Cliente", key: "client", sortable: false },
   { title: "Sentido", key: "modality", sortable: false },
   { title: "Embarque", key: "shipment", sortable: false },
-  { title: "Régimen", key: "regime", sortable: false },
   { title: "Puerto aduanero", key: "customs_port", sortable: false },
   { title: "Estado", key: "status", sortable: false },
   { title: "Prioridad", key: "priority", sortable: false },

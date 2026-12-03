@@ -103,7 +103,7 @@ defineExpose({ validate });
             Elige el sentido y el tipo de embarque para ver los servicios de aduana de esta ruta.
           </p>
           <p v-else-if="!services.length && !loadingCosts">
-            No hay costos predefinidos de aduana para esta ruta. Revisa el sentido, el embarque y el régimen, agrega un
+            No hay costos predefinidos de aduana para esta ruta. Revisa el sentido y el embarque, agrega un
             servicio con el botón + o registra costos en Ficheros › Aduanas.
           </p>
           <v-row class="my-0">
