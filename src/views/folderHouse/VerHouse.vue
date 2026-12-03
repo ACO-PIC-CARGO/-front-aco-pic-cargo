@@ -13,6 +13,7 @@ import HouseMasterDates from "@/components/HouseFile/HouseMasterDates.vue";
 import { useHouseTrackingStore } from "@/stores/houseTracking";
 import { useBranchTimeZoneStore } from "@/stores/branchTimeZone";
 import HouseArrivalNoticeDialog from "@/components/HouseFile/HouseArrivalNoticeDialog.vue";
+import HouseQuoteAlertsDialog from "@/components/HouseFile/HouseQuoteAlertsDialog.vue";
 import NotificacionesHouse from "@/components/folderHouse/NotificacionesHouse.vue";
 import HouseClientRequiredDialog from "@/components/HouseFile/HouseClientRequiredDialog.vue";
 import HouseNoticeRequiredDataDialog from "@/components/HouseFile/HouseNoticeRequiredDataDialog.vue";
@@ -541,6 +542,10 @@ onUnmounted(() => (adminAuthorization.credentials = null));
         @saved="requiredDataSaved"
       />
       <HouseClientRequiredDialog v-model="clientDialog" @saved="clientSaved" />
+      <HouseQuoteAlertsDialog
+        :house-id="houseId || 0"
+        :can-verify="can(permissionScreen, 'MODIFICAR')"
+      />
     </v-form>
   </v-theme-provider>
 </template>
