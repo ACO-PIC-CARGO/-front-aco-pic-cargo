@@ -47,7 +47,7 @@ const page = computed({
 });
 const isLastPage = computed(() => page.value === usedOptions.value.length);
 const baseRows = computed(() => [
-  { code: "FOB", description: "FOB", amount: toNumber(cargo.value.fob) },
+  { code: "VALOR", description: "VALOR DE LA MERCANCÍA", amount: toNumber(cargo.value.fob) },
   { code: "FLETE", description: "FLETE", amount: toNumber(cargo.value.freight) },
   { code: "SEGURO", description: "SEGURO", amount: toNumber(cargo.value.insurance) },
   { code: "CIF", description: "TOTAL CIF", amount: cifOf(cargo.value) },

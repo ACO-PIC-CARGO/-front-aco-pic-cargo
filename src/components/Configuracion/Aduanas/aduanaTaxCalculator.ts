@@ -48,7 +48,7 @@ export type TaxComponents = Partial<Record<BaseComponent, number>>;
 
 const COMPONENT_LABEL: Record<BaseComponent, string> = {
   LINE_AMOUNT: "Línea",
-  FOB: "FOB",
+  FOB: "Valor de la mercancía",
   FREIGHT: "Flete",
   INSURANCE: "Seguro",
 };
@@ -73,12 +73,30 @@ export const baseLabel = (base: TaxBaseRow[], codeOf: (id: string) => string) =>
   return [...parts, ...base.filter((row) => row.component === "TAX").map((row) => codeOf(String(row.ref_tax_id)))].join(" + ");
 };
 
+/** Each tax after the ones its base adds, whatever its sequence; otherwise the sequence and id order is kept. */
+const inDependencyOrder = (taxes: TaxDefinition[]) => {
+  const pending = [...taxes].sort((a, b) => a.sequence - b.sequence || Number(a.id) - Number(b.id));
+  const listed = new Set(pending.map((tax) => String(tax.id)));
+  const done = new Set<string>();
+  const ordered: TaxDefinition[] = [];
+  while (pending.length) {
+    const ready = pending.findIndex((tax) =>
+      tax.base.every((row) => row.component !== "TAX" || !listed.has(String(row.ref_tax_id)) || done.has(String(row.ref_tax_id))),
+    );
+    // A circle cannot be saved; were one to arrive, the sequence order breaks it instead of looping.
+    const [next] = pending.splice(Math.max(ready, 0), 1);
+    ordered.push(next!);
+    done.add(String(next!.id));
+  }
+  return ordered;
+};
+
 export function computeTaxes(
   taxes: TaxDefinition[],
   components: TaxComponents,
   overrides: Record<string, TaxOverride> = {},
 ): TaxResult[] {
-  const ordered = [...taxes].sort((a, b) => a.sequence - b.sequence || Number(a.id) - Number(b.id));
+  const ordered = inDependencyOrder(taxes);
   const codes = new Map(ordered.map((tax) => [String(tax.id), tax.code]));
   const sizes = new Map<string, number>();
 

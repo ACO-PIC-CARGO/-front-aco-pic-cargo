@@ -121,27 +121,11 @@ export type TaxEffect = "ADD" | "WITHHOLD";
 export type TaxCalc = "PERCENT" | "FIXED" | "PER_UNIT";
 export type TaxComponent = "LINE_AMOUNT" | "FOB" | "FREIGHT" | "INSURANCE";
 
-export const TAX_SCOPES: { value: TaxScope; title: string }[] = [
-  { value: "CONCEPT", title: "Sobre el concepto" },
-  { value: "GOODS", title: "Sobre la mercancía" },
-];
-
-export const TAX_EFFECTS: { value: TaxEffect; title: string }[] = [
-  { value: "ADD", title: "Suma" },
-  { value: "WITHHOLD", title: "Retiene" },
-];
-
-export const TAX_CALCS: { value: TaxCalc; title: string }[] = [
-  { value: "PERCENT", title: "Porcentaje" },
-  { value: "FIXED", title: "Monto fijo" },
-  { value: "PER_UNIT", title: "Monto por cantidad" },
-];
-
-export const TAX_COMPONENTS: { value: TaxComponent; title: string; scope: TaxScope }[] = [
-  { value: "LINE_AMOUNT", title: "Monto de la línea", scope: "CONCEPT" },
-  { value: "FOB", title: "FOB", scope: "GOODS" },
-  { value: "FREIGHT", title: "Flete", scope: "GOODS" },
-  { value: "INSURANCE", title: "Seguro", scope: "GOODS" },
+/** What a tax can be calculated on; the three together are the CIF. */
+export const TAX_COMPONENTS: { value: TaxComponent; title: string }[] = [
+  { value: "FOB", title: "Valor de la mercancía" },
+  { value: "FREIGHT", title: "Flete" },
+  { value: "INSURANCE", title: "Seguro" },
 ];
 
 export interface AduanaTaxBaseRow {
@@ -179,25 +163,15 @@ export interface AduanaTax {
 
 type TaxAmount = number | string | null;
 
+/** Every tax is a percent on the goods value that adds; the base is its goods components plus other taxes. */
 export interface AduanaTaxForm {
   id: string | null;
   code: string;
   name: string;
-  scope: TaxScope;
-  effect: TaxEffect;
-  calc: TaxCalc;
   rate: TaxAmount;
-  inclusive: boolean;
-  amount: TaxAmount;
-  unit: string;
-  default_quantity: TaxAmount;
-  minimum: TaxAmount;
-  sequence: TaxAmount;
   rate_editable: boolean;
   applies_by_default: boolean;
-  suggested_nature: BillingNature | null;
   modality_id: number | null;
-  regime_id: string | null;
   components: TaxComponent[];
   base_tax_ids: string[];
   active: boolean;

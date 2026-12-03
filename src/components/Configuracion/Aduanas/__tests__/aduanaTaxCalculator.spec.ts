@@ -35,6 +35,12 @@ const amounts = (results: { code: string; amount: number }[]) =>
   Object.fromEntries(results.map((result) => [result.code, result.amount]));
 
 describe("goods taxes", () => {
+  test("a tax is calculated after the taxes its base adds, whatever their order", () => {
+    const igvFirst = [percent(1, "IGV", 16, 0, ["FOB"], [2]), percent(2, "AD_VALOREM", 6, 0, ["FOB"])];
+
+    expect(amounts(computeTaxes(igvFirst, { FOB: 1000 }))).toEqual({ IGV: 169.6, AD_VALOREM: 60 });
+  });
+
   test("Peru: ad valorem, IPM, IGV and perception cascade on the CIF", () => {
     const peru = [
       percent(1, "AD_VALOREM", 6, 10, CIF),

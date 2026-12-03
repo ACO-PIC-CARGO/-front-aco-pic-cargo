@@ -1,11 +1,10 @@
 import { describe, expect, test } from "vitest";
 import {
   amountRule,
-  earlierTaxes,
+  baseTaxOptions,
   emptyTaxForm,
   goodsTaxesFor,
   taxOptionTitle,
-  suggestedTaxIds,
   taxPayload,
 } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
 import type { AduanaTax } from "@/types/aduanaCatalog";
@@ -40,81 +39,43 @@ const tax = (fields: Partial<AduanaTax>): AduanaTax => ({
 });
 
 describe("taxPayload", () => {
-  test("only the fields of the chosen calculation and scope travel", () => {
-    const form = {
-      ...emptyTaxForm(10),
-      scope: "GOODS" as const,
-      calc: "FIXED" as const,
-      rate: "16",
-      inclusive: true,
-      amount: "5",
-      unit: "litro",
-      default_quantity: "3",
-      minimum: "10",
-      suggested_nature: "AGENT_FEE" as const,
-      components: ["FOB" as const],
-      base_tax_ids: ["4"],
-    };
+  test("sends only what the form asks: code, name, rate, direction, options and the base", () => {
+    const form = { ...emptyTaxForm(), code: " igv ", name: " IGV  16% ", rate: "16", modality_id: 1, base_tax_ids: ["7"] };
 
-    expect(taxPayload(form)).toMatchObject({
-      calc: "FIXED",
-      rate: null,
-      inclusive: false,
-      amount: 5,
-      unit: null,
-      default_quantity: null,
-      minimum: 0,
-      suggested_nature: null,
-      base: [],
+    expect(taxPayload(form)).toEqual({
+      code: "IGV",
+      name: "IGV  16%",
+      rate: 16,
+      rate_editable: false,
+      applies_by_default: true,
+      modality_id: 1,
+      base: [
+        { component: "FOB", ref_tax_id: null },
+        { component: "FREIGHT", ref_tax_id: null },
+        { component: "INSURANCE", ref_tax_id: null },
+        { component: "TAX", ref_tax_id: "7" },
+      ],
+      active: true,
     });
-  });
-
-  test("a percent tax sends its components and earlier taxes as one base list", () => {
-    const form = { ...emptyTaxForm(40), scope: "GOODS" as const, rate: "16", components: ["FOB" as const, "FREIGHT" as const], base_tax_ids: ["7"] };
-
-    expect(taxPayload(form).base).toEqual([
-      { component: "FOB", ref_tax_id: null },
-      { component: "FREIGHT", ref_tax_id: null },
-      { component: "TAX", ref_tax_id: "7" },
-    ]);
   });
 });
 
-describe("earlierTaxes", () => {
-  test("offers only other taxes of the same scope with a lower sequence", () => {
-    const taxes = [
-      tax({ id: "1", sequence: 10, scope: "GOODS" }),
-      tax({ id: "2", sequence: 20, scope: "CONCEPT" }),
-      tax({ id: "3", sequence: 30, scope: "GOODS" }),
-      tax({ id: "4", sequence: 40, scope: "GOODS" }),
-    ];
-    const form = { ...emptyTaxForm(30), id: "3", scope: "GOODS" as const };
+describe("baseTaxOptions", () => {
+  const goods = (id: string, refs: string[] = [], fields: Partial<AduanaTax> = {}) =>
+    tax({ id, code: `T${id}`, scope: "GOODS", suggested_nature: null, base: refs.map((ref) => ({ component: "TAX", ref_tax_id: ref })), ...fields });
+  // 3 uses 2, which uses 1; 5 is a concept tax from before the simplification.
+  const taxes = [goods("1"), goods("2", ["1"]), goods("3", ["2"]), goods("4"), tax({ id: "5" })];
 
-    expect(earlierTaxes(taxes, form).map((item) => item.id)).toEqual(["1"]);
+  test("offers every other goods tax, created before or after, except the ones that already use this one", () => {
+    expect(baseTaxOptions(taxes, { ...emptyTaxForm(), id: "1" }).map((item) => item.id)).toEqual(["4"]);
+    expect(baseTaxOptions(taxes, { ...emptyTaxForm(), id: "4" }).map((item) => item.id)).toEqual(["1", "2", "3"]);
+    expect(baseTaxOptions(taxes, emptyTaxForm()).map((item) => item.id)).toEqual(["1", "2", "3", "4"]);
   });
 
   test("hides inactive taxes unless the base already uses them", () => {
-    const taxes = [
-      tax({ id: "1", sequence: 10, scope: "GOODS" }),
-      tax({ id: "5", sequence: 10, scope: "GOODS", active: false }),
-      tax({ id: "6", sequence: 10, scope: "GOODS", active: false }),
-    ];
-    const form = { ...emptyTaxForm(30), scope: "GOODS" as const, base_tax_ids: ["6"] };
+    const withInactive = [goods("1"), goods("6", [], { active: false }), goods("7", [], { active: false })];
 
-    expect(earlierTaxes(taxes, form).map((item) => item.id)).toEqual(["1", "6"]);
-  });
-});
-
-describe("suggestedTaxIds", () => {
-  test("picks the active concept taxes suggested for the nature", () => {
-    const taxes = [
-      tax({ id: "1", suggested_nature: "AGENT_FEE" }),
-      tax({ id: "2", suggested_nature: "THIRD_PARTY" }),
-      tax({ id: "3", suggested_nature: "AGENT_FEE", active: false }),
-      tax({ id: "4", suggested_nature: null }),
-    ];
-
-    expect(suggestedTaxIds(taxes, "AGENT_FEE")).toEqual(["1"]);
+    expect(baseTaxOptions(withInactive, { ...emptyTaxForm(), base_tax_ids: ["7"] }).map((item) => item.id)).toEqual(["1", "7"]);
   });
 });
 
@@ -135,12 +96,6 @@ describe("goodsTaxesFor", () => {
 });
 
 describe("minor rules", () => {
-  test("a fixed tax never sends an editable rate", () => {
-    const form = { ...emptyTaxForm(10), calc: "FIXED" as const, amount: "5", rate_editable: true };
-
-    expect(taxPayload(form).rate_editable).toBe(false);
-  });
-
   test("an inactive tax says so in its option title", () => {
     expect(taxOptionTitle(tax({ code: "IVA", name: "IVA 16%" }))).toBe("IVA · IVA 16%");
     expect(taxOptionTitle(tax({ code: "IVA", name: "IVA 16%", active: false }))).toBe("IVA · IVA 16% (inactivo)");
