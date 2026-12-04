@@ -729,35 +729,52 @@ function validatePorcentaje() {
   }
   return val;
 }
-async function _setData() {
-  if (!(await frmEgreso.value!.validate()).valid) {
-    return;
-  }
-
+// Conceptos del mismo proveedor y correlativo cuya moneda difiere de la elegida.
+// Ignora el propio registro que se edita y los conceptos antiguos sin moneda.
+function conceptosConOtraMoneda(idEgresoEditado?: number | string | null) {
+  const moneda = appStore.itemsCoinsList.find(
+    (v: MonedaItem) => v.id == id_coins.value
+  );
+  if (!moneda) return [];
   const master = masterEgresos.value.find(
     (v) =>
       v.id_proveedor == egresos.value.id_proveedor &&
       v.id_correlativo == id_correlativo.value
   );
+  return (master?.detalle ?? []).filter((v) => {
+    if (idEgresoEditado != null && v.id == idEgresoEditado) return false;
+    if (v.id_coins != null && v.id_coins !== ("" as unknown))
+      return v.id_coins != moneda.id;
+    return !!v.acronym && v.acronym !== moneda.acronym;
+  });
+}
+function avisarMonedasDistintas(conflictos: EgresoDetalle[]) {
+  const moneda = appStore.itemsCoinsList.find(
+    (v: MonedaItem) => v.id == id_coins.value
+  );
+  const lista = conflictos
+    .map((v) => `<li>${v.concepto ?? "Concepto"} (${v.acronym || "sin moneda"})</li>`)
+    .join("");
+  Swal.fire({
+    icon: "warning",
+    title: "MONEDAS SOLES DOLARES",
+    html:
+      `<b>Este proveedor ya tiene conceptos en otra moneda en este expediente</b>` +
+      `<ul style="text-align:left;margin:12px 0">${lista}</ul>` +
+      `El costo está en <b>${moneda?.acronym ?? ""}</b>. Un mismo proveedor debe tener todos sus conceptos en la misma moneda.<br><br>NO SE CARGARÁ EL COSTO.`,
+    confirmButtonColor: "#3085d6",
+    confirmButtonText: "ACEPTAR",
+  });
+}
+async function _setData() {
+  if (!(await frmEgreso.value!.validate()).valid) {
+    return;
+  }
 
-  if (!!master) {
-    const moneda = appStore.itemsCoinsList.find(
-      (v: MonedaItem) => v.id == id_coins.value
-    );
-
-    const exiteOtraMoneda = master.detalle.some(
-      (v) => v.acronym != moneda!.acronym
-    );
-    if (exiteOtraMoneda) {
-      Swal.fire({
-        icon: "warning",
-        title: "MONEDAS SOLES DOLARES",
-        html: `<b>Hay conceptos con monedas diferentes</b><br><br>Por favor chequear. NO SE CARGARÁ EL COSTO.`,
-        confirmButtonColor: "#3085d6",
-        confirmButtonText: "ACEPTAR",
-      });
-      return;
-    }
+  const conflictos = conceptosConOtraMoneda();
+  if (conflictos.length) {
+    avisarMonedasDistintas(conflictos);
+    return;
   }
 
   isBotonGuardarEgresoDisabled.value = true;
@@ -1180,26 +1197,10 @@ async function _editEgresos() {
     status: true,
   };
 
-  const master = masterEgresos.value.find(
-    (v) =>
-      v.id_proveedor == egresos.value.id_proveedor &&
-      v.id_correlativo == id_correlativo.value
-  );
-
-  if (!!master) {
-    const exiteOtraMoneda = master.detalle.some(
-      (v) => v.id_coins != egresos.value.id_coins
-    );
-    if (exiteOtraMoneda) {
-      Swal.fire({
-        icon: "warning", // Cambiado a 'warning' porque es una restricción del sistema, no un fallo crítico.
-        title: "MONEDAS SOLES DOLARES",
-        html: `<b>Hay conceptos con monedas diferentes</b><br><br>Por favor chequear. NO SE CARGARÁ EL COSTO.`,
-        confirmButtonColor: "#3085d6",
-        confirmButtonText: "ACEPTAR",
-      });
-      return;
-    }
+  const conflictos = conceptosConOtraMoneda(egresos.value.id);
+  if (conflictos.length) {
+    avisarMonedasDistintas(conflictos);
+    return;
   }
 
   if (
