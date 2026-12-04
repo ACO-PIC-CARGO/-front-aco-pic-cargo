@@ -4,6 +4,7 @@ import {
   SOPORTE_PAGO_AVISO_EVENT,
   listarAvisosSoportePago,
   marcarAvisoSoportePagoVisto,
+  esAvisoModificada,
   type SoportePagoAviso,
 } from "./soportePagoAviso";
 
@@ -28,6 +29,15 @@ export function useSoportePagoAvisoInbox(socket: AvisoSource) {
     if (handled.has(id) || Number(aviso.branch_id) !== Number(sessionBranchId())) return;
     if (queue.value.some((queued) => String(queued.aviso_id) === id)) return;
     if (!queue.value.length) shownAt = Date.now();
+    // "Solicitud modificada" va primero (se ve sola, nunca en la tabla)
+    if (esAvisoModificada(aviso.tipo)) {
+      const posicion = queue.value.findIndex((queued) => !esAvisoModificada(queued.tipo));
+      if (posicion === 0) shownAt = Date.now();
+      if (posicion >= 0) {
+        queue.value.splice(posicion, 0, aviso);
+        return;
+      }
+    }
     queue.value.push(aviso);
   }
 

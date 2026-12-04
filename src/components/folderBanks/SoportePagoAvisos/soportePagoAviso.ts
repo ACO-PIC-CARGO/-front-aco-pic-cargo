@@ -7,7 +7,11 @@ export const SOPORTE_PAGO_AVISO_EVENT = "aviso-soporte-pago";
 // SOPORTE_*: pago a proveedor (fase 2); PAGO_SOLICITADO: solicitud de pago (fase 1);
 // COBRO_SOLICITADO / COBRO_CONFIRMADO: solicitud de confirmación de ingreso (fase 1) e ingreso confirmado (fase 2).
 // Los destinatarios salen de EMPRESA Y USUARIO > Configuración de notificaciones.
-export type TipoAvisoSoporte = "SOPORTE_SUBIDO" | "SOPORTE_ELIMINADO" | "PAGO_SOLICITADO" | "COBRO_SOLICITADO" | "COBRO_CONFIRMADO";
+export type TipoAvisoSoporte = "SOPORTE_SUBIDO" | "SOPORTE_ELIMINADO" | "PAGO_SOLICITADO" | "COBRO_SOLICITADO" | "COBRO_CONFIRMADO"
+  // a quien rechazó: editaron un documento en "Pagos hechos" y la solicitud volvió a Solicitado
+  | "MODIFICADA_CLIENTE" | "MODIFICADA_PAGO" | "MODIFICADA_FACTURA" | "MODIFICADA_BANCOS";
+
+export const esAvisoModificada = (tipo: string) => tipo.startsWith("MODIFICADA_");
 
 export interface SoportePagoAviso {
   aviso_id: number | string;

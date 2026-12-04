@@ -36,7 +36,7 @@ const { target: sendTarget, targets: sendTargets, pendingFile: pendingTrafficFil
 // opciones elegidas en la cotización que el cliente puede haber aprobado
 const opcionesAprobables = computed(() =>
   aduanaStore.opcionCostos
-    .filter((v) => v.selected)
+    .filter((v): v is typeof v & { nro_propuesta: number } => !!v.selected && v.nro_propuesta != null)
     .map((opcion) => ({ value: opcion.nro_propuesta, titulo: `Opción ${opcion.nro_propuesta}`, detalle: getProveedor(opcion) })),
 );
 

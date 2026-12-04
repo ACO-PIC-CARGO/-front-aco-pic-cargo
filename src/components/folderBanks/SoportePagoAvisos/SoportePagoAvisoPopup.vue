@@ -5,7 +5,8 @@ import { useRouter } from "vue-router";
 import { abrirArchivo } from "@/composables/useVisorArchivo";
 import { descargarArchivo } from "@/utils/descargarArchivo";
 import { useSoportePagoAvisoInbox } from "./useSoportePagoAvisoInbox";
-import { fechaCorta, montoConMoneda, type SoportePagoAviso } from "./soportePagoAviso";
+import { esAvisoModificada, fechaCorta, montoConMoneda, type SoportePagoAviso } from "./soportePagoAviso";
+import SolicitudModificadaAviso from "./SolicitudModificadaAviso.vue";
 
 // Alertas de Pagos a proveedores e Ingresos: solicitud de pago, soporte de pago subido / eliminado, solicitud de
 // confirmación de ingreso e ingreso confirmado. Llegan a los usuarios de "Configuración de notificaciones"
@@ -22,7 +23,8 @@ const { current, avisos, pendientes, dismiss, dismissAll } = useSoportePagoAviso
 const { smAndDown } = useDisplay();
 
 // más de una alerta: tabla (Expediente | Proveedor | Monto | Fecha | Soporte) y "Cerrar" las deja vistas
-const enTabla = computed(() => pendientes.value > 1);
+const modificada = computed(() => !!current.value && esAvisoModificada(current.value.tipo));
+const enTabla = computed(() => pendientes.value > 1 && !modificada.value);
 // solo el expediente, sin el correlativo ("2026-01751-0002" -> "2026-01751")
 const soloExpediente = (valor: string | null | undefined) => (valor ? valor.replace(/-\d{4}$/, "") : "—");
 const TITULO_TABLA: Record<string, string> = {
@@ -108,13 +110,20 @@ function verCotizacion() {
   <v-dialog
     :model-value="!!current"
     persistent
-    :max-width="enTabla ? 980 : 480"
+    :max-width="enTabla ? 980 : modificada ? 680 : 480"
     :fullscreen="enTabla && smAndDown"
     :scrollable="enTabla"
   >
+    <!-- a quien rechazó: la solicitud se corrigió y volvió a Solicitado -->
+    <SolicitudModificadaAviso
+      v-if="modificada && current"
+      :aviso="current"
+      :pendientes="pendientes"
+      @cerrar="dismiss()"
+    />
     <!-- más de una alerta: tabla -->
     <article
-      v-if="enTabla"
+      v-else-if="enTabla"
       class="spl"
       role="alertdialog"
       aria-labelledby="spl-titulo"

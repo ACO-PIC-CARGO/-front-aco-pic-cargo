@@ -34,7 +34,6 @@ const swalCalls = () => vi.mocked(Swal.fire).mock.calls.map(([options]) => optio
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubGlobal("location", { reload: vi.fn() });
   sessionStorage.setItem("dataUser", JSON.stringify([{ id_branch: 1 }]));
   vi.mocked(Swal.fire).mockResolvedValue({ isConfirmed: true } as never);
   httpMock.mockResolvedValue({ data: accepted([]) });

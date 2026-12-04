@@ -446,6 +446,7 @@ async function abrirCorreo() {
 // },
 async function abrirCorreoSend(language: EmailLanguage) {
   const valIncoterms = ["EXW", "FCA", "FOB"];
+  const valIncotermsExport = ["CIF", "CFR"];
   const selected = lstDatosTarifa.value.filter((v) => v.selected);
   const to = selected
     .map((v) => v.email)
@@ -467,11 +468,15 @@ async function abrirCorreoSend(language: EmailLanguage) {
     (v: Puerto) => v.id_port == pricingStore.datosPrincipales.iddestino,
   );
 
-  if (!valIncoterms.includes(incoterms.name!)) {
+  const isExport = pricingStore.listModality.some(
+    (v) => v.id == pricingStore.datosPrincipales.idsentido && v.code == "E",
+  );
+  const allowedIncoterms = isExport ? valIncotermsExport : valIncoterms;
+  if (!allowedIncoterms.includes(incoterms.name!)) {
     Swal.fire({
       title: "ADVERTENCIA",
       icon: "error",
-      text: "El INCOTERMS seleccionado no es compatible con el formato de correo automático. Por favor, seleccione EXW, FCA o FOB para usar esta función.",
+      text: `El INCOTERMS seleccionado no es compatible con el formato de correo automático. Por favor, seleccione ${allowedIncoterms.join(", ").replace(/, ([^,]*)$/, " o $1")} para usar esta función.`,
     });
     return;
   }

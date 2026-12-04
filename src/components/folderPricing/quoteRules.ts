@@ -75,12 +75,39 @@ export function quoteSaveProblem({
   return null;
 }
 
-export function blockedQuoteSave(pricing: { opcionCostos: OpcionCosto[]; datosPrincipales: DatosPrincipales }): boolean {
+// Paso 2 con el servicio de Impuestos: ¿exonera el Ad Valorem con Certificado de Origen? "No" deja seguir;
+// "Sí" pide la partida arancelaria y la captura de SUNAT.
+export function adValoremProblem(pricing: {
+  datosPrincipales: DatosPrincipales;
+  listServices?: { code_service?: number | string; status?: unknown }[];
+}): string | null {
+  const conImpuestos = (pricing.listServices ?? []).some(
+    (servicio) => String(servicio.code_service) === "15" && (servicio.status === true || servicio.status === 1),
+  );
+  if (!conImpuestos) return null;
+  const datos = pricing.datosPrincipales.advalorem;
+  if (typeof datos?.exonera !== "boolean") {
+    return "En Costos de la Cotización, indica si exonera el Ad Valorem con Certificado de Origen (Sí o No).";
+  }
+  if (!datos.exonera) return null;
+  const faltan = [
+    ...(String(datos.partida ?? "").trim() ? [] : ["la partida arancelaria"]),
+    ...(datos.captura ? [] : ["la captura de SUNAT donde se validó"]),
+  ];
+  return faltan.length ? `Exonera el Ad Valorem: falta ${faltan.join(" y ")} (Costos de la Cotización).` : null;
+}
+
+export function blockedQuoteSave(pricing: {
+  opcionCostos: OpcionCosto[];
+  datosPrincipales: DatosPrincipales;
+  listServices?: { code_service?: number | string; status?: unknown }[];
+}, { adValorem = false }: { adValorem?: boolean } = {}): boolean {
+  // adValorem: solo donde se ve el paso 2 (Costos de la Cotización), que es donde se responde
   const problem = quoteSaveProblem({
     idStatus: pricing.datosPrincipales.id_status,
     opcionCostos: pricing.opcionCostos,
     containers: pricing.datosPrincipales.containers ?? [],
-  });
+  }) ?? (adValorem ? adValoremProblem(pricing) : null);
   if (problem) Swal.fire({ icon: "warning", title: "Revisa la cotización antes de guardar", text: problem });
   return !!problem;
 }

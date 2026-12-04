@@ -30,6 +30,7 @@ import type {
   DatosInstructivoManual,
   DatosPrevisualizacion,
   DatosPrincipales,
+  AdValoremCotizacion,
   EjecutivoCotizacion,
   EmpresaCotizacion,
   EstadoCotizacion,
@@ -1660,6 +1661,24 @@ export const usePricingStore = defineStore("pricing", () => {
       return response.data.data;
     });
   }
+  // Pricing paso 2: ¿exonera el Ad Valorem con Certificado de Origen? (se guarda con la cotización)
+  async function cargarAdValorem(idQuote: number | string): Promise<void> {
+    const vacio: AdValoremCotizacion = { exonera: null, partida: "", captura: null };
+    try {
+      const response = await request<{ exonera: boolean | null; partida: string | null; captura: AdValoremCotizacion["captura"] }>({
+        method: "get",
+        url: import.meta.env.VITE_URL_MAIN + "quote_advalorem",
+        params: { id_quote: idQuote },
+      });
+      const fila = response.estadoflag ? response.data?.[0] : undefined;
+      datosPrincipales.value.advalorem = fila
+        ? { exonera: fila.exonera ?? null, partida: fila.partida ?? "", captura: fila.captura ?? null }
+        : vacio;
+    } catch (error) {
+      console.error(error);
+      datosPrincipales.value.advalorem = vacio;
+    }
+  }
   async function getQuote({ id: idQuote }: { id: number | string }): Promise<string | null> {
     const response = await request<CotizacionDetalle>({
       method: "get",
@@ -1709,6 +1728,7 @@ export const usePricingStore = defineStore("pricing", () => {
     tiporeporte.value = res.tiporeporte;
 
     mostrarBtnActualizarFlag.value = !(res.statusmain == 0 || res.aprobadoflag == true);
+    await cargarAdValorem(res.id);
     Promise.all([
       GetArchivos(res.url_folderonedrive ? res.id : null),
       getTextoWhatsapp({

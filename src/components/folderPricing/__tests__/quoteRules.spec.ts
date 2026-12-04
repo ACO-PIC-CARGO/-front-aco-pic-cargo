@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import Swal from "sweetalert2";
 import {
+  adValoremProblem,
   blockedQuoteSave,
   defaultQuoteStatus,
   hasInvalidMultiplier,
@@ -196,5 +197,28 @@ describe("missingCalculatorFreight", () => {
   test.each(["FCL", "Aéreo", undefined])("a %s quote is never told the calculator has no freight: it only has LCL freight", (code) => {
     expect(missingCalculatorFreight({}, false, code)).toBe(false);
     expect(missingCalculatorFreight({}, true, code)).toBe(false);
+  });
+});
+
+describe("adValoremProblem (paso 2: exonera el Ad Valorem con Certificado de Origen)", () => {
+  const conImpuestos = [{ code_service: "15", status: true }];
+  const cotizacion = (advalorem: unknown, listServices = conImpuestos) =>
+    ({ datosPrincipales: { advalorem } as never, listServices });
+
+  test("without the Impuestos service it does not ask", () => {
+    expect(adValoremProblem(cotizacion(null, [{ code_service: "15", status: false }]))).toBeNull();
+  });
+  test("with Impuestos it must be answered Sí or No", () => {
+    expect(adValoremProblem(cotizacion({ exonera: null, partida: "", captura: null }))).toMatch(/Sí o No/);
+  });
+  test("No lets it continue", () => {
+    expect(adValoremProblem(cotizacion({ exonera: false, partida: "", captura: null }))).toBeNull();
+  });
+  test("Sí asks for the tariff code and the SUNAT capture", () => {
+    expect(adValoremProblem(cotizacion({ exonera: true, partida: " ", captura: null }))).toMatch(/partida arancelaria y la captura de SUNAT/);
+    expect(adValoremProblem(cotizacion({ exonera: true, partida: "8471.30.00.00", captura: null }))).toMatch(/captura de SUNAT/);
+    expect(
+      adValoremProblem(cotizacion({ exonera: true, partida: "8471.30.00.00", captura: { id: 1, ruta: "x", name: "c.png" } })),
+    ).toBeNull();
   });
 });

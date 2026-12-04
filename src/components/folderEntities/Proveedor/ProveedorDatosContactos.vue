@@ -7,6 +7,8 @@ import { useMasterusuariosStore } from "@/stores/masterusuarios";
 import type { DocumentoPais } from "@/types/catalogos";
 import type { ContactoEntidad, EmailEntidad, RolProveedor, TelefonoEntidad } from "@/types/entidades";
 import CustomAutocomplete from "../CustomAutocomplete.vue";
+import TelefonoPaisInput from "@/components/comun/TelefonoPaisInput.vue";
+import TelefonoVista from "@/components/comun/TelefonoVista.vue";
 import { removeRow } from "../removeRow";
 import ClienteCard from "../Cliente/ClienteCard.vue";
 import CampoDato from "../Cliente/CampoDato.vue";
@@ -49,9 +51,6 @@ const {
 const form = useTemplateRef("form");
 const editing = computed(() => !entitiesStore.isReadonly);
 const required = (v: unknown) => !!v || "Dato Requerido";
-// The field already shows the "+": a typed one is dropped when saved, but every other character must be a digit.
-const soloDigitos = (v: unknown) =>
-  /^\+?\d+$/.test(String(v ?? "").trim()) || "Formato de teléfono incorrecto";
 const AVATAR_TONES = ["tone-blue", "tone-violet", "tone-green"];
 const DIALOG_TITLES: Record<DialogKind, [string, string]> = {
   telefono: ["Nuevo Teléfono", "Editar Teléfono"],
@@ -92,10 +91,6 @@ function phoneIcon(id: TelefonoEntidad["id_tipotelefono"]) {
   return tipoTelefono(id).toLowerCase().includes("whats")
     ? { icon: "mdi-whatsapp", color: "#25a244" }
     : { icon: "mdi-phone-outline", color: "#1a5fd0" };
-}
-function numero(telefono?: string) {
-  if (!telefono) return "—";
-  return /^\d/.test(telefono) ? `+${telefono}` : telefono;
 }
 function initials(nombre = "") {
   return nombre
@@ -144,11 +139,10 @@ function openDialog(kind: DialogKind, row: TelefonoEntidad | EmailEntidad | Cont
 }
 
 const trimmed = (value?: string) => (value ?? "").trim();
-const sinMas = (value?: string) => trimmed(value).replace(/^\+/, "");
 
 function draftRow(): TelefonoEntidad | EmailEntidad | ContactoEntidad {
   if (dialogKind.value === "telefono") {
-    return { ...draftTelefono.value, telefono: sinMas(draftTelefono.value.telefono) };
+    return { ...draftTelefono.value, telefono: trimmed(draftTelefono.value.telefono) };
   }
   if (dialogKind.value === "email") {
     return {
@@ -163,7 +157,7 @@ function draftRow(): TelefonoEntidad | EmailEntidad | ContactoEntidad {
     nombre: trimmed(contacto.nombre),
     cargo: trimmed(contacto.cargo),
     email: trimmed(contacto.email),
-    telefono: sinMas(contacto.telefono),
+    telefono: trimmed(contacto.telefono),
   };
 }
 
@@ -233,7 +227,7 @@ watch(
     :readonly="!editing"
     class="prov-datos"
   >
-    <v-row dense>
+    <v-row density="compact">
       <v-col
         cols="12"
         md="7"
@@ -483,7 +477,10 @@ watch(
                   </div>
                 </td>
                 <td class="font-weight-medium">
-                  {{ numero(telefono.telefono) }}
+                  <TelefonoVista
+                    :telefono="telefono.telefono"
+                    :pais-entidad="entitiesStore.proveedor.id_pais"
+                  />
                 </td>
                 <td
                   v-if="editing"
@@ -677,7 +674,10 @@ watch(
               </span>
             </td>
             <td class="font-weight-medium">
-              {{ numero(contacto.telefono) }}
+              <TelefonoVista
+                :telefono="contacto.telefono"
+                :pais-entidad="entitiesStore.proveedor.id_pais"
+              />
             </td>
             <td
               v-if="editing"
@@ -835,7 +835,7 @@ watch(
 
   <v-dialog
     v-model="dialogOpen"
-    max-width="560"
+    max-width="640"
   >
     <v-card class="prov-dialog">
       <v-form
@@ -868,7 +868,7 @@ watch(
           >
             <v-col
               cols="12"
-              sm="6"
+              sm="5"
             >
               <v-autocomplete
                 v-model="draftTelefono.id_tipotelefono"
@@ -884,15 +884,12 @@ watch(
             </v-col>
             <v-col
               cols="12"
-              sm="6"
+              sm="7"
             >
-              <v-text-field
+              <TelefonoPaisInput
                 v-model="draftTelefono.telefono"
-                label="Número *"
-                density="compact"
-                variant="outlined"
-                prefix="+"
-                :rules="[required, soloDigitos]"
+                :pais-defecto="entitiesStore.proveedor.id_pais"
+                :rules="[required]"
               />
             </v-col>
           </v-row>
@@ -965,7 +962,7 @@ watch(
             </v-col>
             <v-col
               cols="12"
-              sm="6"
+              sm="5"
             >
               <v-autocomplete
                 v-model="draftContacto.id_tipotelefono"
@@ -981,15 +978,12 @@ watch(
             </v-col>
             <v-col
               cols="12"
-              sm="6"
+              sm="7"
             >
-              <v-text-field
+              <TelefonoPaisInput
                 v-model="draftContacto.telefono"
-                label="Número *"
-                density="compact"
-                variant="outlined"
-                prefix="+"
-                :rules="[required, soloDigitos]"
+                :pais-defecto="entitiesStore.proveedor.id_pais"
+                :rules="[required]"
               />
             </v-col>
           </v-row>

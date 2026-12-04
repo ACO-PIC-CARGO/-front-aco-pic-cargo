@@ -100,7 +100,6 @@ test("reading shows the provider's data, phones, active e-mails, contacts, produ
     "Extranjero",
     "No. 168, Huangdao District, Qingdao",
     "Oficina (Fijo)",
-    "+865328765432",
     "sales@kylinindustry.com",
     "Li Sheng",
     "Gerente Comercial",
@@ -109,6 +108,9 @@ test("reading shows the provider's data, phones, active e-mails, contacts, produ
   ]) {
     expect(text).toContain(value);
   }
+  const telefono = wrapper!.find(".tel-vista");
+  expect(telefono.find(".tel-prefijo").text()).toBe("+86");
+  expect(telefono.text()).toBe("+865328765432");
   expect(text).not.toContain("baja@kylinindustry.com");
   expect(wrapper!.find(".prov-avatar").text()).toBe("LS");
   expect(wrapper!.find("input").exists()).toBe(false);
@@ -158,7 +160,7 @@ async function type(label: string, value: string) {
   await flushPromises();
 }
 
-test("a contact's phone keeps the digits-only rule and is saved without its plus sign", async () => {
+test("a contact's phone only takes numbers and is saved with its country code", async () => {
   const { entities } = mountTab(false);
   await flushPromises();
 
@@ -166,13 +168,13 @@ test("a contact's phone keeps the digits-only rule and is saved without its plus
   await flushPromises();
   await type("Nombre *", " Xiao Zhang ");
   await type("Cargo", "Ventas Internacionales");
-  await type("Número *", "150 9876");
+  await type("Número *", "150 98a");
   (wrapper!.vm as unknown as { draftContacto: { id_tipotelefono: string } }).draftContacto.id_tipotelefono = "1";
   dialogButton("Agregar").click();
   await flushPromises();
   expect(entities.lstContactos).toHaveLength(1);
 
-  await type("Número *", "+8615098765432");
+  await type("Número *", "+86 150 9876 5432");
   dialogButton("Agregar").click();
   await flushPromises();
   await flushPromises();
@@ -181,6 +183,6 @@ test("a contact's phone keeps the digits-only rule and is saved without its plus
     nombre: "Xiao Zhang",
     cargo: "Ventas Internacionales",
     id_tipotelefono: "1",
-    telefono: "8615098765432",
+    telefono: "+86 15098765432",
   });
 });

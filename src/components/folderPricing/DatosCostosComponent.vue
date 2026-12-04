@@ -3,7 +3,8 @@ import { computed, defineAsyncComponent, nextTick, ref, useTemplateRef, watch } 
 import moment from "moment";
 import Swal from "sweetalert2";
 import { usePricingStore } from "@/stores/pricing";
-import { positiveInteger } from "@/components/folderPricing/quoteRules";
+import { adValoremProblem, positiveInteger } from "@/components/folderPricing/quoteRules";
+import AdValoremCertificado from "@/components/folderPricing/AdValoremCertificado.vue";
 import { useCotizacionCalculos } from "@/composables/useCotizacionCalculos";
 import type { Costo, OpcionCosto } from "@/types/cotizacion";
 import { useRoute } from "vue-router";
@@ -211,6 +212,12 @@ function activarImpuesto() {
   mostrarBtnContinuarNotas.value = true;
 }
 function irANotas() {
+  const problema = adValoremProblem(pricingStore);
+  if (problema) {
+    void Swal.fire({ icon: "warning", title: "Ad Valorem", text: problema });
+    document.getElementById("cmpImpuesto")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    return;
+  }
   pricingStore.actualizarNotas = !pricingStore.actualizarNotas;
   pricingStore.bloquearBtnImprimir = false;
   pricingStore.page = 1;
@@ -555,6 +562,7 @@ watch(reset, () => {
           v-if="mostrarImpuestos && mostrarImpuestosEditar"
           id="cmpImpuesto"
         >
+          <AdValoremCertificado />
           <center v-if="mostrarImpuestos && mostrarImpuestosEditar">
             <h3>Impuestos de Aduana</h3>
           </center>

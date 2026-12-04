@@ -734,7 +734,7 @@ function obtenerTransporteIndividual(item: Costo) {
   return monto;
 }
 async function guardar(choice: SaveChoice = "save_only") {
-  if (blockedQuoteSave(pricingStore)) return;
+  if (blockedQuoteSave(pricingStore, { adValorem: true })) return;
   appStore.spiner = true;
   pricingStore.opcionCostos[0]!.selected = true;
   let respuesta;

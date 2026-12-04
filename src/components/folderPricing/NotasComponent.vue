@@ -215,7 +215,7 @@ async function generar({ validarTipoReporte = true }: { validarTipoReporte?: boo
   pricingStore.tiporeporte = tiporeporte.value;
 
   if (!validarTipoReporte || (await frmReporte.value!.validate()).valid) {
-    if (blockedQuoteSave(pricingStore)) return;
+    if (blockedQuoteSave(pricingStore, { adValorem: true })) return;
     loading.value = true;
     appStore.spiner = true;
     const name = route.name;
