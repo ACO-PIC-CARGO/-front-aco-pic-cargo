@@ -274,6 +274,7 @@ const datosManuales = ref<DatosManualesInstructivo>({
   permisosEspeciales: "",
   comentarioPermisos: "",
   monedaPago: "USD",
+  tipoDocumentoPago: "1",
   capturaDatosBancarios: null,
   qrPagoProveedor: null,
   montoCNY: null,
@@ -1044,16 +1045,14 @@ const permisosTexto = computed(() => {
   const comentario = String(datosManuales.value.comentarioPermisos ?? "").trim();
   return [respuesta, comentario].filter(Boolean).join(": ");
 });
-// 6.3 "Tipo de documento": mismos tipos que "Cargar documento a pagar" de Control de Gastos.
+// 6.3 "Tipo de documento": siempre "Factura Comercial del Proveedor" (tipo 1 = Factura en Control de Gastos), fijo.
 // Al aprobar, el comprobante / datos de transferencia se carga solo como documento a pagar con este tipo.
-const TIPOS_DOCUMENTO_PAGO = [
-  { value: "1", title: "Factura Fiscal" },
-  { value: "2", title: "Proforma" },
-  { value: "3", title: "Otros (ej. email)" },
-];
+const TIPO_DOCUMENTO_PAGO_FIJO = "1";
+const TIPOS_DOCUMENTO_PAGO = [{ value: TIPO_DOCUMENTO_PAGO_FIJO, title: "Factura Comercial del Proveedor" }];
 // (sin usar la constante: el resumen puede calcularse antes de esta línea)
 function tipoDocumentoPagoTexto(valor: unknown) {
-  const tipos: Record<string, string> = { 1: "Factura Fiscal", 2: "Proforma", 3: "Otros (ej. email)" };
+  // 2 y 3: instructivos guardados antes de fijar el tipo
+  const tipos: Record<string, string> = { 1: "Factura Comercial del Proveedor", 2: "Proforma", 3: "Otros (ej. email)" };
   return tipos[String(valor ?? "")] ?? "";
 }
 // "Otros" y métodos sin formulario propio solo piden el monto.
@@ -1066,6 +1065,7 @@ const vacioPago = (valor: unknown) => !String(valor ?? "").trim();
 const positivoPago = (valor: unknown) => Number.isFinite(Number(valor)) && Number(valor) > 0 && !vacioPago(valor);
 function faltantesPagoProveedor(): string[] {
   const d = datosManuales.value;
+  if (d.pagarProveedor) d.tipoDocumentoPago = TIPO_DOCUMENTO_PAGO_FIJO;
   const vacio = vacioPago;
   // 7.3: se paga al proveedor (marcó "Sí"), así que el monto a pagar es obligatorio y mayor a 0.
   const montoInvalido = (valor: unknown, etiqueta: string) => (positivoPago(valor) ? [] : [etiqueta]);
@@ -1287,7 +1287,7 @@ const CAMPOS_PAGO_PROVEEDOR = [
   "capturaDatosBancarios", "qrPagoProveedor", "montoCNY", "montoUSD", "facturaPagoDoc", "comprobantePagoDoc",
   "tipoDocumentoPago",
 ];
-const VALOR_INICIAL_PAGO: Record<string, unknown> = { monedaPago: "USD" };
+const VALOR_INICIAL_PAGO: Record<string, unknown> = { monedaPago: "USD", tipoDocumentoPago: "1" };
 const ARCHIVOS_PAGO = ["contratoAlibaba", "capturaDatosBancarios", "qrPagoProveedor"];
 function documentoPago(key: string, label: string): DocumentoInstructivo {
   return { key, label, flag: false, file: null, editable: false };
@@ -1312,6 +1312,8 @@ function cargarPago(datos: Record<string, unknown>) {
       ? (VALOR_INICIAL_PAGO[campo] ?? (ARCHIVOS_PAGO.includes(campo) ? null : ""))
       : JSON.parse(JSON.stringify(valor));
   }
+  // tipo fijo: los borradores sin tipo (o de antes) quedan con Factura Comercial del Proveedor
+  datosManuales.value.tipoDocumentoPago = TIPO_DOCUMENTO_PAGO_FIJO;
   if (!datosManuales.value.facturaPagoDoc) datosManuales.value.facturaPagoDoc = documentoPago("facturaPago", "FACTURA COMERCIAL / PROFORMA");
   if (!datosManuales.value.comprobantePagoDoc) {
     datosManuales.value.comprobantePagoDoc = documentoPago("comprobantePago", "COMPROBANTE DE TRANSFERENCIA");
@@ -1485,10 +1487,11 @@ function validarPagoProveedorAlEnviar(): boolean {
   if (!datosManuales.value.pagarProveedor || (!tieneFormularioPago.value && !variosProveedores.value)) return true;
   if (variosProveedores.value) {
     guardarPagoActivo();
-    const pendientes = pagosProveedores.value.filter((pago) => !pago.completo || vacioPago(pago.datos?.tipoDocumentoPago));
+    for (const pago of pagosProveedores.value) if (pago.datos) pago.datos.tipoDocumentoPago = TIPO_DOCUMENTO_PAGO_FIJO;
+    const pendientes = pagosProveedores.value.filter((pago) => !pago.completo);
     if (pendientes.length) {
       avisoFaltantes(pendientes.map((pago) =>
-        `Pago de ${pago.nombre}: revísalo y pulsa «Guardar y Continuar» (falta el tipo de documento u otro obligatorio)`));
+        `Pago de ${pago.nombre}: revísalo y pulsa «Guardar y Continuar» (falta un dato obligatorio)`));
       e6.value = 6.5;
       return false;
     }
@@ -1587,7 +1590,7 @@ function faltantesClientePago() {
 // "Solicitar Nuevo Pago": arranca con los shippers y los datos de pago de cada proveedor del instructivo (método,
 // beneficiario, banco, monto…). Lo propio de cada pago (factura, comprobante, N° de factura y si el cliente ya
 // pagó) queda en blanco para llenarlo; cada proveedor se revisa y guarda de nuevo.
-const NO_COPIAR_EN_NUEVO_PAGO = ["nroFactura", "facturaPagoDoc", "comprobantePagoDoc", "tipoDocumentoPago"];
+const NO_COPIAR_EN_NUEVO_PAGO = ["nroFactura", "facturaPagoDoc", "comprobantePagoDoc"];
 async function prellenarNuevoPago() {
   const borrador = (pricingStore.datosPrincipales.datosinstructivomanual ?? {}) as Record<string, unknown>;
   let shippers: ShipperDetalle[] = [];
@@ -3305,20 +3308,23 @@ watch(() => datosManuales.value.agregarOtros, () => {
                       <span class="pg-field__icon"><v-icon>mdi-file-document-multiple-outline</v-icon></span>
                       <div class="pg-field__main">
                         <div class="pg-field__label">
-                          Tipo de documento <span class="pg-req">*</span><span class="pg-badge">Obligatorio</span>
+                          Tipo de documento
                         </div>
                         <div class="pg-field__hint">
-                          Al aprobar, el comprobante / datos de transferencia se carga como documento a pagar en Control de Gastos.
+                          Siempre es la Factura Comercial del Proveedor: con ese tipo se carga como documento a pagar en Control de Gastos al aprobar.
                         </div>
+                        <!-- fijo: solo Factura Comercial del Proveedor -->
                         <v-select
-                          v-model="datosManuales.tipoDocumentoPago"
+                          :model-value="TIPO_DOCUMENTO_PAGO_FIJO"
                           :items="TIPOS_DOCUMENTO_PAGO"
                           item-title="title"
                           item-value="value"
-                          placeholder="Seleccionar tipo de documento"
                           variant="outlined"
                           density="compact"
                           hide-details
+                          readonly
+                          menu-icon=""
+                          prepend-inner-icon="mdi-lock-outline"
                         />
                       </div>
                     </div>

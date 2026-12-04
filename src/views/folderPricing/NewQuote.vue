@@ -907,7 +907,7 @@ function cargarDesdeExcelDatosPrincipales(rows: Row[]) {
   if (idxStatus > -1) {
     const val = norm(row[idxStatus]);
     const it = (sp.listQuoteStatus || []).find(
-      (x) => x && norm(x.name) === val,
+      (x) => x && x.status == 1 && norm(x.name) === val,
     );
     if (it) {
       sp.datosPrincipales.id_status = it.id;

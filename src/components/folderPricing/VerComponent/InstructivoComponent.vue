@@ -1104,11 +1104,9 @@ function getProveedor(element: OpcionCosto) {
           <v-spacer />
           <v-btn
             v-if="can('lstQuote', 'MODIFICAR')"
-            size="small"
-            variant="tonal"
-            color="success"
-            prepend-icon="mdi-plus"
-            class="ie-btn-mini"
+            variant="flat"
+            prepend-icon="mdi-plus-circle-outline"
+            class="ie-btn-mini ie-btn-nota"
             @click="dialog = !dialog"
           >
             Agregar nota
@@ -2281,6 +2279,15 @@ function getProveedor(element: OpcionCosto) {
   text-transform: none !important;
   letter-spacing: 0 !important;
   font-weight: 600 !important;
+}
+/* sobre la cabecera gris: blanco sólido para que se note */
+.ie-btn-nota {
+  color: #12306b !important;
+  background: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(18, 48, 107, 0.25) !important;
+}
+.ie-btn-nota:hover {
+  background: #eaf2ff !important;
 }
 .ie-acciones {
   display: grid;

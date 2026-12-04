@@ -41,11 +41,9 @@ const CAMPOS_PAGO = [
   "capturaDatosBancarios", "qrPagoProveedor", "montoCNY", "montoUSD", "facturaPagoDoc", "comprobantePagoDoc",
   "tipoDocumentoPago",
 ];
-const TIPOS_DOCUMENTO = [
-  { value: "1", title: "Factura Fiscal" },
-  { value: "2", title: "Proforma" },
-  { value: "3", title: "Otros (ej. email)" },
-];
+// tipo del documento a pagar: siempre Factura Comercial del Proveedor (tipo 1 en Control de Gastos)
+const TIPO_DOCUMENTO_FIJO = "1";
+const TIPOS_DOCUMENTO = [{ value: TIPO_DOCUMENTO_FIJO, title: "Factura Comercial del Proveedor" }];
 const CAMPOS_BANCO = [
   { key: "numeroCuentaBeneficiario", label: "Número de cuenta del beneficiario", icon: "mdi-credit-card-outline" },
   { key: "codigoSwift", label: "Código SWIFT", icon: "mdi-web" },
@@ -113,6 +111,7 @@ function prellenarPago(id: number) {
   datos.monto = "";
   datos.montoCNY = "";
   datos.montoUSD = "";
+  datos.tipoDocumentoPago = TIPO_DOCUMENTO_FIJO;
   if (!datos.monedaPago) datos.monedaPago = "USD";
   if (!datos.facturaPagoDoc) datos.facturaPagoDoc = { key: "facturaPago", label: "FACTURA COMERCIAL / PROFORMA", flag: false, file: null, editable: false };
   if (!datos.comprobantePagoDoc) {
@@ -365,7 +364,6 @@ function faltanMonto() {
 }
 function faltanDocumentos() {
   return [
-    ...(vacio(pago.value.tipoDocumentoPago) ? ["Tipo de documento"] : []),
     ...documentos.value.filter((fila) => !archivoFila(fila)).map((fila) => fila.label),
   ];
 }
@@ -424,6 +422,7 @@ function solicitarPago() {
   montoListo.value = true;
   documentosListos.value = true;
   const datosPago = copia(pago.value);
+  datosPago.tipoDocumentoPago = TIPO_DOCUMENTO_FIJO;
   if (esAlipay.value) {
     datosPago.monto = Number(datosPago.montoUSD);
     datosPago.monedaPago = "USD";
@@ -872,16 +871,17 @@ const pasos = [
                 <div class="np-sub__body">
                   <div class="np-dato">
                     <span class="np-dato__icon"><v-icon size="20">mdi-file-document-outline</v-icon></span>
-                    <span class="np-dato__label">Tipo de documento <span class="np-req">*</span></span>
+                    <span class="np-dato__label">Tipo de documento</span>
                     <v-select
-                      v-model="pago.tipoDocumentoPago"
+                      :model-value="TIPO_DOCUMENTO_FIJO"
                       :items="TIPOS_DOCUMENTO"
-                      placeholder="Elige el tipo"
                       variant="outlined"
                       density="compact"
                       hide-details
+                      readonly
+                      menu-icon=""
+                      prepend-inner-icon="mdi-lock-outline"
                       class="np-dato__valor"
-                      @update:model-value="documentosListos = false"
                     />
                     <span class="np-dato__accion" />
                   </div>
