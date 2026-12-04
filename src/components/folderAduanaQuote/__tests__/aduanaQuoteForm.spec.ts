@@ -56,6 +56,7 @@ const press = async (text: string) => {
   button(text)!.click();
   await flushPromises();
 };
+const PREVIEW = "PREVIEW COTIZACIÓN";
 const updates = () => httpMock.mock.calls.map(([config]) => config).filter(({ method }) => method === "put");
 
 const openPanels = async () => {
@@ -73,6 +74,7 @@ beforeEach(() => {
   // jsdom takes over 40 seconds to style each auto-grow textarea against Vuetify's CSS.
   vi.spyOn(window, "getComputedStyle").mockReturnValue({ getPropertyValue: () => "0" } as unknown as CSSStyleDeclaration);
   sessionStorage.setItem("dataUser", JSON.stringify([{ id: 5, id_branch: 1 }]));
+  sessionStorage.setItem("dataBranch", JSON.stringify([{ id: 1, trade_name: "PIC CARGO", iso_pais: "484" }]));
   document.body.innerHTML = '<div id="quote-bar-slot"></div>';
 });
 
@@ -96,7 +98,7 @@ test("a viewed quote cannot be changed or saved from any of its steps", async ()
     for (const control of every<HTMLElement>(
       ".v-stepper-window button, .v-stepper-window input, .v-stepper-window .v-icon--clickable, #quote-bar-slot button",
     )) {
-      if (!control.closest(".v-expansion-panel-title")) control.click();
+      if (!control.closest(".v-expansion-panel-title") && control.textContent?.trim() !== PREVIEW) control.click();
     }
     await flushPromises();
   }
@@ -105,6 +107,20 @@ test("a viewed quote cannot be changed or saved from any of its steps", async ()
   expect(Swal.fire).not.toHaveBeenCalled();
   expect(every(".v-overlay--active")).toEqual([]);
   expect(httpMock.mock.calls.map(([config]) => config.url)).toEqual([]);
+});
+
+test("a viewed quote opens its preview without changing it", async () => {
+  await view(savedQuote());
+  const store = useAduanaQuoteStore();
+  const current = () => JSON.stringify([store.header, store.cargo, store.services, store.options, store.notes]);
+  const opened = current();
+
+  await openStep("Notas");
+  await press(PREVIEW);
+
+  expect(every(".v-overlay--active")[0]?.textContent).toContain("CLIENTE SA");
+  expect(current()).toBe(opened);
+  expect(updates()).toEqual([]);
 });
 
 test("every step of a viewed quote can be opened, even with a single option", async () => {

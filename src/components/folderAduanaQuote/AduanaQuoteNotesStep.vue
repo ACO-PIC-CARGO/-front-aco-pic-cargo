@@ -3,6 +3,7 @@ import { computed, nextTick, shallowRef, useTemplateRef } from "vue";
 import { storeToRefs } from "pinia";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import type { NoteKind } from "@/types/aduanaQuote";
+import AduanaQuotePreview from "./AduanaQuotePreview.vue";
 import { required } from "./aduanaQuoteFieldRules";
 
 const SECTIONS: { kind: NoteKind; title: string }[] = [
@@ -15,6 +16,7 @@ const store = useAduanaQuoteStore();
 const { readonly, notes, notesTouched, notesOutdated } = storeToRefs(store);
 const opened = shallowRef<NoteKind[]>([]);
 const adding = shallowRef(false);
+const previewing = shallowRef(false);
 const kind = shallowRef<NoteKind>("MAIN");
 const text = shallowRef("");
 const form = useTemplateRef("form");
@@ -172,6 +174,15 @@ async function add() {
         </v-expansion-panel-text>
       </v-expansion-panel>
     </v-expansion-panels>
+    <div class="text-end mt-3">
+      <v-btn
+        color="#3363A2"
+        @click="previewing = true"
+      >
+        PREVIEW COTIZACIÓN
+      </v-btn>
+    </div>
+    <AduanaQuotePreview v-model="previewing" />
 
     <v-dialog
       v-model="adding"
