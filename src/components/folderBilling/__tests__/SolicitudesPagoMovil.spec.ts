@@ -3,6 +3,8 @@ import { createVuetify } from "vuetify";
 import * as components from "vuetify/components";
 import * as directives from "vuetify/directives";
 import { expect, test, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+import { useSolicitudesMasterStore } from "@/stores/solicitudesMaster";
 import SolicitudesPagoMovil from "../SolicitudesPagoMovil.vue";
 import type { SolicitudPagoMovilItem } from "../SolicitudesPagoMovil.vue";
 
@@ -36,7 +38,11 @@ const fila = (id: number, codigo_estado: string, estado: string, extra: Partial<
   ...extra,
 });
 
-const render = (items: SolicitudPagoMovilItem[]) =>
+const render = (items: SolicitudPagoMovilItem[]) => {
+  setActivePinia(createPinia());
+  return montar(items);
+};
+const montar = (items: SolicitudPagoMovilItem[]) =>
   mount(SolicitudesPagoMovil, {
     props: { items, puedeAprobar: false, puedeTransferir: false, puedeEditar: true, puedeEliminar: true },
     global: { plugins: [createVuetify({ components, directives })] },
@@ -80,4 +86,17 @@ test("paid requests already registered in Bancos go below the ones still to regi
 test("a closed card shows the bank exit number as a chip once it is registered", () => {
   const w = render([fila(7, "PAGADO", "Pagado", { pagadoflag: true, id_pagoegreso: 7088, numerooperacion_pago: "OP-77" })]);
   expect(w.find(".mov__chip--salida").text()).toContain("Salida N° OP-77");
+});
+
+test("a request from the instructivo with the client's collection request shows Ver Pago del Cliente and Confirmar Ingresos", async () => {
+  setActivePinia(createPinia());
+  const store = useSolicitudesMasterStore();
+  // ya cargado: no vuelve a pedir
+  store.asegurarCobros = vi.fn(() => Promise.resolve(null));
+  store.cobros = { 7: [{ codigo: "SC-1", codigo_estado: "LISTO", estado: "Pendiente por confirmar", voucher_path: "https://x/v.jpg", soportes: [] }] } as never;
+  const w = montar([fila(5, "LISTO", "Listo para transferir", { id_master: 7, cliente_pago: "NO", pago_instructivoflag: true })]);
+  await w.find(".mov__vermas").trigger("click");
+  const botones = w.findAll(".mov__clibtn").map((b) => b.text());
+  expect(botones).toEqual(["Ver Pago del Cliente", "Confirmar Ingresos"]);
+  expect(w.find(".mov__xclipago").exists()).toBe(false);
 });

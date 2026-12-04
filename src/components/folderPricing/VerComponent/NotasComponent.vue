@@ -718,6 +718,7 @@ onMounted(() => {
                   :items="pricingStore.listQuoteStatus"
                   item-title="name"
                   item-value="id"
+                  :item-props="(item) => ({ disabled: item.status != 1 })"
                   label="Nuevo estatus de la cotización"
                   density="compact"
                   variant="outlined"

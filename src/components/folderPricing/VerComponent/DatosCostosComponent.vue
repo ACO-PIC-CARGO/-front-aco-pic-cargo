@@ -2,6 +2,7 @@
 import { computed, defineAsyncComponent, onMounted, ref, useTemplateRef, watch } from "vue";
 import moment from "moment";
 import { usePricingStore } from "@/stores/pricing";
+import AdValoremCertificado from "@/components/folderPricing/AdValoremCertificado.vue";
 import type { OpcionCosto } from "@/types/cotizacion";
 // import Swal from "sweetalert2";
 
@@ -201,6 +202,7 @@ function isDateValid(date: string) {
         md="6"
         v-if="getExisteImpuesto"
       >
+        <AdValoremCertificado readonly />
         <center><h3>Impuestos de Aduana</h3></center>
         <ImpuestosComponent
           v-if="mostrarImpuestos()"

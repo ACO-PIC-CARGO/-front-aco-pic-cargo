@@ -67,7 +67,7 @@ onMounted(async () => {
   await Promise.all([pricingStore.getResumenPorEstado(), props.pricingView ? null : pricingStore.getQuoteCall()]);
   appStore.spiner = false;
   await Promise.all([
-    pricingStore.getPersonalPricing(),
+    pricingStore.getCargarEjecutivo(),
     pricingStore.getQuoteStatus(),
     pricingStore.getMarketingList(),
     appStore.cargarClientes(),

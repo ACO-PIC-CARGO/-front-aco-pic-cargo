@@ -48,7 +48,7 @@ describe.each([
     route.name = routeName;
   });
 
-  test.each(["GUARDAR EN CARPETA", "GUARDAR EN FOLDER", "IMPRIMIR COTIZACION"])(
+  test.each(["GUARDAR EN CARPETA", "GUARDAR EN FOLDER", "IMPRIMIR PDF"])(
     `%s needs both ${saveAction} and EXPORTAR`,
     async (control) => {
       expect(await shownWith(NotasComponent, quoteScreen, ["VER", saveAction])).not.toContain(control);
@@ -60,11 +60,11 @@ describe.each([
 
 describe.each([
   ["Guardar en folder", VerNotasComponent, "GUARDAR EN FOLDER", "EXPORTAR", false],
-  ["Imprimir cotización", VerNotasComponent, "IMPRIMIR COTIZACION", "EXPORTAR", false],
-  ["Imprimir instructivo", InstructivoComponent, "MDI-PRINTER-OUTLINE", "EXPORTAR", false],
-  ["Enviar a operaciones", InstructivoComponent, "ENVIAR A OPERACIONES/ TRÁFICO", "MODIFICAR", false],
-  ["Instructivo por correo", InstructivoComponent, "MDI-EMAIL-OUTLINE INSTRUCTIVO", "MODIFICAR", true],
-  ["Agregar nota especial", InstructivoComponent, "NOTAS ESPECIALES: MDI-PLUS", "MODIFICAR", false],
+  ["Imprimir cotización", VerNotasComponent, "IMPRIMIR PDF", "EXPORTAR", false],
+  ["Imprimir instructivo", InstructivoComponent, "IMPRIMIR", "EXPORTAR", false],
+  ["Enviar a operaciones", InstructivoComponent, "ENVIAR A OPERACIONES / TRÁFICO", "MODIFICAR", false],
+  ["Ver instructivo", InstructivoComponent, "VER INSTRUCTIVO", "MODIFICAR", true],
+  ["Agregar nota especial", InstructivoComponent, "AGREGAR NOTA", "MODIFICAR", false],
   ["Unificar", UnificarCotizacion, "UNIFICAR COTIZACIÓN ASOCIADA A: UNIFICAR", "MODIFICAR", false],
 ] as const)("%s on the quote", (_name, screen, control, action, approved) => {
   beforeEach(() => {

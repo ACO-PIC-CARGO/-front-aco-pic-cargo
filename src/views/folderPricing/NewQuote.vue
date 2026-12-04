@@ -508,8 +508,13 @@ async function activarLlenadoCostosIndividual(
       (!v.escontenedorflag ||
         idContainersSet.has(v.id_container as number | string)),
   );
+  // El tarifario de transporte solo aplica a LCL; FCL / Aéreo usan el costo predefinido.
+  const esLCL =
+    pricingStore.listShipment.find((v) => v.id == (idtipocarga as TipoCarga).id)
+      ?.code === "LCL";
   const cDuplicado = cFiltrado.flatMap((item) => {
     const flete = obtenerFleteOpcionIndividual(item);
+    const usaTarifaTransporte = esLCL && item.code_cost == 13;
     const transporte = obtenerTransporteIndividual(item);
     const costoBaseUnitario = parseFloat((item.costounitario || 0) as string);
     const baseItem = {
@@ -557,7 +562,7 @@ async function activarLlenadoCostosIndividual(
         cif,
         seguro,
         costounitario:
-          (item.code_cost == 13 ? transporte : costoBaseUnitario) +
+          (usaTarifaTransporte ? transporte : costoBaseUnitario) +
           parseFloat((flete.monto || 0) as string),
         tienefleteflag: flete.tienefleteflag,
         fechavigencia: flete.fechavigencia,
@@ -569,7 +574,7 @@ async function activarLlenadoCostosIndividual(
         cif,
         seguro,
         costounitario:
-          item.code_cost == 13
+          usaTarifaTransporte
             ? parseFloat(String(transporte))
             : costoBaseUnitario +
               parseFloat((montoprofit || 0) as string) +
@@ -729,7 +734,7 @@ function obtenerTransporteIndividual(item: Costo) {
   return monto;
 }
 async function guardar(choice: SaveChoice = "save_only") {
-  if (blockedQuoteSave(pricingStore)) return;
+  if (blockedQuoteSave(pricingStore, { adValorem: true })) return;
   appStore.spiner = true;
   pricingStore.opcionCostos[0]!.selected = true;
   let respuesta;
@@ -902,7 +907,7 @@ function cargarDesdeExcelDatosPrincipales(rows: Row[]) {
   if (idxStatus > -1) {
     const val = norm(row[idxStatus]);
     const it = (sp.listQuoteStatus || []).find(
-      (x) => x && norm(x.name) === val,
+      (x) => x && x.status == 1 && norm(x.name) === val,
     );
     if (it) {
       sp.datosPrincipales.id_status = it.id;

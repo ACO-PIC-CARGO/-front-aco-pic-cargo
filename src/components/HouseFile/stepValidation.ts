@@ -56,11 +56,18 @@ export const stepValidationLines = (step: HouseTrackingStep, timeZone: string): 
   return line ? [line] : [];
 };
 
+// Days before the quote expires from which Operations may ask Pricing to update it.
+export const QUOTE_EXPIRY_MARGIN_DAYS = 5;
+
 export const quoteValidityBadge = (steps: HouseTrackingStep[], today: string): { label: string; warning: boolean } | null => {
-  const validity = steps.find((step) => step.quote_validity && today > step.quote_validity.valid_until)?.quote_validity;
+  const validity = steps.find((step) => step.quote_validity)?.quote_validity;
   if (!validity) return null;
-  const label = `Cotización vencida el ${calendarDateLabel(validity.valid_until)}`;
-  return validity.kept_at
-    ? { label: `${label} · Tarifa mantenida`, warning: false }
-    : { label: label.toUpperCase(), warning: true };
+  const expiryDate = calendarDateLabel(validity.valid_until);
+  if (today > validity.valid_until) {
+    return validity.kept_at
+      ? { label: `Cotización vencida el ${expiryDate} · Tarifa mantenida`, warning: false }
+      : { label: `TARIFA VENCIDA EL ${expiryDate}`, warning: true };
+  }
+  const daysLeft = moment(validity.valid_until).diff(moment(today), "days");
+  return daysLeft <= QUOTE_EXPIRY_MARGIN_DAYS && !validity.kept_at ? { label: `TARIFA VENCE EL ${expiryDate}`, warning: true } : null;
 };

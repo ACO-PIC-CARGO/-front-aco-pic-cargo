@@ -40,6 +40,38 @@ export interface ExpedienteSolicitudReporte {
   sucursal?: string | null;
 }
 
+/** Reporte de CxP Administrativas: documento administrativo del proveedor con su deuda (paso 2) */
+export interface DocumentoAdminSolicitudReporte {
+  id_admininvoice: number;
+  documento: string;
+  fecha: string | null;
+  id_coins: number | null;
+  moneda: string | null;
+  monto_inicial: number | string;
+  saldo: number | string;
+  saldo_dolar: number | string;
+  id_solicitud: number | null;
+  codigo_estado: string | null;
+  /** cobro: código (SC-...) y estado de la solicitud viva */
+  codigo_solicitud?: string | null;
+  estado?: string | null;
+}
+
+/** Documento administrativo de una solicitud (Ver solicitud / Nueva Salida) */
+export interface DocumentoAdminSolicitud {
+  id_admininvoice: number;
+  documento: string;
+  fecha: string | null;
+  moneda: string | null;
+  monto_inicial: number | string;
+  monto: number | string;
+  comentario: string | null;
+  /** archivo adjunto al registrar la cuenta administrativa (factura / proforma) */
+  archivo?: string | null;
+  tipo_archivo?: string | null;
+  nombre_archivo?: string | null;
+}
+
 /** Expediente amarrado que devuelve el token de la solicitud (Bancos precarga el movimiento) */
 export interface ExpedienteAmarrado {
   id_master: number;
@@ -89,6 +121,19 @@ export interface DetalleExpedientePago {
   monto_operaciones: number | string;
   ganancia: number | string;  /** comentario del expediente escrito en el paso 2 del reporte */
   comentario?: string | null;
+  /** facturas / proformas del proveedor cargadas en Control de Gastos (Factura o Proforma) */
+  facturas?: FacturaProveedorExpediente[];
+}
+
+/** tipo: 1 factura · 2 proforma · otro valor: otro documento */
+export interface FacturaProveedorExpediente {
+  id: number;
+  nombre: string | null;
+  path: string;
+  tipo: number | null;
+  numero: string | null;
+  fecha: string | null;
+  monto: number | null;
 }
 
 /** "Ver Detalle" (Expedientes Asociados) — fila de cobro */

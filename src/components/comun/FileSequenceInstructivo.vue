@@ -7,10 +7,18 @@ import axios from "@/api/http";
 import { useAppStore } from "@/stores/app";
 import ArrastraYSolarComponent from "./ArrastraYSolarComponentFile.vue";
 import InstructivoStep from "./InstructivoStep.vue";
+import InstructivoPagoProveedorStep from "./InstructivoPagoProveedorStep.vue";
+import {
+  listarSoportesPagoProveedor,
+  type SoportePagoProveedor,
+} from "@/components/folderBanks/SoportePagoAvisos/soportePagoAviso";
 import InstructivoPreviewRow from "./InstructivoPreviewRow.vue";
 import FormatFecha from "./FormatFecha.vue";
 import LogoPlataformaPago from "./LogoPlataformaPago.vue";
 import ComprobantePagoCliente from "./ComprobantePagoCliente.vue";
+import TelefonoVista from "./TelefonoVista.vue";
+import { separarTelefono, digitosPrefijo } from "./telefonoPais";
+import type { Pais } from "@/types/catalogos";
 import { useBancosStore } from "@/stores/bancos";
 import { shortDate } from "@/utils/dates";
 import {
@@ -44,17 +52,36 @@ const props = withDefaults(
     verDatosPreview?: boolean;
     destino?: SendTarget;
     quoteId?: number | string;
+    // "Solicitar Nuevo Pago" (cotización aprobada): solo las secciones 1 (Shipper) y 6 (Debemos pagar al proveedor),
+    // en blanco, sin guardar sobre el instructivo; al terminar emite "nuevoPago" con lo llenado
+    nuevoPago?: boolean;
+    // editar un nuevo pago ya registrado: el formulario arranca con sus datos (se vuelve a validar cada paso)
+    pagoEditar?: { id: number; numero: number; correlativo: string; datos: Record<string, unknown> } | null;
+    // muestra "Editar" en los nuevos pagos (la edición pide la clave de un administrador)
+    // "Ver Instructivo" (cotización aprobada): solo la previsualización, con Cancelar / Imprimir / Enviar Correo abajo
+    soloVista?: boolean;
   }>(),
   {
     aprobadoflag: false,
     verPrevisualizacion: true,
     verDatosPreview: true,
     destino: "OPERATIONS",
+    nuevoPago: false,
+    pagoEditar: null,
+    soloVista: false,
   },
 );
-const emit = defineEmits<{ cerrarDialogo: []; continuar: [] }>();
+const emit = defineEmits<{
+  cerrarDialogo: [];
+  continuar: [];
+  nuevoPago: [datos: Record<string, unknown>];
+}>();
 
 const route = useRoute();
+// En "Solicitar Nuevo Pago" lo llenado no se guarda sobre el instructivo de la cotización (va al registrar el pago)
+function guardarInstructivo(payload: Parameters<ReturnType<typeof usePricingStore>["guardarDatosInstructivo"]>[0]) {
+  return props.nuevoPago ? Promise.resolve() : usePricingStore().guardarDatosInstructivo(payload);
+}
 const appStore = useAppStore();
 const filesStore = useFilesStore();
 const bancosStore = useBancosStore();
@@ -247,6 +274,7 @@ const datosManuales = ref<DatosManualesInstructivo>({
   permisosEspeciales: "",
   comentarioPermisos: "",
   monedaPago: "USD",
+  tipoDocumentoPago: "1",
   capturaDatosBancarios: null,
   qrPagoProveedor: null,
   montoCNY: null,
@@ -459,6 +487,15 @@ const ultimoSubpasoPago = computed(() =>
   [...SUBPASOS_PAGO].reverse().find((paso) => pasosVisibles.value.includes(paso)) ?? 6,
 );
 const pasosVisibles = computed(() => {
+  if (props.nuevoPago) {
+    const soloPago = [0, 6];
+    if (datosManuales.value.pagarProveedor) {
+      if (shipperIdsSeleccionados.value.length > 1) soloPago.push(6.5);
+      soloPago.push(7);
+      if (tieneFormularioPago.value) soloPago.push(12);
+    }
+    return soloPago;
+  }
   const pasos = [0, 2, 3, 4, 5, 6];
   if (datosManuales.value.pagarProveedor) {
     if (variosProveedores.value) pasos.push(6.5);
@@ -479,7 +516,8 @@ const etiquetasPaso = computed(() => {
       sub += 1;
       etiquetas[paso] = `${principal}.${sub}`;
     } else {
-      principal += 1;
+      // nuevo pago: se mantienen los números del instructivo (1 Shipper, 6 Debemos pagar)
+      principal = props.nuevoPago ? (paso === 0 ? 1 : 6) : principal + 1;
       etiquetas[paso] = String(principal);
     }
   }
@@ -487,6 +525,21 @@ const etiquetasPaso = computed(() => {
 });
 function stepNumber(paso: number) {
   return etiquetasPaso.value[paso] ?? "";
+}
+// Paso 12 "Pago a proveedor": solo se muestra cuando Bancos ya subió el soporte de pago. Es de solo lectura,
+// va después de las observaciones y no entra en "Continuar" ni en el avance (pasoMaximo) del instructivo.
+const soportesPagoProveedor = ref<SoportePagoProveedor[]>([]);
+const pagoProveedorAbierto = ref(false);
+const numeroPagoProveedor = computed(() => Number(stepNumber(27) || 0) + 1);
+async function cargarSoportesPagoProveedor() {
+  const idQuote = props.quoteId ?? route.params.id;
+  if (!idQuote) return;
+  try {
+    soportesPagoProveedor.value = await listarSoportesPagoProveedor(String(idQuote));
+  } catch (error) {
+    console.error(error);
+    soportesPagoProveedor.value = [];
+  }
 }
 // Verde: pasos ya llenados (se pasó de ellos con "Continuar"). El paso donde se quedó (pasoMaximo) aún no está
 // completo: queda sin verde pero habilitado para volver a él.
@@ -559,7 +612,7 @@ function programarAutoguardado() {
     const firma = JSON.stringify(payload);
     if (firma === ultimoGuardado) return;
     ultimoGuardado = firma;
-    pricingStore.guardarDatosInstructivo(payload).catch((error) => {
+    guardarInstructivo(payload).catch((error) => {
       ultimoGuardado = "";
       console.error(error);
     });
@@ -812,6 +865,23 @@ const defaultsPasos = {
   VBtn: { size: "small", class: "mx-1 text-none" },
 };
 
+// "Ver Instructivo" (aprobado): los pasos se ven, pero nada se edita ni se borra
+const SOLO_LECTURA = { readonly: true };
+const defaultsVista = {
+  ...defaultsPasos,
+  VTextField: { ...defaultsPasos.VTextField, ...SOLO_LECTURA },
+  VTextarea: { ...defaultsPasos.VTextarea, ...SOLO_LECTURA },
+  VSelect: { ...defaultsPasos.VSelect, ...SOLO_LECTURA },
+  VCheckbox: { ...defaultsPasos.VCheckbox, ...SOLO_LECTURA },
+  VAutocomplete: SOLO_LECTURA,
+  VCombobox: SOLO_LECTURA,
+  VFileInput: SOLO_LECTURA,
+  VRadioGroup: SOLO_LECTURA,
+  VSwitch: SOLO_LECTURA,
+  VCheckboxBtn: SOLO_LECTURA,
+  VBtnToggle: { disabled: true },
+};
+
 const rehidratarDesdeFormatoViejo = undefined as unknown as (datos: unknown) => void;
 const itemsProveedorList = undefined as FichaInstructivo[] | undefined;
 
@@ -927,7 +997,7 @@ async function guardarYContinuarCon(faltantes: string[]) {
   }
   guardandoPago.value = true;
   try {
-    await pricingStore.guardarDatosInstructivo(payloadGuardar());
+    await guardarInstructivo(payloadGuardar());
     continuar();
   } catch (error) {
     console.error(error);
@@ -975,29 +1045,31 @@ const permisosTexto = computed(() => {
   const comentario = String(datosManuales.value.comentarioPermisos ?? "").trim();
   return [respuesta, comentario].filter(Boolean).join(": ");
 });
-// 6.3 "Tipo de documento": mismos tipos que "Cargar documento a pagar" de Control de Gastos.
+// 6.3 "Tipo de documento": siempre "Factura Comercial del Proveedor" (tipo 1 = Factura en Control de Gastos), fijo.
 // Al aprobar, el comprobante / datos de transferencia se carga solo como documento a pagar con este tipo.
-const TIPOS_DOCUMENTO_PAGO = [
-  { value: "1", title: "Factura Fiscal" },
-  { value: "2", title: "Proforma" },
-  { value: "3", title: "Otros (ej. email)" },
-];
+const TIPO_DOCUMENTO_PAGO_FIJO = "1";
+const TIPOS_DOCUMENTO_PAGO = [{ value: TIPO_DOCUMENTO_PAGO_FIJO, title: "Factura Comercial del Proveedor" }];
 // (sin usar la constante: el resumen puede calcularse antes de esta línea)
 function tipoDocumentoPagoTexto(valor: unknown) {
-  const tipos: Record<string, string> = { 1: "Factura Fiscal", 2: "Proforma", 3: "Otros (ej. email)" };
+  // 2 y 3: instructivos guardados antes de fijar el tipo
+  const tipos: Record<string, string> = { 1: "Factura Comercial del Proveedor", 2: "Proforma", 3: "Otros (ej. email)" };
   return tipos[String(valor ?? "")] ?? "";
 }
 // "Otros" y métodos sin formulario propio solo piden el monto.
 const pideNroFactura = computed(
   () => esPlataforma.value || esTransferenciaInternacional.value || esAlipay.value || esOtrosPago.value,
 );
-async function guardarYContinuarPago() {
+// Obligatorios del pago al proveedor activo (6.3). Se validan al "Guardar y Continuar" del paso y otra vez al
+// enviar el instructivo: así no pasa sin llenar aunque se salte el paso o venga de un borrador anterior a la regla.
+const vacioPago = (valor: unknown) => !String(valor ?? "").trim();
+const positivoPago = (valor: unknown) => Number.isFinite(Number(valor)) && Number(valor) > 0 && !vacioPago(valor);
+function faltantesPagoProveedor(): string[] {
   const d = datosManuales.value;
-  const vacio = (valor: unknown) => !String(valor ?? "").trim();
-  const positivo = (valor: unknown) => Number.isFinite(Number(valor)) && Number(valor) > 0 && !vacio(valor);
+  if (d.pagarProveedor) d.tipoDocumentoPago = TIPO_DOCUMENTO_PAGO_FIJO;
+  const vacio = vacioPago;
   // 7.3: se paga al proveedor (marcó "Sí"), así que el monto a pagar es obligatorio y mayor a 0.
-  const montoInvalido = (valor: unknown, etiqueta: string) => (positivo(valor) ? [] : [etiqueta]);
-  const faltantes = [
+  const montoInvalido = (valor: unknown, etiqueta: string) => (positivoPago(valor) ? [] : [etiqueta]);
+  return [
     ...(pideMontoPago.value ? montoInvalido(d.monto, "Monto a pagar al proveedor (número mayor a 0)") : []),
     // tipo del documento a pagar que se crea solo en Control de Gastos (Facturas y Proformas) al aprobar
     ...(vacio(d.tipoDocumentoPago) ? ["Tipo de documento"] : []),
@@ -1018,6 +1090,11 @@ async function guardarYContinuarPago() {
         ]
       : []),
   ];
+}
+async function guardarYContinuarPago() {
+  const d = datosManuales.value;
+  const positivo = positivoPago;
+  const faltantes = faltantesPagoProveedor();
   // Alipay: el monto a pagar es el equivalente en USD.
   if (esAlipay.value && !faltantes.length && positivo(d.montoUSD)) {
     d.monto = Number(d.montoUSD);
@@ -1037,7 +1114,7 @@ async function guardarYContinuarPago() {
       if (activo) activo.completo = true;
       siguiente = pagosProveedores.value.find((pago) => !pago.completo);
     }
-    await pricingStore.guardarDatosInstructivo(payloadGuardar());
+    await guardarInstructivo(payloadGuardar());
     if (siguiente) {
       seleccionarProveedorPago(siguiente.id);
       e6.value = 6.5;
@@ -1058,13 +1135,31 @@ async function guardarYContinuarPago() {
     guardandoPago.value = false;
   }
 }
-// Al cambiar "Debemos pagar" o el método, los pasos siguientes se vuelven a recorrer (y validar).
+// Al cambiar "Debemos pagar" o el método, los pasos siguientes se bloquean y se vuelven a recorrer (y validar).
+// Si vuelve a lo que tenía (fue una confusión), se desbloquean hasta donde había llegado.
+let respaldoPasos: { pagar: unknown; metodo: unknown; maximo: number } | null = null;
 watch(
   () => [datosManuales.value.pagarProveedor, datosManuales.value.metodoPagoCodigo],
-  () => {
-    if (!cambiandoProveedor && !restaurandoPaso && pasoMaximo.value > e6.value) pasoMaximo.value = e6.value;
+  ([pagar, metodo], [pagarAntes, metodoAntes]) => {
+    if (cambiandoProveedor || restaurandoPaso) {
+      respaldoPasos = null;
+      return;
+    }
+    if (respaldoPasos && pagar === respaldoPasos.pagar && metodo === respaldoPasos.metodo) {
+      if (respaldoPasos.maximo > pasoMaximo.value) pasoMaximo.value = respaldoPasos.maximo;
+      respaldoPasos = null;
+      return;
+    }
+    if (pasoMaximo.value > e6.value) {
+      if (!respaldoPasos) respaldoPasos = { pagar: pagarAntes, metodo: metodoAntes, maximo: pasoMaximo.value };
+      pasoMaximo.value = e6.value;
+    }
   },
 );
+// si con el método nuevo ya llegó igual de lejos, el respaldo ya no aplica
+watch(pasoMaximo, (maximo) => {
+  if (respaldoPasos && maximo >= respaldoPasos.maximo) respaldoPasos = null;
+});
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 function cargarArchivo(datoEmit: { id?: unknown; archivo?: unknown } | null | undefined, name: string) {
   if (datoEmit) {
@@ -1128,6 +1223,7 @@ interface ShipperOpcion {
   id: number;
   namelong?: string;
   telefono?: string | null;
+  id_pais?: number | null;
 }
 interface ShipperDetalle extends ShipperOpcion {
   contacto?: string | null;
@@ -1163,9 +1259,18 @@ const shippersPreview = computed<ShipperDetalle[]>(() =>
       contacto: detalle?.contacto ?? "",
       emailaddress: detalle?.emailaddress ?? "",
       telefono: detalle?.telefono ?? opcion?.telefono ?? "",
+      id_pais: detalle?.id_pais ?? opcion?.id_pais ?? null,
     };
   }),
 );
+// "+86 19031593532" (con el país del shipper) para el correo
+function telefonoConPrefijo(telefono: string | null | undefined, idPais: number | null | undefined) {
+  const paises = (appStore.itemsPais ?? []) as Pais[];
+  const partes = separarTelefono(telefono ?? "", paises, paises.find((pais) => pais.id == idPais));
+  if (!partes.local) return "";
+  const codigo = digitosPrefijo(partes.pais?.phoneprefix);
+  return codigo ? `+${codigo} ${partes.local}` : partes.local;
+}
 
 // ===== PAGO POR PROVEEDOR (2+ shippers): 7.2 elige el proveedor; 7.3 / 7.4 se llenan uno por uno =====
 interface PagoProveedor {
@@ -1182,12 +1287,13 @@ const CAMPOS_PAGO_PROVEEDOR = [
   "capturaDatosBancarios", "qrPagoProveedor", "montoCNY", "montoUSD", "facturaPagoDoc", "comprobantePagoDoc",
   "tipoDocumentoPago",
 ];
-const VALOR_INICIAL_PAGO: Record<string, unknown> = { monedaPago: "USD" };
+const VALOR_INICIAL_PAGO: Record<string, unknown> = { monedaPago: "USD", tipoDocumentoPago: "1" };
 const ARCHIVOS_PAGO = ["contratoAlibaba", "capturaDatosBancarios", "qrPagoProveedor"];
 function documentoPago(key: string, label: string): DocumentoInstructivo {
   return { key, label, flag: false, file: null, editable: false };
 }
-const variosProveedores = computed(() => !!datosManuales.value.pagarProveedor && shipperIdsSeleccionados.value.length > 1);
+const variosProveedores = computed(() =>
+  !!datosManuales.value.pagarProveedor && shipperIdsSeleccionados.value.length > (props.nuevoPago ? 0 : 1));
 const pagosProveedores = computed<PagoProveedor[]>(() => (datosManuales.value.pagosProveedores as PagoProveedor[] | undefined) ?? []);
 const proveedorPagoActivo = computed(() => (datosManuales.value.proveedorPagoActivo as number | null | undefined) ?? null);
 const nombreProveedorActivo = computed(
@@ -1206,6 +1312,8 @@ function cargarPago(datos: Record<string, unknown>) {
       ? (VALOR_INICIAL_PAGO[campo] ?? (ARCHIVOS_PAGO.includes(campo) ? null : ""))
       : JSON.parse(JSON.stringify(valor));
   }
+  // tipo fijo: los borradores sin tipo (o de antes) quedan con Factura Comercial del Proveedor
+  datosManuales.value.tipoDocumentoPago = TIPO_DOCUMENTO_PAGO_FIJO;
   if (!datosManuales.value.facturaPagoDoc) datosManuales.value.facturaPagoDoc = documentoPago("facturaPago", "FACTURA COMERCIAL / PROFORMA");
   if (!datosManuales.value.comprobantePagoDoc) {
     datosManuales.value.comprobantePagoDoc = documentoPago("comprobantePago", "COMPROBANTE DE TRANSFERENCIA");
@@ -1265,9 +1373,13 @@ async function continuarTrasProveedores() {
     return;
   }
   const siguiente = pasosVisibles.value.find((paso) => paso > Math.max(...SUBPASOS_PAGO));
+  if (props.nuevoPago) {
+    finalizarNuevoPago();
+    return;
+  }
   if (siguiente === undefined) return;
   try {
-    await pricingStore.guardarDatosInstructivo(payloadGuardar());
+    await guardarInstructivo(payloadGuardar());
   } catch (error) {
     console.error(error);
   }
@@ -1357,6 +1469,7 @@ function cambiarPagarProvedor() {
 
 function setDatosInstructivo() {
   if (!validarShipperObligatorio()) return;
+  if (!validarPagoProveedorAlEnviar()) return;
   if (listaDocumentos.value.some((v) => !v.flag && v.key == "cotizacion")) {
     Swal.fire({
       icon: "warning",
@@ -1366,8 +1479,31 @@ function setDatosInstructivo() {
     return;
   }
 
-  pricingStore.guardarDatosInstructivo(payloadGuardar());
+  guardarInstructivo(payloadGuardar());
   emit("continuar");
+}
+// Al enviar: si se paga al proveedor, su(s) pago(s) deben tener todo lo obligatorio (6.3)
+function validarPagoProveedorAlEnviar(): boolean {
+  if (!datosManuales.value.pagarProveedor || (!tieneFormularioPago.value && !variosProveedores.value)) return true;
+  if (variosProveedores.value) {
+    guardarPagoActivo();
+    for (const pago of pagosProveedores.value) if (pago.datos) pago.datos.tipoDocumentoPago = TIPO_DOCUMENTO_PAGO_FIJO;
+    const pendientes = pagosProveedores.value.filter((pago) => !pago.completo);
+    if (pendientes.length) {
+      avisoFaltantes(pendientes.map((pago) =>
+        `Pago de ${pago.nombre}: revísalo y pulsa «Guardar y Continuar» (falta un dato obligatorio)`));
+      e6.value = 6.5;
+      return false;
+    }
+    return true;
+  }
+  const faltantes = faltantesPagoProveedor();
+  if (faltantes.length) {
+    avisoFaltantes(faltantes);
+    e6.value = 12;
+    return false;
+  }
+  return true;
 }
 // Paso 3: fecha (FormatFecha, obligatoria) + comentario opcional. listDiaFecha sigue siendo el texto
 // que leen la vista previa, el correo y el backend: "20/NOV/2026 - comentario".
@@ -1429,7 +1565,86 @@ watch(
 );
 function continuar() {
   const siguiente = pasosVisibles.value.find((p) => p > e6.value);
+  if (props.nuevoPago && siguiente === undefined) {
+    finalizarNuevoPago();
+    return;
+  }
   e6.value = siguiente ?? PASO_FINAL;
+}
+// Lo que se envía al registrar el nuevo pago: shippers (1), 6.1 y los pagos por proveedor (6.2 / 6.3)
+const CAMPOS_NUEVO_PAGO = [
+  "clientePago", "montoRecibido", "monedaRecibido", "fechaPagoCliente", "comprobantePagoCliente", "comprobantesPagoCliente",
+  "cuentaPagoCliente", "cuentaPagoClienteTexto", "bancoPagoCliente", "bancoPagoClienteTexto", "nroOperacionPagoCliente",
+];
+function faltantesClientePago() {
+  if (!clienteYaPago.value) return [];
+  const d = datosManuales.value;
+  return [
+    ...(Number(d.montoRecibido) > 0 ? [] : ["Monto que nos pagó"]),
+    ...(d.fechaPagoCliente ? [] : ["Fecha en que nos pagó"]),
+    ...(String(d.fechaPagoCliente ?? "") > hoyLima() ? ["Fecha en que nos pagó (no puede ser posterior a hoy)"] : []),
+    ...(comprobantePagoCliente.value && !d.cuentaPagoCliente ? ["Cuenta donde depositó"] : []),
+    ...(comprobantePagoCliente.value && !d.bancoPagoCliente ? ["Banco del cliente"] : []),
+  ];
+}
+// "Solicitar Nuevo Pago": arranca con los shippers y los datos de pago de cada proveedor del instructivo (método,
+// beneficiario, banco, monto…). Lo propio de cada pago (factura, comprobante, N° de factura y si el cliente ya
+// pagó) queda en blanco para llenarlo; cada proveedor se revisa y guarda de nuevo.
+const NO_COPIAR_EN_NUEVO_PAGO = ["nroFactura", "facturaPagoDoc", "comprobantePagoDoc"];
+async function prellenarNuevoPago() {
+  const borrador = (pricingStore.datosPrincipales.datosinstructivomanual ?? {}) as Record<string, unknown>;
+  let shippers: ShipperDetalle[] = [];
+  try {
+    const { data } = await axios.get<{ estadoflag?: boolean; data?: ShipperDetalle[] }>(
+      `${import.meta.env.VITE_URL_MAIN}listar_shippers_quote`,
+      { params: { id_quote: props.quoteId ?? route.params.id } },
+    );
+    shippers = data.estadoflag ? (data.data ?? []).filter((shipper) => shipper.id) : [];
+  } catch (error) {
+    console.error(error);
+  }
+  if (!shippers.length) return;
+  detallesShipper.value = Object.fromEntries(shippers.map((shipper) => [shipper.id, shipper]));
+  const previos = (Array.isArray(borrador.pagosProveedores) ? borrador.pagosProveedores : []) as PagoProveedor[];
+  const unico = Object.fromEntries(CAMPOS_PAGO_PROVEEDOR.map((campo) => [campo, borrador[campo]]));
+  const limpiar = (datos: Record<string, unknown>) =>
+    JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(datos).filter(([campo]) => !NO_COPIAR_EN_NUEVO_PAGO.includes(campo)))));
+  const conPago = siNoDe(borrador.pagarProveedor) === "Si" || borrador.pagarProveedor === true;
+  datosManuales.value.pagosProveedores = shippers.map((shipper, indice) => {
+    const previo = previos.find((pago) => pago.id === shipper.id)?.datos ?? (!previos.length && indice === 0 && conPago ? unico : {});
+    return { id: shipper.id, nombre: shipper.namelong || `Proveedor ${shipper.id}`, completo: false, datos: limpiar(previo) };
+  });
+  const primero = (datosManuales.value.pagosProveedores as PagoProveedor[])[0];
+  if (primero) {
+    datosManuales.value.proveedorPagoActivo = primero.id;
+    cargarPago(primero.datos);
+  }
+  for (const shipper of shippers) agregarShipper(shipper.id);
+}
+function finalizarNuevoPago() {
+  guardarPagoActivo();
+  if (!validarShipperObligatorio()) return;
+  const faltantesCliente = faltantesClientePago();
+  if (faltantesCliente.length) {
+    avisoFaltantes(faltantesCliente);
+    e6.value = 6;
+    return;
+  }
+  // al editar, cada proveedor se vuelve a revisar y guardar ("Guardar y Continuar" valida sus obligatorios)
+  if (props.pagoEditar && proveedoresCompletos.value < pagosProveedores.value.length) {
+    avisoFaltantes([
+      `Revisa y guarda el pago de cada proveedor (${proveedoresCompletos.value} de ${pagosProveedores.value.length} completos). Si uno ya no va, quítalo en la sección 1.`,
+    ]);
+    e6.value = 6.5;
+    return;
+  }
+  const d = datosManuales.value;
+  const datos: Record<string, unknown> = {
+    shippers: [...shipperIdsSeleccionados.value],
+    pagosProveedores: JSON.parse(JSON.stringify(pagosProveedores.value)),
+  };
+  for (const campo of CAMPOS_NUEVO_PAGO) datos[campo] = d[campo] ?? null;
+  emit("nuevoPago", datos);
 }
 function regresar() {
   const anterior = [...pasosVisibles.value].reverse().find((p) => p < e6.value);
@@ -1473,7 +1688,7 @@ async function guardarBorrador() {
   guardandoBorrador.value = true;
   try {
     const payload = payloadGuardar();
-    await pricingStore.guardarDatosInstructivo(payload);
+    await guardarInstructivo(payload);
     ultimoGuardado = JSON.stringify(payload);
     void Swal.fire({ icon: "success", title: "Borrador guardado", toast: true, position: "top-end", timer: 2000, showConfirmButton: false });
   } catch (error) {
@@ -1486,7 +1701,7 @@ async function guardarBorrador() {
 function guardarYGenenarCorreo() {
   if (!validarShipperObligatorio()) return;
   Promise.all([
-    pricingStore.guardarDatosInstructivo(payloadGuardar()),
+    guardarInstructivo(payloadGuardar()),
     generarHTML(),
     generarHTMLPDF(true),
   ]);
@@ -1968,7 +2183,7 @@ function shippersCorreo(): { nombre: string; contacto: string; email: string; te
       nombre: shipper.namelong ?? "",
       contacto: shipper.contacto ?? "",
       email: shipper.emailaddress ?? "",
-      telefono: shipper.telefono ?? "",
+      telefono: telefonoConPrefijo(shipper.telefono, shipper.id_pais),
     }));
   if (lista.length) return lista;
   return [{
@@ -2109,9 +2324,45 @@ watch(datosManuales, programarAutoguardado, { deep: true });
 watch(listaDocumentos, programarAutoguardado, { deep: true });
 
 onMounted(async () => {
+  if (props.nuevoPago) {
+    // en blanco: shipper vacío y "¿Debemos pagar al proveedor?" en Sí (es un pago)
+    void listarMetodosPago();
+    if (!appStore.itemsCoinsList?.length) void appStore._getCoinsList();
+    datosManuales.value.pagarProveedor = true;
+    e6.value = 0;
+    pasoMaximo.value = 0;
+    try {
+      if (!opcionesShipperCatalogo.value.length) await appStore._getProveedorRolShipper();
+    } catch (error) {
+      console.error(error);
+    }
+    const editar = props.pagoEditar?.datos;
+    if (editar) {
+      // los datos del pago, con todos los pasos abiertos; un proveedor que se cambie se valida al guardarlo
+      for (const campo of CAMPOS_NUEVO_PAGO) {
+        if (editar[campo] !== undefined) datosManuales.value[campo] = JSON.parse(JSON.stringify(editar[campo]));
+      }
+      const pagos = (Array.isArray(editar.pagosProveedores) ? editar.pagosProveedores : []) as PagoProveedor[];
+      datosManuales.value.pagosProveedores = pagos.map((pago) => JSON.parse(JSON.stringify(pago)));
+      const primero = (datosManuales.value.pagosProveedores as PagoProveedor[])[0];
+      if (primero) {
+        datosManuales.value.proveedorPagoActivo = primero.id;
+        cargarPago(primero.datos ?? {});
+      }
+      const shippers = (Array.isArray(editar.shippers) ? editar.shippers : []).map(Number).filter((id) => id > 0);
+      for (const id of shippers) agregarShipper(id);
+    }
+    else await prellenarNuevoPago();
+    if (!shippersInstructivo.value.length) agregarShipper();
+    if (editar) pasoMaximo.value = 12;
+    cargandoInstructivo.value = false;
+    return;
+  }
+  if (!(appStore.itemsPais ?? []).length) void appStore._getPais();
   // Arranca en el paso donde se quedó el borrador (o en Shipper si no hay); se avanza paso por paso.
   const shippersListos = cargarShippers();
   void listarMetodosPago();
+  void cargarSoportesPagoProveedor();
   if (!shipmentSubtypeStore.subtypes.length) void shipmentSubtypeStore.load();
   if (!appStore.itemsCoinsList?.length) void appStore._getCoinsList();
   // 1) El borrador va primero y el autoguardado se habilita SIEMPRE: si algo de abajo falla
@@ -2123,6 +2374,11 @@ onMounted(async () => {
       migrarMetodoPagoAntiguo();
       limpiarMontosEnCero();
       datosFile.value = (borrador.table_allpath_list as unknown[] | undefined) ?? [];
+    }
+    const adValorem = pricingStore.datosPrincipales.advalorem;
+    if (adValorem && typeof adValorem.exonera === "boolean" && !siNoDe(datosManuales.value.certificadoOrigen)) {
+      datosManuales.value.certificadoOrigen = adValorem.exonera ? "Si" : "No";
+      if (adValorem.exonera && !datosManuales.value.partidaArancelaria) datosManuales.value.partidaArancelaria = adValorem.partida ?? "";
     }
   } catch (error) {
     console.error(error);
@@ -2270,13 +2526,25 @@ watch(() => datosManuales.value.agregarOtros, () => {
         />
       </div>
     </div>
-    <aside class="ins-aside">
+    <aside
+      class="ins-aside"
+      :class="{ 'ins-aside--vista': soloVista }"
+    >
+      <div
+        v-if="soloVista"
+        class="ins-vista-aviso"
+      >
+        <v-icon size="18">
+          mdi-lock-outline
+        </v-icon>
+        Instructivo aprobado: solo para ver. No se puede editar ni borrar.
+      </div>
       <div
         v-if="verDatosPreview"
         ref="stepsScroll"
         class="ins-aside__steps"
       >
-        <v-defaults-provider :defaults="defaultsPasos">
+        <v-defaults-provider :defaults="soloVista ? defaultsVista : defaultsPasos">
           <div class="ins-steps">
             <!-- SHIPPER(S) -->
             <InstructivoStep
@@ -2346,6 +2614,7 @@ watch(() => datosManuales.value.agregarOtros, () => {
 
     
             <InstructivoStep
+              v-if="!nuevoPago"
               :number="stepNumber(2)"
               title="Asunto de Email de seguimiento"
               :active="abierto(2)"
@@ -2391,6 +2660,7 @@ watch(() => datosManuales.value.agregarOtros, () => {
     
             <!--  -->
             <InstructivoStep
+              v-if="!nuevoPago"
               :number="stepNumber(3)"
               title="Para cuándo se estima la mercancía lista para recojo"
               :active="abierto(3)"
@@ -2446,6 +2716,7 @@ watch(() => datosManuales.value.agregarOtros, () => {
             </InstructivoStep>
             <!--  -->
             <InstructivoStep
+              v-if="!nuevoPago"
               :number="stepNumber(4)"
               title="Nombre del grupo de WhatsApp"
               :active="abierto(4)"
@@ -2486,6 +2757,7 @@ watch(() => datosManuales.value.agregarOtros, () => {
             </InstructivoStep>
             <!--  -->
             <InstructivoStep
+              v-if="!nuevoPago"
               :number="stepNumber(5)"
               title="Se adjunta"
               :active="abierto(5)"
@@ -2603,6 +2875,7 @@ watch(() => datosManuales.value.agregarOtros, () => {
                 </div>
                 <v-select
                   v-model="pagarProveedorSiNo"
+                  :disabled="nuevoPago"
                   :items="cboSiNo"
                   item-title="text"
                   placeholder="Seleccionar"
@@ -2878,8 +3151,7 @@ watch(() => datosManuales.value.agregarOtros, () => {
                 <!-- MÉTODO DE PAGO AL PROVEEDOR (catálogo METPAGPROV, Ficheros > Pricing) -->
                 <InstructivoStep
                   :number="stepNumber(7)"
-                  title="Método de Pago al Proveedor"
-                  :subtitle="variosProveedores ? `Proveedor: ${nombreProveedorActivo}` : ''"
+                  :title="variosProveedores && nombreProveedorActivo ? `Solicitando pago del proveedor ${nombreProveedorActivo}` : 'Método de Pago al Proveedor'"
                   :active="abierto(7)"
                   :complete="isComplete(7)"
                   :data-step="7"
@@ -3036,20 +3308,23 @@ watch(() => datosManuales.value.agregarOtros, () => {
                       <span class="pg-field__icon"><v-icon>mdi-file-document-multiple-outline</v-icon></span>
                       <div class="pg-field__main">
                         <div class="pg-field__label">
-                          Tipo de documento <span class="pg-req">*</span><span class="pg-badge">Obligatorio</span>
+                          Tipo de documento
                         </div>
                         <div class="pg-field__hint">
-                          Al aprobar, el comprobante / datos de transferencia se carga como documento a pagar en Control de Gastos.
+                          Siempre es la Factura Comercial del Proveedor: con ese tipo se carga como documento a pagar en Control de Gastos al aprobar.
                         </div>
+                        <!-- fijo: solo Factura Comercial del Proveedor -->
                         <v-select
-                          v-model="datosManuales.tipoDocumentoPago"
+                          :model-value="TIPO_DOCUMENTO_PAGO_FIJO"
                           :items="TIPOS_DOCUMENTO_PAGO"
                           item-title="title"
                           item-value="value"
-                          placeholder="Seleccionar tipo de documento"
                           variant="outlined"
                           density="compact"
                           hide-details
+                          readonly
+                          menu-icon=""
+                          prepend-inner-icon="mdi-lock-outline"
                         />
                       </div>
                     </div>
@@ -3394,6 +3669,7 @@ watch(() => datosManuales.value.agregarOtros, () => {
 
             <!-- SEGURO DE MERCANCIA -->
             <InstructivoStep
+              v-if="!nuevoPago"
               :number="stepNumber(23)"
               title="Seguro de mercancía"
               :active="abierto(23)"
@@ -3473,6 +3749,7 @@ watch(() => datosManuales.value.agregarOtros, () => {
 
             <!-- LIBERA AD VALOREM CON CERTIFICADO DE ORIGEN -->
             <InstructivoStep
+              v-if="!nuevoPago"
               :number="stepNumber(24)"
               title="Libera Ad Valorem con Certificado de Origen"
               :active="abierto(24)"
@@ -3541,6 +3818,7 @@ watch(() => datosManuales.value.agregarOtros, () => {
 
             <!-- PERMISOS ESPECIALES -->
             <InstructivoStep
+              v-if="!nuevoPago"
               :number="stepNumber(25)"
               title="Permisos especiales"
               :active="abierto(25)"
@@ -3616,6 +3894,7 @@ watch(() => datosManuales.value.agregarOtros, () => {
               </div>
             </InstructivoStep>
             <InstructivoStep
+              v-if="!nuevoPago"
               :number="stepNumber(26)"
               title="Observaciones adicionales 1"
               :active="abierto(26)"
@@ -3658,6 +3937,7 @@ watch(() => datosManuales.value.agregarOtros, () => {
             </InstructivoStep>
             <!--  -->
             <InstructivoStep
+              v-if="!nuevoPago"
               :number="stepNumber(27)"
               title="Observaciones adicionales 2"
               :active="abierto(27)"
@@ -3698,12 +3978,30 @@ watch(() => datosManuales.value.agregarOtros, () => {
                 </v-col>
               </v-row>
             </InstructivoStep>
+            <InstructivoStep
+              v-if="!nuevoPago && soportesPagoProveedor.length"
+              :number="numeroPagoProveedor"
+              title="Pago a proveedor"
+              :subtitle="soportesPagoProveedor.length > 1 ? `${soportesPagoProveedor.length} soportes de pago` : 'Soporte de pago subido en Bancos'"
+              :active="pagoProveedorAbierto"
+              complete
+              data-step="pago-proveedor"
+              @select="pagoProveedorAbierto = !pagoProveedorAbierto"
+            >
+              <InstructivoPagoProveedorStep :soportes="soportesPagoProveedor" />
+            </InstructivoStep>
           </div>
         </v-defaults-provider>
       </div>
 
-      <div class="ins-aside__actions">
-        <div class="ins-actions__row">
+      <div
+        v-if="!soloVista"
+        class="ins-aside__actions"
+      >
+        <div
+          v-if="!nuevoPago"
+          class="ins-actions__row"
+        >
           <v-btn
             variant="outlined"
             class="ins-btn ins-btn--cancel"
@@ -3733,7 +4031,7 @@ watch(() => datosManuales.value.agregarOtros, () => {
             class="ins-btn ins-btn--primary"
             @click="aprobadoflag ? guardarYGenenarCorreo() : setDatosInstructivo()"
           >
-            Guardar y enviar a {{ destinoLabel }}
+            {{ aprobadoflag ? "Generar Correo" : `Guardar y enviar a ${destinoLabel}` }}
           </v-btn>
         </div>
         <v-btn
@@ -3949,7 +4247,10 @@ watch(() => datosManuales.value.agregarOtros, () => {
                       :href="`mailto:${shipper.emailaddress}`"
                     ><b>{{ shipper.emailaddress }}</b></a>
                   </span>
-                  <span>Teléfono: <b>{{ shipper.telefono }}</b></span>
+                  <span class="ins-tel">Teléfono: <b><TelefonoVista
+                    :telefono="shipper.telefono ?? ''"
+                    :pais-entidad="shipper.id_pais"
+                  /></b></span>
                 </div>
               </div>
               <div
@@ -4206,7 +4507,10 @@ watch(() => datosManuales.value.agregarOtros, () => {
                       :href="`mailto:${shipper.emailaddress}`"
                     ><b>{{ shipper.emailaddress }}</b></a>
                   </span>
-                  <span>Teléfono: <b>{{ shipper.telefono }}</b></span>
+                  <span class="ins-tel">Teléfono: <b><TelefonoVista
+                    :telefono="shipper.telefono ?? ''"
+                    :pais-entidad="shipper.id_pais"
+                  /></b></span>
                 </div>
               </div>
               <div
@@ -4254,6 +4558,35 @@ watch(() => datosManuales.value.agregarOtros, () => {
             </InstructivoPreviewRow>
           </div>
         </div>
+      </div>
+      <div
+        v-if="soloVista"
+        class="ins-vista-foot"
+      >
+        <v-btn
+          variant="outlined"
+          class="ins-btn ins-btn--cancel"
+          prepend-icon="mdi-close"
+          @click="$emit('cerrarDialogo')"
+        >
+          Cancelar
+        </v-btn>
+        <v-btn
+          variant="flat"
+          class="ins-btn ins-btn--soft"
+          prepend-icon="mdi-printer-outline"
+          @click="generarHTMLPDF()"
+        >
+          Imprimir
+        </v-btn>
+        <v-btn
+          variant="flat"
+          class="ins-btn ins-btn--primary"
+          prepend-icon="mdi-email-fast-outline"
+          @click="guardarYGenenarCorreo()"
+        >
+          Enviar Correo
+        </v-btn>
       </div>
     </section>
   </div>
@@ -4361,7 +4694,13 @@ watch(() => datosManuales.value.agregarOtros, () => {
   flex-wrap: wrap;
   gap: 8px;
 }
-.ins-actions__row .ins-btn {
+.ins-actions__row .ins-tel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ins-btn {
   flex: 1 1 0;
   min-width: 110px;
 }
@@ -4390,6 +4729,53 @@ watch(() => datosManuales.value.agregarOtros, () => {
   color: #ffffff !important;
   background: #1f73e8 !important;
   box-shadow: 0 4px 12px rgba(31, 115, 232, 0.28) !important;
+}
+.ins-vista-aviso {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #12306b;
+  background: #e3eeff;
+  border: 1px solid #b9d3f7;
+  border-radius: 10px;
+}
+/* solo lectura: quedan los ojos (ver) y descargar; se ocultan quitar, subir, agregar, editar y continuar */
+.ins-aside--vista :deep(.ins-step__body .v-btn:not(:has(.mdi-eye-outline, .mdi-download))),
+.ins-aside--vista :deep(.ins-step__body .adj-file__remove),
+.ins-aside--vista :deep(.ins-step__body .adj-file__zona),
+.ins-aside--vista :deep(.ins-step__body .adj-file__box--btn),
+.ins-aside--vista :deep(.ins-step__body .drop-area),
+.ins-aside--vista :deep(.ins-step__body .cpc__zona),
+.ins-aside--vista :deep(.ins-step__body .cpc__icon-btn:not(.cpc__icon-btn--ver)),
+.ins-aside--vista :deep(.ins-step__body input[type="file"]) {
+  display: none !important;
+}
+.ins-aside--vista :deep(.ins-step__body .v-field),
+.ins-aside--vista :deep(.ins-step__body .v-selection-control),
+.ins-aside--vista :deep(.ins-step__body .pg-method),
+.ins-aside--vista :deep(.ins-step__body .pg-sino) {
+  pointer-events: none;
+}
+.ins-vista-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 16px;
+  background: #ffffff;
+  border-top: 1px solid #e3e8f0;
+  box-shadow: 0 -6px 16px rgba(18, 48, 107, 0.06);
+}
+@media (max-width: 600px) {
+  .ins-vista-foot .ins-btn {
+    flex: 1 1 100%;
+  }
 }
 .ins-btn--close {
   justify-content: flex-start;

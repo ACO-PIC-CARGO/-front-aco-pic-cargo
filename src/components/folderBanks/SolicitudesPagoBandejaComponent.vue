@@ -3,6 +3,7 @@ import { abrirArchivo } from "@/composables/useVisorArchivo";
 import { shortDate } from "@/utils/dates";
 import { editadoEnBancos, operacionBanco, tieneVariosExpedientes, usuarioCorto } from "@/utils/solicitudVista";
 import ExpedienteVarios from "@/components/folderRequests/ExpedienteVarios.vue";
+import SoporteHoras from "@/components/folderBilling/SoporteHoras.vue";
 import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useDisplay } from "vuetify";
@@ -15,7 +16,7 @@ import type { AreaRevision } from "@/composables/useRevisionSolicitudPago";
 import SoportePagoDialog from "@/components/folderBilling/SoportePagoDialog.vue";
 import SolicitudPagoVerDialog from "@/components/folderBilling/SolicitudPagoVerDialog.vue";
 import PagoProveedorInstructivoDialog from "@/components/folderBilling/PagoProveedorInstructivoDialog.vue";
-import { usePagoProveedorInstructivo } from "@/composables/usePagoProveedorInstructivo";
+import { archivosInstructivoPorSolicitud, usePagoProveedorInstructivo } from "@/composables/usePagoProveedorInstructivo";
 import SolicitudesPagoMovil from "@/components/folderBilling/SolicitudesPagoMovil.vue";
 import RechazarSolicitudDialog from "@/components/folderBilling/RechazarSolicitudDialog.vue";
 import { useRechazoSolicitud, verMotivoRechazo } from "@/composables/useRechazoSolicitud";
@@ -85,7 +86,10 @@ function verSolicitud(s: SolicitudPagoBandeja) {
 // Detalle del pago al proveedor del instructivo de Pricing (6.3) del expediente / proveedor / correlativo
 const { pagos: pagosInstructivo, cargando: cargandoPagoInstructivo, listar: listarPagosInstructivo } = usePagoProveedorInstructivo();
 const dialogPagoInstructivo = ref(false);
-function verPagoInstructivo(s: Pick<SolicitudPagoBandeja, "id_master" | "id_proveedor" | "id_correlativo">) {
+// soloDatos: "Captura de los datos bancarios" (solo esa sección del pago al proveedor)
+const soloDatosBancarios = ref(false);
+function verPagoInstructivo(s: Pick<SolicitudPagoBandeja, "id_master" | "id_proveedor" | "id_correlativo">, soloDatos = false) {
+  soloDatosBancarios.value = soloDatos;
   pagosInstructivo.value = [];
   dialogPagoInstructivo.value = true;
   void listarPagosInstructivo({ id_master: s.id_master, id_proveedor: s.id_proveedor, id_correlativo: s.id_correlativo });
@@ -193,6 +197,7 @@ const porPagina = ref(smAndDown.value ? 100 : 10);
 const busqueda = ref("");
 
 const filtrosVacios = (): FiltrosBandejaSolicitudPago => ({
+  expediente: "",
   estado: null,
   id_proveedor: null,
   banco: null,
@@ -235,6 +240,7 @@ const filtrosActivos = computed(() => {
   if (f.desde || f.hasta) {
     chips.push({ clave: "fechas", texto: `Fecha: ${f.desde ? formatoFecha(f.desde) : "…"} – ${f.hasta ? formatoFecha(f.hasta) : "…"}` });
   }
+  if (f.expediente?.trim()) chips.push({ clave: "expediente", texto: `Expediente: ${f.expediente.trim()}` });
   if (f.estado) chips.push({ clave: "estado", texto: `Estado: ${titulo(opcionesEstado.value, f.estado)}` });
   if (f.id_proveedor) chips.push({ clave: "id_proveedor", texto: `Proveedor: ${titulo(opcionesProveedor.value, f.id_proveedor)}` });
   if (f.banco) chips.push({ clave: "banco", texto: `Banco: ${f.banco}` });
@@ -247,16 +253,22 @@ const hayFiltros = computed(() => filtrosActivos.value.length > 0 || !!busqueda.
 
 // mismas columnas y orden que Pagos Pendientes (Control de Gastos), todas centradas
 const columna = (title: string, key: string) => ({ title, key, sortable: false, align: "center" as const });
+// al hacer scroll horizontal solo quedan fijas Expediente y Proveedor / Cliente (la fecha se va): ancho fijo para calcular su posición
+const fija = (title: string, key: string, width: number) => ({ ...columna(title, key), fixed: "start" as const, width, minWidth: width, maxWidth: width });
 const headers = computed(() => [
   // primera columna en Histórico: ya tiene la salida registrada en Bancos
   ...(esHistorico.value ? [columna("Registrado en banco", "registrado_banco")] : []),
   columna("Fecha de solicitud", "fechasolicitud"),
-  columna("Expediente", "expediente"),
-  columna("Proveedor", "proveedor"),
-  columna("Monto", "monto"),
-  columna("Banco", "banco"),
+  fija("Expediente", "expediente", 160),
+  fija("Proveedor", "proveedor", 170),
+  fija("Monto", "monto", 160),
+  // datos para pagar: Método de pago, Banco, SWIFT (del instructivo), Beneficiario, Cuenta y N.° de Factura Comercial
   columna("Método de pago", "tipopago"),
+  columna("Banco", "banco"),
+  columna("SWIFT", "swift"),
+  columna("Beneficiario", "beneficiario"),
   columna("Código / N° de cuenta", "cuenta"),
+  columna("N.° Factura Comercial", "nro_factura"),
   columna("Cliente Pagó", "cliente_pago"),
   columna("Estado", "estado"),
   columna("Administración", "adm"),
@@ -275,6 +287,7 @@ function parametros(paginar: boolean) {
     tab: props.tab,
     search: busqueda.value.trim() || undefined,
     estado: esRechazadas.value ? undefined : f.estado || undefined,
+    expediente: f.expediente?.trim() || undefined,
     id_proveedor: f.id_proveedor || undefined,
     banco: f.banco || undefined,
     tipopago: f.tipopago || undefined,
@@ -307,6 +320,15 @@ async function cargar() {
   filas.value = response.estadoflag ? response.data : [];
   total.value = filas.value.length ? Number(filas.value[0]!.total) : 0;
   emit("total", total.value);
+  void cargarArchivosInstructivo(consulta);
+}
+// N.° de factura comercial, captura de datos bancarios y factura del proveedor (instructivo 6.3)
+async function cargarArchivosInstructivo(consulta: number) {
+  const ids = filas.value.filter((fila) => fila.pago_instructivoflag).map((fila) => Number(fila.id));
+  if (!ids.length) return;
+  const porSolicitud = await archivosInstructivoPorSolicitud(ids);
+  if (consulta !== ultimaConsulta) return;
+  for (const fila of filas.value) fila.instructivo = porSolicitud[Number(fila.id)] ?? null;
 }
 
 function irPrimeraPagina() {
@@ -346,7 +368,7 @@ function limpiarBorrador() {
 function quitarFiltro(clave: keyof FiltrosBandejaSolicitudPago | "fechas") {
   if (clave === "fechas") filtros.value = { ...filtros.value, desde: "", hasta: "" };
   else if (clave === "pendiente_pago") filtros.value = { ...filtros.value, pendiente_pago: [] };
-  else filtros.value = { ...filtros.value, [clave]: clave === "desde" || clave === "hasta" ? "" : null };
+  else filtros.value = { ...filtros.value, [clave]: clave === "desde" || clave === "hasta" || clave === "expediente" ? "" : null };
   irPrimeraPagina();
 }
 function limpiarTodo() {
@@ -381,6 +403,10 @@ async function exportar() {
 function proveedor(s: SolicitudPagoBandeja) {
   // en el listado de solicitudes va solo el nombre (sin el id del proveedor)
   return s.proveedor;
+}
+// beneficiario de la cuenta de la solicitud o, si no tiene, el del instructivo (6.3)
+function beneficiarioDe(s: SolicitudPagoBandeja) {
+  return s.beneficiario?.trim() || s.instructivo?.beneficiario || "";
 }
 function cuentaOCodigo(s: SolicitudPagoBandeja) {
   return (s.codigo_tipopago === "02" ? s.codigopago : s.nrocuenta) || "";
@@ -429,7 +455,8 @@ interface AccionFila {
   accion: () => void;
 }
 function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
-  const lista: AccionFila[] = [{
+  // la que viene del instructivo se ve con "Pago proveedor" (sin Ver solicitud)
+  const lista: AccionFila[] = item.pago_instructivoflag ? [] : [{
     titulo: "Ver solicitud",
     detalle: "Facturas cargadas y la solicitud de pago.",
     icono: "mdi-eye-outline",
@@ -438,17 +465,34 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
     accion: () => verSolicitud(item),
   }];
   if (item.pago_instructivoflag) {
-    lista.push({
-      titulo: "Pago proveedor",
-      detalle: "Pago al proveedor del instructivo (6.3).",
-      icono: "mdi-eye-outline",
-      color: "azul",
-      soloVer: true,
-      accion: () => verPagoInstructivo(item),
-    });
+    // "Pago proveedor" oculto en web por ahora (sigue en la tarjeta del celular)
+    const archivos = item.instructivo;
+    if (archivos?.captura) {
+      const captura = archivos.captura;
+      lista.push({
+        titulo: "Captura de datos del proveedor",
+        detalle: "Abre la captura / datos de transferencia del proveedor.",
+        icono: "mdi-bank-outline",
+        color: "morado",
+        soloVer: true,
+        accion: () => abrirArchivo(captura.ruta, captura.name),
+      });
+    }
+    if (archivos?.factura) {
+      const factura = archivos.factura;
+      lista.push({
+        titulo: "Factura del proveedor",
+        detalle: "Abre la Factura Comercial / Proforma del instructivo.",
+        icono: "mdi-file-document-outline",
+        color: "azul",
+        soloVer: true,
+        accion: () => abrirArchivo(factura.ruta, factura.name),
+      });
+    }
   }
   const viva = !anuladaSolicitud(item);
-  if (puedeEditarSolicitud.value && viva && !item.multiexpedienteflag) {
+  // la del reporte (varios expedientes o administrativa) se edita desde el reporte
+  if (puedeEditarSolicitud.value && viva && !item.multiexpedienteflag && !item.administrativaflag) {
     lista.push({
       titulo: "Editar",
       detalle: "Cambia los datos de la solicitud.",
@@ -611,6 +655,7 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
         @eliminar="eliminarSolicitud"
         @ver="(sol) => verSolicitud(sol as SolicitudPagoBandeja)"
         @ver-pago-instructivo="(sol) => verPagoInstructivo(sol as SolicitudPagoBandeja)"
+        @ver-datos-bancarios="(sol) => verPagoInstructivo(sol as SolicitudPagoBandeja, true)"
       />
       <v-pagination
         v-if="paginasMovil > 1"
@@ -644,8 +689,24 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
           <span class="text-no-wrap">{{ formatoFecha(item.fechasolicitud) }}</span>
         </template>
         <template #[`item.expediente`]="{ item }">
+          <!-- Reporte de CxP Administrativas: sin expediente, con sus documentos -->
+          <!-- con varios documentos: "Varios" + Ver Detalle (Documentos Asociados) -->
+          <template v-if="item.administrativaflag">
+            <span class="spb__pill spb__pill--admin">Administrativa</span>
+            <div class="spb__sub">
+              <ExpedienteVarios
+                tipo="pago"
+                :solicitud="item"
+              >
+                <template v-if="item.correlativo">
+                  Doc. {{ item.correlativo }}
+                </template>
+              </ExpedienteVarios>
+            </div>
+          </template>
           <!-- varios expedientes (Reporte de Cuentas por Pagar): "Varios" + Ver Detalle -->
           <ExpedienteVarios
+            v-else
             tipo="pago"
             :solicitud="item"
           >
@@ -712,6 +773,48 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
             {{ item.tipopago || "—" }}
           </span>
         </template>
+        <template #[`item.swift`]="{ item }">
+          <div
+            v-if="item.instructivo?.codigo_swift"
+            class="spb__cuenta"
+          >
+            <span>{{ item.instructivo.codigo_swift }}</span>
+            <v-btn
+              icon="mdi-content-copy"
+              variant="text"
+              size="x-small"
+              color="primary"
+              title="Copiar"
+              aria-label="Copiar código SWIFT"
+              @click="copiar(item.instructivo.codigo_swift)"
+            />
+          </div>
+          <span
+            v-else
+            class="spb__muted"
+          >—</span>
+        </template>
+        <template #[`item.beneficiario`]="{ item }">
+          <div
+            v-if="beneficiarioDe(item)"
+            class="spb__cuenta spb__benef"
+          >
+            <span>{{ beneficiarioDe(item) }}</span>
+            <v-btn
+              icon="mdi-content-copy"
+              variant="text"
+              size="x-small"
+              color="primary"
+              title="Copiar"
+              aria-label="Copiar beneficiario"
+              @click="copiar(beneficiarioDe(item))"
+            />
+          </div>
+          <span
+            v-else
+            class="spb__muted"
+          >—</span>
+        </template>
         <template #[`item.cuenta`]="{ item }">
           <div class="spb__cuenta">
             <span>{{ cuentaOCodigo(item) || "—" }}</span>
@@ -727,10 +830,31 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
             />
           </div>
         </template>
+        <template #[`item.nro_factura`]="{ item }">
+          <div
+            v-if="item.instructivo?.nro_factura"
+            class="spb__cuenta"
+          >
+            <span>{{ item.instructivo.nro_factura }}</span>
+            <v-btn
+              icon="mdi-content-copy"
+              variant="text"
+              size="x-small"
+              color="primary"
+              title="Copiar"
+              aria-label="Copiar N.° de factura comercial"
+              @click="copiar(item.instructivo.nro_factura)"
+            />
+          </div>
+          <span
+            v-else
+            class="spb__muted"
+          >—</span>
+        </template>
         <template #[`item.cliente_pago`]="{ item }">
           <!-- varios expedientes: cada uno tiene su "Cliente Pagó" en Ver Detalle -->
           <span
-            v-if="tieneVariosExpedientes(item)"
+            v-if="tieneVariosExpedientes(item) || item.administrativaflag"
             class="spb__muted"
           >-</span>
           <ClientePagoChip
@@ -885,6 +1009,10 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
                 @click="eliminarSoporte(item)"
               />
             </div>
+            <SoporteHoras
+              :subido="item.fecha_soporte"
+              :aviso="item.fecha_aviso_soporte"
+            />
             <!-- con el soporte cargado ya se puede registrar el pago en Bancos -->
             <button
               v-if="item.id_pagoegreso"
@@ -1018,6 +1146,7 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
       v-model="dialogPagoInstructivo"
       :pagos="pagosInstructivo"
       :cargando="cargandoPagoInstructivo"
+      :solo-datos-bancarios="soloDatosBancarios"
     />
     <SolicitudPagoEditarDialog
       v-model="dialogEditarSolicitud"
@@ -1163,6 +1292,19 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
             />
           </div>
         </div>
+        <div class="spb__field">
+          <label>Expediente</label>
+          <v-text-field
+            v-model="borrador.expediente"
+            placeholder="Ej. 2026MBL01686 o 01686"
+            prepend-inner-icon="mdi-folder-search-outline"
+            variant="outlined"
+            density="compact"
+            clearable
+            hide-details
+            @click:clear="borrador.expediente = ''"
+          />
+        </div>
         <div
           v-if="!esRechazadas"
           class="spb__field"
@@ -1259,6 +1401,11 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
 </template>
 
 <style scoped>
+/* solicitud del Reporte de CxP Administrativas */
+.spb__pill--admin {
+  background: #fff4e0;
+  color: #9a5b00;
+}
 .spb__sino {
   display: flex;
   gap: 16px;
@@ -1366,6 +1513,21 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
 .spb__table :deep(tbody tr:hover td) {
   background: #f8fbff;
 }
+/* columnas fijas: fondo propio (lo que pasa por debajo no se ve), títulos en dos líneas y sombra al borde */
+.spb__table :deep(tbody td.v-data-table-column--fixed) {
+  background: #fff;
+}
+.spb__table :deep(tbody tr:hover td.v-data-table-column--fixed) {
+  background: #f8fbff;
+}
+.spb__table :deep(thead th.v-data-table-column--fixed) {
+  z-index: 3;
+  white-space: normal;
+}
+.spb__table :deep(.v-data-table-column--last-fixed) {
+  border-right: 1px solid #dbe5f5 !important;
+  box-shadow: 6px 0 8px -6px rgba(30, 58, 138, 0.25);
+}
 .spb__pill {
   display: inline-block;
   padding: 3px 10px;
@@ -1385,6 +1547,15 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
   color: var(--spb-muted);
 }
 .spb__provrow,
+/* beneficiario: hasta 3 líneas */
+.spb__benef span {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 200px;
+}
 .spb__cuenta,
 .spb__monto,
 .spb__soporte {

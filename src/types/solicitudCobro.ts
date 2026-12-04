@@ -1,4 +1,4 @@
-import type { ExpedienteAmarrado } from "@/types/solicitudReporte";
+import type { DocumentoAdminSolicitud, ExpedienteAmarrado } from "@/types/solicitudReporte";
 // Solicitud de Cobro (Control de Gastos > Ingresos). Se identifica por su código (SC-000001).
 
 export type CodigoEstadoSolicitudCobro =
@@ -168,6 +168,9 @@ export interface SolicitudCobroTransferencia {
   /** Solicitud del Reporte de Cuentas por Cobrar: varios expedientes amarrados con su monto */
   multiexpedienteflag?: boolean;
   expedientes?: ExpedienteAmarrado[] | null;
+  /** Reporte de CxC Administrativas: sin expediente, con los documentos administrativos y su monto */
+  administrativaflag?: boolean | null;
+  documentos?: DocumentoAdminSolicitud[] | null;
 }
 
 /** function_solicitudcobro_activas_cliente: esos correlativos solo se cobran con el token */

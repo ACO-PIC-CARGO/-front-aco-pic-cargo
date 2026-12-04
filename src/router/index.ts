@@ -525,6 +525,12 @@ const routes = [
         component: () => import("../views/folderPricing/EditarPricing.vue"),
       },
       {
+        path: "folderPricing/operacionesQuote/:requestId",
+        name: "operacionesQuote",
+        meta: { menuRoute: "lstQuote" },
+        component: () => import("../views/folderPricing/OperacionesQuote.vue"),
+      },
+      {
         path: "folterCargaMasiva/carga_calculadora",
         name: "cargaMasivaCalc",
         component: () =>
@@ -753,6 +759,12 @@ const routes = [
         component: () => import("../views/Users/ListUsuarios.vue"),
       },
       {
+        // EMPRESA Y USUARIO > Configuración de notificaciones (alertas de Ingresos y Pagos a proveedores)
+        path: "configuracion/notificaciones",
+        name: "configNotificaciones",
+        component: () => import("../views/Configuracion/ConfigNotificaciones.vue"),
+      },
+      {
         path: "usuarios/nuevo",
         name: "registroUser",
         meta: { menuRoute: "listUser" },
@@ -872,6 +884,16 @@ const routes = [
         path: "lstEnterpriseRegister",
         name: "lstEnterpriseRegister",
         component: () => import("../views/Branch/ListadoBranch.vue"),
+      },
+      {
+        path: "cargaMasivaMaster",
+        name: "cargaMasivaMaster",
+        component: () => import("../views/CargaMasivaMaster/CargaMasivaMaster.vue"),
+      },
+      {
+        path: "cargaMasivaHouse",
+        name: "cargaMasivaHouse",
+        component: () => import("../views/CargaMasivaHouse/CargaMasivaHouse.vue"),
       },
       {
         path: "newCotizacionAduana",

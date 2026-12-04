@@ -137,7 +137,7 @@ test("while editing, contacts keep their look and Agregar Contacto opens a dialo
     cargo: "Operaciones",
     email: "jvargas@empresa.com",
     id_tipotelefono: "1",
-    telefono: "456-7891",
+    telefono: "+51 4567891",
   });
   expect((wrapper!.vm as unknown as { dialogOpen: boolean }).dialogOpen).toBe(false);
 });

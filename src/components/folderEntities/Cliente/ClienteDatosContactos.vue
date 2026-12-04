@@ -7,6 +7,8 @@ import { useMasterusuariosStore } from "@/stores/masterusuarios";
 import type { DocumentoPais } from "@/types/catalogos";
 import type { ContactoEntidad, EmailEntidad, TelefonoEntidad } from "@/types/entidades";
 import CustomAutocomplete from "../CustomAutocomplete.vue";
+import TelefonoPaisInput from "@/components/comun/TelefonoPaisInput.vue";
+import TelefonoVista from "@/components/comun/TelefonoVista.vue";
 import { removeRow } from "../removeRow";
 import ClienteCard from "./ClienteCard.vue";
 import CampoDato from "./CampoDato.vue";
@@ -33,7 +35,6 @@ const {
   handleDocumento,
   handleEditarCliente,
   validarCorreoElectronico,
-  getPrefix,
   obtenerFlag,
 } = useDatosCliente(() => props.isPricing);
 
@@ -195,7 +196,7 @@ watch(
     :readonly="!editing"
     class="cli-datos"
   >
-    <v-row dense>
+    <v-row density="compact">
       <v-col
         cols="12"
         md="7"
@@ -430,7 +431,12 @@ watch(
                     </v-chip>
                   </div>
                 </td>
-                <td>{{ telefono.telefono }}</td>
+                <td>
+                  <TelefonoVista
+                    :telefono="telefono.telefono"
+                    :pais-entidad="entitiesStore.cliente.id_pais"
+                  />
+                </td>
                 <td
                   v-if="editing"
                   class="text-right"
@@ -646,7 +652,10 @@ watch(
               </span>
             </td>
             <td class="font-weight-medium">
-              {{ contacto.telefono }}
+              <TelefonoVista
+                :telefono="contacto.telefono"
+                :pais-entidad="entitiesStore.cliente.id_pais"
+              />
             </td>
             <td
               v-if="editing"
@@ -687,7 +696,7 @@ watch(
 
   <v-dialog
     v-model="dialogOpen"
-    max-width="560"
+    max-width="640"
   >
     <v-card class="cli-contact-dialog">
       <v-form
@@ -720,7 +729,7 @@ watch(
           >
             <v-col
               cols="12"
-              sm="6"
+              sm="5"
             >
               <v-autocomplete
                 v-model="draftTelefono.id_tipotelefono"
@@ -736,14 +745,11 @@ watch(
             </v-col>
             <v-col
               cols="12"
-              sm="6"
+              sm="7"
             >
-              <v-text-field
+              <TelefonoPaisInput
                 v-model="draftTelefono.telefono"
-                label="Número *"
-                density="compact"
-                variant="outlined"
-                :prefix="getPrefix()"
+                :pais-defecto="entitiesStore.cliente.id_pais"
                 :rules="[required]"
               />
             </v-col>
@@ -817,7 +823,7 @@ watch(
             </v-col>
             <v-col
               cols="12"
-              sm="6"
+              sm="5"
             >
               <v-autocomplete
                 v-model="draftContacto.id_tipotelefono"
@@ -833,14 +839,11 @@ watch(
             </v-col>
             <v-col
               cols="12"
-              sm="6"
+              sm="7"
             >
-              <v-text-field
+              <TelefonoPaisInput
                 v-model="draftContacto.telefono"
-                label="Número *"
-                density="compact"
-                variant="outlined"
-                :prefix="getPrefix()"
+                :pais-defecto="entitiesStore.cliente.id_pais"
                 :rules="[required]"
               />
             </v-col>

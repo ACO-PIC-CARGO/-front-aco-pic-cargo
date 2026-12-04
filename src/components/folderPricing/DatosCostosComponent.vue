@@ -3,9 +3,17 @@ import { computed, defineAsyncComponent, nextTick, ref, useTemplateRef, watch } 
 import moment from "moment";
 import Swal from "sweetalert2";
 import { usePricingStore } from "@/stores/pricing";
-import { positiveInteger } from "@/components/folderPricing/quoteRules";
+import { adValoremProblem, positiveInteger } from "@/components/folderPricing/quoteRules";
+import AdValoremCertificado from "@/components/folderPricing/AdValoremCertificado.vue";
 import { useCotizacionCalculos } from "@/composables/useCotizacionCalculos";
 import type { Costo, OpcionCosto } from "@/types/cotizacion";
+import { useRoute } from "vue-router";
+import { OPERATIONS_UPDATE_ROUTE } from "@/stores/quoteUpdateRequest";
+import { calendarDateLabel } from "@/components/HouseFile/houseTrackingFormat";
+import OperationsValidityBox from "@/components/folderPricing/QuoteUpdateRequest/OperationsValidityBox.vue";
+
+// Solicitud de Operaciones: el encabezado de la opción muestra las vigencias (cliente / Operaciones).
+const isOperationsUpdate = useRoute()?.name === OPERATIONS_UPDATE_ROUTE;
 
 withDefaults(
   defineProps<{
@@ -204,6 +212,12 @@ function activarImpuesto() {
   mostrarBtnContinuarNotas.value = true;
 }
 function irANotas() {
+  const problema = adValoremProblem(pricingStore);
+  if (problema) {
+    void Swal.fire({ icon: "warning", title: "Ad Valorem", text: problema });
+    document.getElementById("cmpImpuesto")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    return;
+  }
   pricingStore.actualizarNotas = !pricingStore.actualizarNotas;
   pricingStore.bloquearBtnImprimir = false;
   pricingStore.page = 1;
@@ -412,7 +426,41 @@ watch(reset, () => {
         {{ opcionSeleccionadaActual.nro_propuesta }}
       </h1>
       <v-row>
+        <!-- Solicitud de Operaciones: registro y vigencias (cliente / Operaciones) en lugar de la fecha editable. -->
         <v-col
+          v-if="isOperationsUpdate"
+          cols="12"
+          md="3"
+        >
+          <v-text-field
+            label="Fecha de Registro de Cotización"
+            :model-value="calendarDateLabel(pricingStore.datosPrincipales.fecha_inicio)"
+            variant="underlined"
+            readonly
+            hide-details
+          />
+          <v-text-field
+            type="number"
+            class="mt-2"
+            :label="`Tiempo en tránsito de la Opción ${opcionSeleccionadaActual.nro_propuesta}`"
+            v-model="opcionSeleccionadaActual.tiempo_transito"
+            variant="underlined"
+            :rules="[positiveInteger]"
+          />
+        </v-col>
+        <v-col
+          v-if="isOperationsUpdate"
+          cols="12"
+          md="9"
+          class="d-flex align-center"
+        >
+          <OperationsValidityBox
+            class="flex-grow-1"
+            :option="opcionSeleccionadaActual"
+          />
+        </v-col>
+        <v-col
+          v-if="!isOperationsUpdate"
           cols="12"
           lg="4"
           xl="4"
@@ -429,6 +477,7 @@ watch(reset, () => {
           />
         </v-col>
         <v-col
+          v-if="!isOperationsUpdate"
           cols="12"
           lg="4"
           xl="4"
@@ -513,6 +562,7 @@ watch(reset, () => {
           v-if="mostrarImpuestos && mostrarImpuestosEditar"
           id="cmpImpuesto"
         >
+          <AdValoremCertificado />
           <center v-if="mostrarImpuestos && mostrarImpuestosEditar">
             <h3>Impuestos de Aduana</h3>
           </center>

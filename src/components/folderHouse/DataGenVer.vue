@@ -10,6 +10,7 @@ import { useAduanaStore } from "@/stores/aduana";
 import { useHousesStore } from "@/stores/houses";
 import { useHouseEditStore } from "@/stores/houseEdit";
 import HouseQuoteAssociation from "@/components/HouseFile/HouseQuoteAssociation.vue";
+import HouseQuoteHistoryLink from "@/components/HouseFile/HouseQuoteHistoryLink.vue";
 import { usePricingStore } from "@/stores/pricing";
 import type { CotizacionHouse, ServicioCotizadoHouse } from "@/types/cotizacion";
 import type { ServicioHouse } from "@/types/operaciones";
@@ -466,7 +467,9 @@ onMounted(async () => {
             @click="verCotizacion"
             :style="quoteCodeDisplay ? 'cursor: pointer;' : ''"
             :append-inner-icon="quoteCodeDisplay ? 'mdi-eye' : ''"
+            hide-details
           />
+          <HouseQuoteHistoryLink :house-id="housesStore.house.id" />
         </v-col>
 
         <v-col

@@ -20,7 +20,8 @@ const TABS: { valor: TabBandejaSolicitudCobro; titulo: string; icono: string; co
   // 4.ª pestaña: pasaron las validaciones y solo falta registrarlas en Bancos
   { valor: "PPG", titulo: "Pendiente por Registrar en banco", icono: "mdi-cash-clock", color: "warning" },
   // 5.ª pestaña: ya pasaron por Bancos (salida / ingreso registrado)
-  { valor: "PAG", titulo: "Solicitudes Pagadas", icono: "mdi-cash-check", color: "success" },
+  // "Solicitudes Pagadas" (PAG): oculta por ahora (la bandeja la sigue soportando)
+  // { valor: "PAG", titulo: "Solicitudes Pagadas", icono: "mdi-cash-check", color: "success" },
 ];
 
 // Al entrar se cargan las cuatro pestañas. Cualquier acción (aprobar, rechazar, editar, eliminar,
@@ -120,7 +121,7 @@ onMounted(async () => {
 <style scoped>
 .spbv-tabs {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 4px;
   margin-bottom: 14px;
   padding: 4px;

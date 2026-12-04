@@ -16,12 +16,14 @@ import { useBancosStore } from "@/stores/bancos";
 import { useFilesStore } from "@/stores/files";
 import type { CuentaBancariaProveedor, FacturaProveedorCargada, TipoPagoSolicitud } from "@/types/billingEntries";
 import type {
+  DocumentoAdminSolicitudReporte,
   EntidadSolicitudReporte,
   ExpedienteSolicitudReporte,
   SolicitudReporteVer,
   TipoSolicitudReporte,
 } from "@/types/solicitudReporte";
 import { sessionBranchId } from "@/utils/sesion";
+import { shortDate } from "@/utils/dates";
 import type { AdminCredentials } from "@/types/seguridad";
 import { CONNECTION_ERROR_MESSAGE, notifySuccess, request } from "@/utils/request";
 
@@ -36,6 +38,8 @@ const props = defineProps<{
   modo?: "ver" | "editar";
   /** editar: administrador que autorizó (se pide antes de abrir) */
   autorizacion?: AdminCredentials | null;
+  /** Reporte de Cuentas por Pagar Administrativas: el paso 2 son los documentos administrativos del proveedor */
+  administrativa?: boolean;
 }>();
 const emit = defineEmits<{ "update:modelValue": [valor: boolean]; guardado: [] }>();
 
@@ -135,6 +139,13 @@ const total = computed(() => redondear(seleccionados.value.reduce((acc, e) => ac
 const reelegible = (e: ExpedienteSolicitudReporte) => !!e.id_solicitud && e.codigo_estado === "RECHAZADA";
 const pendientes = computed(() => expedientes.value.filter((e) => !e.id_solicitud || reelegible(e)));
 const amarrados = computed(() => expedientes.value.filter((e) => !!e.id_solicitud && !reelegible(e)));
+// paso 2: los seleccionados arriba (en el orden en que se eligieron), luego el resto y al final los ya amarrados
+const filasPaso2 = computed(() => {
+  const porClave = new Map(pendientes.value.map((e) => [clave(e), e]));
+  const elegidos = seleccion.value.map((k) => porClave.get(k)).filter((e): e is ExpedienteSolicitudReporte => !!e);
+  const resto = pendientes.value.filter((e) => !seleccion.value.includes(clave(e)));
+  return [...elegidos, ...resto, ...amarrados.value];
+});
 
 // el reporte mezcla sucursales: una solicitud solo lleva expedientes de una sucursal
 // (se registra en la sucursal de sus expedientes, no en la activa)
@@ -143,9 +154,14 @@ const variasSucursales = computed(() => new Set(expedientes.value.map((e) => e.i
 const otraSucursal = (e: ExpedienteSolicitudReporte) =>
   sucursalSolicitud.value != null && e.id_branch != null && e.id_branch !== sucursalSolicitud.value;
 // pago: elegir las facturas a pagar; cobro: pedir a Administración la confirmación del ingreso
-const tituloPaso2 = computed(() => (esPago.value ? "Seleccione Facturas a Pagar" : "Solicitar Confirmación de Ingreso"));
+const tituloPaso2 = computed(() =>
+  props.administrativa ? (esPago.value ? "Seleccione Documentos a Pagar" : "Seleccione Documentos a Cobrar") : esPago.value ? "Seleccione Facturas a Pagar" : "Solicitar Confirmación de Ingreso");
 // columnas de la tabla del paso 2 (pago lleva "Factura"; al ver / editar no hay comentario)
 const columnasPaso2 = computed(() => {
+  if (props.administrativa) {
+    const admin = "44px minmax(0, 1.4fr) minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr)";
+    return { "--solrep-cols": admin, "--solrep-cols-tablet": admin };
+  }
   const cols = (conFecha: boolean) => [
     "44px", "46px", esPago.value ? "56px" : null,
     "minmax(0, 1.3fr)", "minmax(0, 0.75fr)", conFecha ? "minmax(0, 0.95fr)" : null,
@@ -219,11 +235,41 @@ const todos = computed({
     }
     // sin nada elegido: los de la sucursal del primero (no se mezclan sucursales)
     const sucursal = sucursalSolicitud.value ?? seleccionables.value[0]?.id_branch ?? null;
-    seleccion.value = seleccionables.value.filter((e) => sucursal == null || e.id_branch == null || e.id_branch === sucursal).map(clave);
+    const candidatos = seleccionables.value.filter((e) => sucursal == null || e.id_branch == null || e.id_branch === sucursal);
+    // nunca montos en monedas diferentes: con la moneda fijada (cuenta o lo ya elegido) solo esa;
+    // si hay varias monedas y ninguna fijada, no se marca nada y se avisa
+    const monedas = [...new Set(candidatos.map((e) => e.moneda ?? ""))];
+    if (!monedaSolicitud.value && monedas.length > 1) {
+      avisarMonedas(monedas);
+      return;
+    }
+    seleccion.value = candidatos
+      .filter((e) => !monedaSolicitud.value || e.moneda === monedaSolicitud.value)
+      .map(clave);
   },
 });
+const elementos = computed(() => (props.administrativa ? "documentos" : "expedientes"));
+function avisarMonedas(monedas: string[]) {
+  Swal.fire({
+    icon: "warning",
+    title: "No se puede seleccionar todo",
+    html: `Hay ${elementos.value} en monedas diferentes (<b>${monedas.join(", ")}</b>).<br><br>`
+      + `Una solicitud solo puede llevar montos de una moneda: selecciona uno por uno los ${elementos.value} de una sola moneda.`,
+  });
+}
 function alternar(e: ExpedienteSolicitudReporte) {
   if (soloLectura.value) return;
+  // de otra moneda: se avisa por qué no se puede elegir
+  if (!seleccion.value.includes(clave(e)) && !(e.id_solicitud && !reelegible(e))
+    && monedaSolicitud.value && e.moneda !== monedaSolicitud.value) {
+    Swal.fire({
+      icon: "warning",
+      title: "No se puede seleccionar",
+      html: `<b>${e.expediente}</b> está en <b>${e.moneda ?? "-"}</b> y la solicitud es en <b>${monedaSolicitud.value}</b>.<br><br>`
+        + "No se pueden pagar o cobrar montos en monedas diferentes en una misma solicitud.",
+    });
+    return;
+  }
   if (otraSucursal(e) && !seleccion.value.includes(clave(e))) {
     avisoSucursal.value = true;
     return;
@@ -255,8 +301,52 @@ function formatoMonto(valor: number | string) {
   return Number(valor || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+// administrativa: cada documento como una fila del paso 2 (la clave es el documento)
+const ESTADO_DOC: Record<string, string> = {
+  RECHAZADA: "Rechazada",
+  PAGADO: "Pagado",
+  LISTO: "Listo para transferir",
+  PENGER: "Pendiente por Gerencia",
+  PENADM: "Pendiente por Administración",
+};
+const documentosAdmin = ref<DocumentoAdminSolicitudReporte[]>([]);
+async function cargarDocumentosAdmin() {
+  if (!props.entidad) return;
+  const response = await request<DocumentoAdminSolicitudReporte>({
+    method: "get",
+    url: import.meta.env.VITE_URL_MAIN + (esPago.value ? "solicitud_pago_reporte_documentos" : "solicitud_cobro_reporte_documentos"),
+    params: esPago.value ? { id_proveedor: props.entidad.id } : { id_cliente: props.entidad.id },
+  });
+  documentosAdmin.value = response.estadoflag ? response.data : [];
+  expedientes.value = documentosAdmin.value.map((d) => ({
+    id_master: d.id_admininvoice,
+    // cobro: la clave de la fila va por id_house
+    id_house: d.id_admininvoice,
+    expediente: d.documento,
+    nro_master: null,
+    id_correlativo: null,
+    correlativo: null,
+    id_coins: d.id_coins,
+    moneda: d.moneda,
+    monto: d.saldo,
+    fecha_disponibilidad: d.fecha,
+    id_solicitud: d.id_solicitud,
+    codigo_solicitud: d.codigo_solicitud ?? (d.id_solicitud ? `N° ${d.id_solicitud}` : null),
+    codigo_estado: d.codigo_estado,
+    estado: d.estado ?? (d.codigo_estado ? ESTADO_DOC[d.codigo_estado] ?? d.codigo_estado : null),
+    // del reporte (Administración): sin la nota "Solicitada por Control de Gastos"
+    multiexpedienteflag: true,
+  }));
+}
+const montoInicialDe = (e: ExpedienteSolicitudReporte) =>
+  documentosAdmin.value.find((d) => d.id_admininvoice === e.id_master)?.monto_inicial ?? 0;
+
 async function cargarExpedientes() {
   if (!props.entidad) return;
+  if (props.administrativa) {
+    await cargarDocumentosAdmin();
+    return;
+  }
   const response = await request<ExpedienteSolicitudReporte>({
     method: "get",
     url: import.meta.env.VITE_URL_MAIN + (esPago.value ? "solicitud_pago_reporte_expedientes" : "solicitud_cobro_reporte_expedientes"),
@@ -433,11 +523,21 @@ const rechazadasElegidas = computed(() =>
 async function enviar() {
   const entidad = props.entidad;
   if (!entidad || !paso1Completo.value || !seleccionados.value.length || enviando.value) return;
+  // nunca montos en monedas diferentes en una misma solicitud
+  const monedas = [...new Set(seleccionados.value.map((e) => e.moneda ?? ""))];
+  if (monedas.length > 1) {
+    Swal.fire({
+      icon: "warning",
+      html: `Seleccionaste ${props.administrativa ? "documentos" : "expedientes"} en monedas diferentes (<b>${monedas.join(", ")}</b>).<br><br>`
+        + "Una solicitud solo puede llevar montos de una moneda: deja solo los de una moneda.",
+    });
+    return;
+  }
   const { isConfirmed } = await Swal.fire({
     icon: "question",
     html:
       `¿Enviar la solicitud de ${esPago.value ? "pago" : "cobro"} de <b>${entidad.nombre}</b> con `
-      + `<b>${seleccionados.value.length}</b> expediente(s) por <b>${monedaSolicitud.value ?? ""} ${formatoMonto(total.value)}</b>?`
+      + `<b>${seleccionados.value.length}</b> ${props.administrativa ? "documento(s) administrativo(s)" : "expediente(s)"} por <b>${monedaSolicitud.value ?? ""} ${formatoMonto(total.value)}</b>?`
       + (rechazadasElegidas.value.length
         ? `<br><br>Las solicitudes rechazadas <b>${rechazadasElegidas.value.join(", ")}</b> pasan a eliminadas.`
         : "")
@@ -449,7 +549,36 @@ async function enviar() {
   });
   if (!isConfirmed) return;
   enviando.value = true;
-  const response = esPago.value
+  const response = props.administrativa && !esPago.value
+    ? await request({
+      method: "post",
+      url: import.meta.env.VITE_URL_MAIN + "solicitud_cobro_reporte_insertar_admin",
+      data: {
+        id_cliente: entidad.id,
+        id_cuentabancaria: idCuenta.value,
+        id_banco_origen: idBancoOrigen.value,
+        id_path: voucher.value!.id,
+        fechadeposito: fechaDeposito.value,
+        numerooperacion: aplicaNroOperacion.value ? numeroOperacion.value.trim() : null,
+        aplica_nrooperacion: aplicaNroOperacion.value,
+        comentario: comentarioCobro.value,
+        documentos: seleccionados.value.map((e) => ({ id_admininvoice: e.id_master, comentario: comentarioDe(e) })),
+      },
+    })
+    : props.administrativa
+    ? await request({
+      method: "post",
+      url: import.meta.env.VITE_URL_MAIN + "solicitud_pago_reporte_insertar_admin",
+      data: {
+        id_proveedor: entidad.id,
+        id_tipopago: formPago.value.id_tipopago,
+        id_cuenta: esCodigo.value ? null : formPago.value.id_cuenta,
+        codigopago: esCodigo.value ? formPago.value.codigopago : null,
+        comentario: formPago.value.comentario,
+        documentos: seleccionados.value.map((e) => ({ id_admininvoice: e.id_master, comentario: comentarioDe(e) })),
+      },
+    })
+    : esPago.value
     ? await request({
       method: "post",
       url: import.meta.env.VITE_URL_MAIN + "solicitud_pago_reporte_insertar",
@@ -840,7 +969,12 @@ async function enviar() {
               Expedientes de esta solicitud, registrada por Administración desde el Reporte de Cuentas por {{ esPago ? "Pagar" : "Cobrar" }}.
             </template>
             <template v-else>
-              Selecciona uno o varios expedientes. Por ahora se {{ esPago ? "paga" : "cobra" }} el monto total de cada expediente.
+              <template v-if="administrativa">
+                Selecciona uno o varios documentos administrativos. Se {{ esPago ? "paga" : "cobra" }} la deuda actual de cada documento.
+              </template>
+              <template v-else>
+                Selecciona uno o varios expedientes. Por ahora se {{ esPago ? "paga" : "cobra" }} el monto total de cada expediente.
+              </template>
             </template>
             <template v-if="monedaCuenta && !detalle">
               Solo expedientes en {{ monedaCuenta }} (moneda de la cuenta).
@@ -851,7 +985,12 @@ async function enviar() {
             v-if="!expedientes.length && !cargando"
             class="solrep__vacio"
           >
-            No hay expedientes pendientes de {{ esPago ? "pago" : "cobro" }} para este {{ esPago ? "proveedor" : "cliente" }}.
+            <template v-if="administrativa">
+              El {{ esPago ? "proveedor" : "cliente" }} no tiene documentos administrativos pendientes de {{ esPago ? "pago" : "cobro" }}.
+            </template>
+            <template v-else>
+              No hay expedientes pendientes de {{ esPago ? "pago" : "cobro" }} para este {{ esPago ? "proveedor" : "cliente" }}.
+            </template>
           </div>
 
           <!-- tabla de expedientes: Operación (verde) y Pricing (azul), OK y comentario por fila -->
@@ -877,44 +1016,65 @@ async function enviar() {
                   aria-label="Seleccionar todos"
                 />
               </span>
-              <span
-                role="columnheader"
-                class="solrep__c solrep__c--centro"
-                aria-label="Ver expediente"
-              />
-              <span
-                v-if="esPago"
-                role="columnheader"
-                class="solrep__c solrep__c--centro"
-              >Factura</span>
-              <span
-                role="columnheader"
-                class="solrep__c solrep__c--centro"
-              >Expediente</span>
-              <span
-                role="columnheader"
-                class="solrep__c solrep__c--centro"
-              >Correlativo</span>
-              <span
-                role="columnheader"
-                class="solrep__c solrep__c--centro solrep__c--fecha"
-              >F. Disponibilidad</span>
-              <span
-                role="columnheader"
-                class="solrep__c solrep__c--centro solrep__c--op"
-              >Monto según Operaciones</span>
-              <span
-                role="columnheader"
-                class="solrep__c solrep__c--centro solrep__c--pr"
-              >Monto según Pricing</span>
-              <span
-                role="columnheader"
-                class="solrep__c solrep__c--centro solrep__c--gan"
-              >Ganancia del Expediente</span>
-              <span
-                role="columnheader"
-                class="solrep__c solrep__c--centro"
-              >Chequeado OK</span>
+              <!-- administrativa: Documento | Fecha | Monto inicial | Deuda actual | Comentario -->
+              <template v-if="administrativa">
+                <span
+                  role="columnheader"
+                  class="solrep__c solrep__c--centro"
+                >Documento</span>
+                <span
+                  role="columnheader"
+                  class="solrep__c solrep__c--centro"
+                >Fecha</span>
+                <span
+                  role="columnheader"
+                  class="solrep__c solrep__c--centro solrep__c--pr"
+                >Monto Inicial</span>
+                <span
+                  role="columnheader"
+                  class="solrep__c solrep__c--centro solrep__c--op"
+                >Deuda Actual</span>
+              </template>
+              <template v-else>
+                <span
+                  role="columnheader"
+                  class="solrep__c solrep__c--centro"
+                  aria-label="Ver expediente"
+                />
+                <span
+                  v-if="esPago"
+                  role="columnheader"
+                  class="solrep__c solrep__c--centro"
+                >Factura</span>
+                <span
+                  role="columnheader"
+                  class="solrep__c solrep__c--centro"
+                >Expediente</span>
+                <span
+                  role="columnheader"
+                  class="solrep__c solrep__c--centro"
+                >Correlativo</span>
+                <span
+                  role="columnheader"
+                  class="solrep__c solrep__c--centro solrep__c--fecha"
+                >F. Disponibilidad</span>
+                <span
+                  role="columnheader"
+                  class="solrep__c solrep__c--centro solrep__c--op"
+                >Monto según Operaciones</span>
+                <span
+                  role="columnheader"
+                  class="solrep__c solrep__c--centro solrep__c--pr"
+                >Monto según Pricing</span>
+                <span
+                  role="columnheader"
+                  class="solrep__c solrep__c--centro solrep__c--gan"
+                >Ganancia del Expediente</span>
+                <span
+                  role="columnheader"
+                  class="solrep__c solrep__c--centro"
+                >Chequeado OK</span>
+              </template>
               <span
                 v-if="!detalle"
                 role="columnheader"
@@ -922,7 +1082,7 @@ async function enviar() {
               >Comentario</span>
             </div>
             <div
-              v-for="e in [...pendientes, ...amarrados]"
+              v-for="e in filasPaso2"
               :key="(e.id_solicitud ?? 0) + '-' + clave(e)"
               class="solrep__fila"
               :class="{
@@ -946,132 +1106,185 @@ async function enviar() {
                   @click.stop="alternar(e)"
                 />
               </span>
-              <span
-                role="cell"
-                data-label="Ver"
-                class="solrep__c solrep__c--centro"
-                @click.stop
-              >
-                <v-btn
-                  icon="mdi-eye-outline"
-                  size="small"
-                  variant="outlined"
-                  color="primary"
-                  density="comfortable"
-                  class="solrep__icobtn"
-                  data-modo-ver="permitido"
-                  :title="'Ver expediente ' + e.expediente"
-                  :aria-label="'Ver expediente ' + e.expediente"
-                  @click="verExpediente(e)"
-                />
-              </span>
-              <span
-                v-if="esPago"
-                role="cell"
-                data-label="Factura"
-                class="solrep__c solrep__c--centro"
-                @click.stop
-              >
-                <v-btn
-                  icon="mdi-file-document-outline"
-                  size="small"
-                  variant="text"
-                  color="primary"
-                  density="comfortable"
-                  data-modo-ver="permitido"
-                  :loading="abriendoFactura === clave(e)"
-                  :title="'Ver factura / proforma de ' + e.expediente"
-                  :aria-label="'Ver factura de ' + e.expediente"
-                  @click="verFactura(e)"
-                />
-              </span>
-              <span
-                role="cell"
-                data-label="Expediente"
-                class="solrep__c solrep__exp"
-              >
-                <span class="solrep__expbox">
-                  <b>{{ e.expediente }}</b>
-                  <small v-if="e.nro_master">N° {{ e.nro_master }}</small>
-                  <small
-                    v-if="variasSucursales && e.sucursal"
-                    class="solrep__sucursal"
-                  >{{ e.sucursal }}</small>
-                  <!-- ya en una solicitud: misma tarjeta que "Solicitado a Administración" -->
-                  <span
-                    v-if="e.id_solicitud"
-                    class="solreq solreq--mini"
-                    :class="e.codigo_estado === 'RECHAZADA' ? 'solreq--rechazada' : 'solreq--enviada'"
-                  >
-                    <span class="solreq__badge">
-                      <v-icon size="16">{{ e.codigo_estado === "RECHAZADA" ? "mdi-email-remove-outline" : "mdi-email-check-outline" }}</v-icon>
-                    </span>
-                    <span class="solreq__text">
-                      <span class="solreq__title">{{ e.codigo_solicitud }}</span>
-                      <span class="solreq__date">{{ e.estado }}</span>
-                    </span>
-                  </span>
-                  <!-- pedida desde Control de Gastos: avisar dónde revisarla -->
-                  <SolicitudOrigenNota
-                    v-if="e.id_solicitud && !e.multiexpedienteflag && !reelegible(e)"
-                    origen="cg"
-                    :tipo="tipo"
-                  />
-                  <!-- rechazada: se vuelve a elegir y la rechazada pasa a eliminada -->
-                  <span
-                    v-else-if="reelegible(e) && !detalle"
-                    class="solrep__reelegir"
-                  >
-                    <v-icon size="14">mdi-information-outline</v-icon>
-                    Se puede volver a elegir: al enviar, la {{ e.codigo_solicitud }} pasa a eliminada.
-                  </span>
-                  <span
-                    v-else-if="motivoBloqueo(e) && !e.id_solicitud"
-                    class="solrep__motivo"
-                  >{{ motivoBloqueo(e) }}</span>
-                </span>
-              </span>
-              <span
-                role="cell"
-                data-label="Correlativo"
-                class="solrep__c solrep__c--centro"
-              >{{ e.correlativo ?? "-" }}</span>
-              <span
-                role="cell"
-                data-label="F. Disponibilidad"
-                class="solrep__c solrep__c--centro solrep__c--fecha"
-              >{{ e.fecha_disponibilidad ?? "-" }}</span>
-              <span
-                role="cell"
-                data-label="Monto según Operaciones"
-                class="solrep__c solrep__c--monto solrep__c--op"
-              >{{ e.moneda }} {{ formatoMonto(e.monto) }}</span>
-              <span
-                role="cell"
-                data-label="Monto según Pricing"
-                class="solrep__c solrep__c--monto solrep__c--pr"
-              >{{ e.moneda }} {{ formatoMonto(e.monto_pricing ?? 0) }}</span>
-              <span
-                role="cell"
-                data-label="Ganancia del Expediente"
-                class="solrep__c solrep__c--monto solrep__c--gan"
-                :class="{ 'solrep__c--neg': Number(e.ganancia ?? 0) < 0 }"
-              >{{ e.ganancia == null ? "-" : `${e.moneda ?? ""} ${formatoMonto(e.ganancia)}`.trim() }}</span>
-              <span
-                role="cell"
-                data-label="Chequeado OK"
-                class="solrep__c solrep__c--centro"
-              >
-                <!-- OK: Operación menor o igual a Pricing -->
+              <!-- administrativa: el documento con su estado si ya está en una solicitud -->
+              <template v-if="administrativa">
                 <span
-                  class="solrep__ok"
-                  :class="{ 'solrep__ok--si': montoOk(e) }"
-                  :title="montoOk(e) ? 'Operación dentro de lo cotizado en Pricing' : 'Operación mayor a Pricing'"
-                  :aria-label="montoOk(e) ? 'OK: Operación menor o igual a Pricing' : 'Operación mayor a Pricing'"
+                  role="cell"
+                  data-label="Documento"
+                  class="solrep__c solrep__exp"
                 >
-                  <v-icon size="16">{{ montoOk(e) ? "mdi-check-bold" : "mdi-minus" }}</v-icon>
+                  <span class="solrep__expbox">
+                    <b>{{ e.expediente }}</b>
+                    <span
+                      v-if="e.id_solicitud"
+                      class="solreq solreq--mini"
+                      :class="e.codigo_estado === 'RECHAZADA' ? 'solreq--rechazada' : 'solreq--enviada'"
+                    >
+                      <span class="solreq__badge">
+                        <v-icon size="16">{{ e.codigo_estado === "RECHAZADA" ? "mdi-email-remove-outline" : "mdi-email-check-outline" }}</v-icon>
+                      </span>
+                      <span class="solreq__text">
+                        <span class="solreq__title">{{ e.codigo_solicitud }}</span>
+                        <span class="solreq__date">{{ e.estado }}</span>
+                      </span>
+                    </span>
+                    <span
+                      v-if="reelegible(e) && !detalle"
+                      class="solrep__reelegir"
+                    >
+                      <v-icon size="14">mdi-information-outline</v-icon>
+                      Se puede volver a elegir: al enviar, la {{ e.codigo_solicitud }} pasa a eliminada.
+                    </span>
+                    <span
+                      v-else-if="motivoBloqueo(e) && !e.id_solicitud"
+                      class="solrep__motivo"
+                    >{{ motivoBloqueo(e) }}</span>
+                  </span>
                 </span>
-              </span>
+                <span
+                  role="cell"
+                  data-label="Fecha"
+                  class="solrep__c solrep__c--centro"
+                >{{ e.fecha_disponibilidad ? shortDate(e.fecha_disponibilidad) : "-" }}</span>
+                <span
+                  role="cell"
+                  data-label="Monto Inicial"
+                  class="solrep__c solrep__c--monto solrep__c--pr"
+                >{{ e.moneda }} {{ formatoMonto(montoInicialDe(e)) }}</span>
+                <span
+                  role="cell"
+                  data-label="Deuda Actual"
+                  class="solrep__c solrep__c--monto solrep__c--op"
+                >{{ e.moneda }} {{ formatoMonto(e.monto) }}</span>
+              </template>
+              <template v-else>
+                <span
+                  role="cell"
+                  data-label="Ver"
+                  class="solrep__c solrep__c--centro"
+                  @click.stop
+                >
+                  <v-btn
+                    icon="mdi-eye-outline"
+                    size="small"
+                    variant="outlined"
+                    color="primary"
+                    density="comfortable"
+                    class="solrep__icobtn"
+                    data-modo-ver="permitido"
+                    :title="'Ver expediente ' + e.expediente"
+                    :aria-label="'Ver expediente ' + e.expediente"
+                    @click="verExpediente(e)"
+                  />
+                </span>
+                <span
+                  v-if="esPago"
+                  role="cell"
+                  data-label="Factura"
+                  class="solrep__c solrep__c--centro"
+                  @click.stop
+                >
+                  <v-btn
+                    icon="mdi-file-document-outline"
+                    size="small"
+                    variant="text"
+                    color="primary"
+                    density="comfortable"
+                    data-modo-ver="permitido"
+                    :loading="abriendoFactura === clave(e)"
+                    :title="'Ver factura / proforma de ' + e.expediente"
+                    :aria-label="'Ver factura de ' + e.expediente"
+                    @click="verFactura(e)"
+                  />
+                </span>
+                <span
+                  role="cell"
+                  data-label="Expediente"
+                  class="solrep__c solrep__exp"
+                >
+                  <span class="solrep__expbox">
+                    <b>{{ e.expediente }}</b>
+                    <small v-if="e.nro_master">N° {{ e.nro_master }}</small>
+                    <small
+                      v-if="variasSucursales && e.sucursal"
+                      class="solrep__sucursal"
+                    >{{ e.sucursal }}</small>
+                    <!-- ya en una solicitud: misma tarjeta que "Solicitado a Administración" -->
+                    <span
+                      v-if="e.id_solicitud"
+                      class="solreq solreq--mini"
+                      :class="e.codigo_estado === 'RECHAZADA' ? 'solreq--rechazada' : 'solreq--enviada'"
+                    >
+                      <span class="solreq__badge">
+                        <v-icon size="16">{{ e.codigo_estado === "RECHAZADA" ? "mdi-email-remove-outline" : "mdi-email-check-outline" }}</v-icon>
+                      </span>
+                      <span class="solreq__text">
+                        <span class="solreq__title">{{ e.codigo_solicitud }}</span>
+                        <span class="solreq__date">{{ e.estado }}</span>
+                      </span>
+                    </span>
+                    <!-- pedida desde Control de Gastos: avisar dónde revisarla -->
+                    <SolicitudOrigenNota
+                      v-if="e.id_solicitud && !e.multiexpedienteflag && !reelegible(e)"
+                      origen="cg"
+                      :tipo="tipo"
+                    />
+                    <!-- rechazada: se vuelve a elegir y la rechazada pasa a eliminada -->
+                    <span
+                      v-else-if="reelegible(e) && !detalle"
+                      class="solrep__reelegir"
+                    >
+                      <v-icon size="14">mdi-information-outline</v-icon>
+                      Se puede volver a elegir: al enviar, la {{ e.codigo_solicitud }} pasa a eliminada.
+                    </span>
+                    <span
+                      v-else-if="motivoBloqueo(e) && !e.id_solicitud"
+                      class="solrep__motivo"
+                    >{{ motivoBloqueo(e) }}</span>
+                  </span>
+                </span>
+                <span
+                  role="cell"
+                  data-label="Correlativo"
+                  class="solrep__c solrep__c--centro"
+                >{{ e.correlativo ?? "-" }}</span>
+                <span
+                  role="cell"
+                  data-label="F. Disponibilidad"
+                  class="solrep__c solrep__c--centro solrep__c--fecha"
+                >{{ e.fecha_disponibilidad ?? "-" }}</span>
+                <span
+                  role="cell"
+                  data-label="Monto según Operaciones"
+                  class="solrep__c solrep__c--monto solrep__c--op"
+                >{{ e.moneda }} {{ formatoMonto(e.monto) }}</span>
+                <span
+                  role="cell"
+                  data-label="Monto según Pricing"
+                  class="solrep__c solrep__c--monto solrep__c--pr"
+                ><!-- Pricing siempre en dólares -->USD {{ formatoMonto(e.monto_pricing ?? 0) }}</span>
+                <span
+                  role="cell"
+                  data-label="Ganancia del Expediente"
+                  class="solrep__c solrep__c--monto solrep__c--gan"
+                  :class="{ 'solrep__c--neg': Number(e.ganancia ?? 0) < 0 }"
+                >{{ e.ganancia == null ? "-" : `USD ${formatoMonto(e.ganancia)}` }}</span>
+                <span
+                  role="cell"
+                  data-label="Chequeado OK"
+                  class="solrep__c solrep__c--centro"
+                >
+                  <!-- OK: Operación menor o igual a Pricing -->
+                  <span
+                    class="solrep__ok"
+                    :class="{ 'solrep__ok--si': montoOk(e) }"
+                    :title="montoOk(e) ? 'Operación dentro de lo cotizado en Pricing' : 'Operación mayor a Pricing'"
+                    :aria-label="montoOk(e) ? 'OK: Operación menor o igual a Pricing' : 'Operación mayor a Pricing'"
+                  >
+                    <v-icon size="16">{{ montoOk(e) ? "mdi-check-bold" : "mdi-minus" }}</v-icon>
+                  </span>
+                </span>
+              </template>
               <!-- comentario del expediente (opcional, al seleccionarlo): se ve en "Ver Detalle" -->
               <span
                 v-if="!detalle"
@@ -1097,7 +1310,7 @@ async function enviar() {
                   prepend-inner-icon="mdi-comment-text-outline"
                   class="solrep__comentbox"
                   :disabled="!seleccion.includes(clave(e))"
-                  :placeholder="seleccion.includes(clave(e)) ? 'Comentario...' : 'Seleccione el expediente'"
+                  :placeholder="seleccion.includes(clave(e)) ? 'Comentario...' : administrativa ? 'Seleccione el documento' : 'Seleccione el expediente'"
                   :aria-label="'Comentario del expediente ' + e.expediente"
                 />
               </span>

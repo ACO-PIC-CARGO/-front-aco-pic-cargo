@@ -910,8 +910,8 @@ onMounted(async () => {
               readonly
               hide-details
               variant="outlined"
-              item-title="name"
-              item-value="id_entitie"
+              item-title="nombrecompleto"
+              item-value="id"
               v-model="pricingStore.filtro.id_pricing"
             >
               <template #selection="{ internalItem }">
@@ -932,8 +932,8 @@ onMounted(async () => {
               readonly
               hide-details
               variant="outlined"
-              item-title="name"
-              item-value="id_entitie"
+              item-title="nombrecompleto"
+              item-value="id"
               v-model="pricingStore.filtro.id_entities"
             >
               <template #selection="{ internalItem }">
@@ -1731,8 +1731,8 @@ onMounted(async () => {
               readonly
               hide-details
               variant="outlined"
-              item-title="name"
-              item-value="id_entitie"
+              item-title="nombrecompleto"
+              item-value="id"
               v-model="fromData.identities"
             />
 

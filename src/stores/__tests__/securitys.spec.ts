@@ -11,7 +11,7 @@ import { RECOVERY_NEEDS_EMAIL, useSecuritysStore } from "@/stores/securitys";
 import { CONNECTION_ERROR_MESSAGE } from "@/utils/request";
 
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
-vi.mock("@/router", () => ({ default: { push: vi.fn() } }));
+vi.mock("@/router", () => ({ default: { push: vi.fn(), currentRoute: { value: { query: {} } } } }));
 vi.mock("sweetalert2", () => ({ default: { fire: vi.fn() } }));
 
 interface HttpConfig {
@@ -309,5 +309,51 @@ describe("securitys store", () => {
     expect(toRaw(res)).toBe(cargaMasiva);
     expect(cargaMasiva).toEqual({ estadoflag: false, filas: 3 });
     expect(toRaw(controlGastos.response)).toBe(cargaMasiva);
+  });
+});
+
+describe("refrescarMenu (open session, menu changed by an admin)", () => {
+  let now = Date.parse("2030-01-01T00:00:00Z");
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    sessionStorage.clear();
+    localStorage.clear();
+    httpMock.mockReset();
+    now += 3_600_000;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  test("brings the current menu and permissions and shows them", async () => {
+    sessionStorage.setItem("menu", JSON.stringify([{ id: 9, name: "Viejo" }]));
+    respond({ menu_session: { data: menu }, my_permissions: { data: permissions } });
+
+    expect(await useSecuritysStore().refrescarMenu()).toBe(true);
+
+    expect(JSON.parse(sessionOf("menu")!)).toEqual(menu);
+    expect(JSON.parse(localOf("permissions")!)).toEqual(permissions);
+    expect(toRaw(useAppStore().lstMenu)).toEqual(menu);
+  });
+
+  test("keeps the saved menu and permissions when the server fails", async () => {
+    sessionStorage.setItem("menu", JSON.stringify(menu));
+    sessionStorage.setItem("permissions", JSON.stringify(permissions));
+    respond({ menu_session: new Error("Network Error"), my_permissions: { data: permissions } });
+
+    expect(await useSecuritysStore().refrescarMenu()).toBe(false);
+
+    expect(JSON.parse(sessionOf("menu")!)).toEqual(menu);
+    expect(JSON.parse(sessionOf("permissions")!)).toEqual(permissions);
+  });
+
+  test("does not ask again right after the login loaded it", async () => {
+    respond({ menu_session: { data: menu }, my_permissions: { data: permissions } });
+    const store = useSecuritysStore();
+    await store._getMenuItem();
+    httpMock.mockClear();
+
+    expect(await store.refrescarMenu()).toBe(false);
+    expect(httpMock).not.toHaveBeenCalled();
   });
 });

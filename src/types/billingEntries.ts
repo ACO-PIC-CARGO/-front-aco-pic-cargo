@@ -1,5 +1,6 @@
-import type { ExpedienteAmarrado } from "@/types/solicitudReporte";
+import type { DocumentoAdminSolicitud, ExpedienteAmarrado } from "@/types/solicitudReporte";
 import type { ArchivoInicial } from "@/types/archivos";
+import type { ArchivosInstructivoSolicitud } from "@/composables/usePagoProveedorInstructivo";
 
 export type Monto = number | string;
 
@@ -320,6 +321,8 @@ export interface ConceptoSolicitudPago {
 export type ClientePagoEstado = "SI" | "PARCIAL" | "NO";
 
 export interface SolicitudPagoControl {
+  // del instructivo (6.3): N.° de factura comercial, captura de datos bancarios y factura del proveedor
+  instructivo?: ArchivosInstructivoSolicitud | null;
   /** solicitud del Reporte de Cuentas con varios expedientes: sus datos no se editan */
   multiexpedienteflag?: boolean;
   /** expedientes amarrados a la solicitud (solo la del reporte) */
@@ -355,6 +358,8 @@ export interface SolicitudPagoControl {
   fechapago: string | null;
   usuario_pagado: string | null;
   fecha_registropago: string | null;
+  /** hora del aviso del soporte de pago */
+  fecha_aviso_soporte?: string | null;
   tiposoporte: number | null;
   soporte_path: string | null;
   soporte_nombre: string | null;
@@ -407,6 +412,9 @@ export interface SolicitudPagoTransferencia {
   /** Solicitud del Reporte de Cuentas por Pagar: varios expedientes amarrados con su monto */
   multiexpedienteflag?: boolean;
   expedientes?: ExpedienteAmarrado[] | null;
+  /** Reporte de CxP Administrativas: sin expediente, con los documentos administrativos y su monto */
+  administrativaflag?: boolean | null;
+  documentos?: DocumentoAdminSolicitud[] | null;
 }
 
 /** Modo ver de una solicitud de pago (ojito) */
@@ -452,6 +460,9 @@ export interface SolicitudPagoDetalle {
   fecha_aprobadogerencia: string | null;
   clientes: string | null;
   pendientes: PagoPendienteExpediente[];
+  /** Reporte de CxP Administrativas: documentos administrativos de la solicitud */
+  administrativaflag?: boolean | null;
+  documentos?: DocumentoAdminSolicitud[] | null;
   /** N° de expediente como sale en el PDF de pago (EXP 1747) */
   nro_master: string | null;
   moneda_cuenta: string | null;
@@ -468,6 +479,9 @@ export interface SolicitudPagoBandeja {
   multiexpedienteflag?: boolean;
   /** fecha de la salida / ingreso en Bancos (Fecha de Pago del Histórico y de Solicitudes Pagadas) */
   fecha_pago_banco?: string | null;
+  /** hora en que se subió el soporte de pago y hora del aviso */
+  fecha_soporte?: string | null;
+  fecha_aviso_soporte?: string | null;
   /** expedientes amarrados a la solicitud (solo la del reporte) */
   expedientes_solicitud?: string | null;
   total: number | string;
@@ -512,9 +526,13 @@ export interface SolicitudPagoBandeja {
   id_pagoegreso: number | string | null;
   /** tiene el detalle del pago al proveedor del instructivo de Pricing (6.3) */
   pago_instructivoflag?: boolean | null;
+  // del instructivo (6.3): N.° de factura comercial, captura de datos bancarios y factura del proveedor
+  instructivo?: ArchivosInstructivoSolicitud | null;
   /** totales del proveedor en el expediente (tarjeta móvil) */
   total_pr?: number | string | null;
   total_op?: number | string | null;
+  /** del Reporte de CxP Administrativas (documentos, sin expediente) */
+  administrativaflag?: boolean | null;
 }
 
 export interface OpcionFiltroSolicitudPago {
@@ -524,6 +542,8 @@ export interface OpcionFiltroSolicitudPago {
 }
 
 export interface FiltrosBandejaSolicitudPago {
+  /** parte del código del expediente */
+  expediente: string;
   estado: EstadoBandejaSolicitudPago | null;
   id_proveedor: number | null;
   banco: string | null;

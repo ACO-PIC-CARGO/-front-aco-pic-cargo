@@ -56,14 +56,14 @@ describe.each([
   });
 
   test(`needs both ${saveAction} and EXPORTAR`, async () => {
-    expect(await shownWith(NotasComponent, aduanaScreen, ["VER", saveAction])).not.toContain("IMPRIMIR COTIZACION");
-    expect(await shownWith(NotasComponent, aduanaScreen, ["VER", "EXPORTAR"])).not.toContain("IMPRIMIR COTIZACION");
-    expect(await shownWith(NotasComponent, aduanaScreen, ["VER", saveAction, "EXPORTAR"])).toContain("IMPRIMIR COTIZACION");
+    expect(await shownWith(NotasComponent, aduanaScreen, ["VER", saveAction])).not.toContain("IMPRIMIR PDF");
+    expect(await shownWith(NotasComponent, aduanaScreen, ["VER", "EXPORTAR"])).not.toContain("IMPRIMIR PDF");
+    expect(await shownWith(NotasComponent, aduanaScreen, ["VER", saveAction, "EXPORTAR"])).toContain("IMPRIMIR PDF");
   });
 });
 
 describe.each([
-  ["Imprimir cotización", VerNotasComponent, "IMPRIMIR COTIZACION", "EXPORTAR"],
+  ["Imprimir cotización", VerNotasComponent, "IMPRIMIR PDF", "EXPORTAR"],
   ["Enviar a operaciones", InstructivoComponent, "ENVIAR A OPERACIONES/ TRÁFICO", "MODIFICAR"],
   ["Unificar", UnificarCotizacion, "UNIFICAR COTIZACIÓN ASOCIADA A: UNIFICAR", "MODIFICAR"],
 ] as const)("%s on the customs quote", (_name, screen, control, action) => {

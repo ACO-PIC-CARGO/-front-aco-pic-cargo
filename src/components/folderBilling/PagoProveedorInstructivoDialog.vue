@@ -1,12 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useDisplay } from "vuetify";
-import Swal from "sweetalert2";
-import { notifySuccess } from "@/utils/request";
-import LogoPlataformaPago from "@/components/comun/LogoPlataformaPago.vue";
-import { abrirArchivo } from "@/composables/useVisorArchivo";
-import { detalleClientePago, detallePagoProveedor } from "@/composables/usePagoProveedorInstructivo";
-import type { CampoPago, PagoProveedorInstructivo } from "@/composables/usePagoProveedorInstructivo";
+import PagoProveedorInstructivoDetalle from "./PagoProveedorInstructivoDetalle.vue";
+import type { PagoProveedorInstructivo } from "@/composables/usePagoProveedorInstructivo";
 
 // Detalle (solo lectura) del pago al proveedor del instructivo de Pricing (paso 6.3), con el mismo
 // diseño del formulario. Archivos con el ojo: pestaña nueva en web y modal en celular / tablet.
@@ -18,8 +14,10 @@ const props = withDefaults(
     // "Solicitar" del Pago a Proveedor de una aprobación: pie con Cancelar / Solicitar Pago
     solicitar?: boolean;
     solicitando?: boolean;
+    // "Captura de los datos bancarios": solo la sección de datos bancarios del proveedor
+    soloDatosBancarios?: boolean;
   }>(),
-  { cargando: false, solicitar: false, solicitando: false },
+  { cargando: false, solicitar: false, solicitando: false, soloDatosBancarios: false },
 );
 const emit = defineEmits<{ "update:modelValue": [valor: boolean]; solicitar: [] }>();
 
@@ -28,26 +26,6 @@ const abierto = computed({
   get: () => props.modelValue,
   set: (valor: boolean) => emit("update:modelValue", valor),
 });
-const detalles = computed(() =>
-  props.pagos.map((pago) => ({
-    pago,
-    cliente: detalleClientePago(pago.datos),
-    detalle: detallePagoProveedor(pago.datos, pago.metodo),
-  })),
-);
-function verArchivo(campo: CampoPago) {
-  if (campo.archivo) abrirArchivo(campo.archivo.ruta, campo.archivo.name);
-}
-// Copiar el dato llenado (los archivos se ven con el ojo, no se copian)
-async function copiar(texto: string | undefined) {
-  if (!texto) return;
-  try {
-    await navigator.clipboard.writeText(texto);
-    notifySuccess("Copiado al portapapeles");
-  } catch {
-    void Swal.fire({ icon: "warning", text: "No se pudo copiar. Selecciona el texto y cópialo manualmente." });
-  }
-}
 const proveedor = computed(() => props.pagos[0]?.proveedor ?? "");
 </script>
 
@@ -62,7 +40,7 @@ const proveedor = computed(() => props.pagos[0]?.proveedor ?? "");
       <div class="ppi__head">
         <span class="ppi__head-icon"><v-icon size="22">mdi-bank-transfer-out</v-icon></span>
         <div class="ppi__head-text">
-          <span class="ppi__head-title">Pago al proveedor (instructivo)</span>
+          <span class="ppi__head-title">{{ soloDatosBancarios ? "Datos bancarios del proveedor" : "Pago al proveedor (instructivo)" }}</span>
           <span
             v-if="proveedor"
             class="ppi__head-sub"
@@ -78,185 +56,11 @@ const proveedor = computed(() => props.pagos[0]?.proveedor ?? "");
       </div>
 
       <v-card-text class="ppi__body">
-        <div
-          v-if="cargando"
-          class="ppi__empty"
-        >
-          <v-progress-circular
-            indeterminate
-            color="primary"
-            size="28"
-          />
-        </div>
-        <div
-          v-else-if="!detalles.length"
-          class="ppi__empty"
-        >
-          No hay datos del pago al proveedor en el instructivo.
-        </div>
-
-        <section
-          v-for="{ pago, cliente, detalle } in detalles"
-          :key="pago.id"
-          class="ppi__card"
-        >
-          <!-- 6.1 ¿El cliente ya nos pagó? -->
-          <div
-            v-if="cliente"
-            class="ppi__cliente"
-          >
-            <div class="ppi__cliente-head">
-              <span class="ppi__cliente-q">¿El <span class="ppi__tag">CLIENTE</span> ya nos pagó?</span>
-              <span
-                class="ppi__sino"
-                :class="cliente.pago ? 'ppi__sino--si' : 'ppi__sino--no'"
-              >{{ cliente.pago ? "Sí" : "No" }}</span>
-            </div>
-            <div
-              v-for="campo in cliente.campos"
-              :key="campo.label"
-              class="ppi__field"
-            >
-              <span class="ppi__field-icon"><v-icon size="24">{{ campo.icon }}</v-icon></span>
-              <div class="ppi__field-main">
-                <div class="ppi__field-label">
-                  {{ campo.label }}
-                </div>
-                <!-- comprobante del cliente: nombre + ojo -->
-                <div
-                  v-if="campo.archivo"
-                  class="ppi__file"
-                >
-                  <v-icon
-                    size="16"
-                    color="success"
-                  >
-                    mdi-file-document-outline
-                  </v-icon>
-                  <span
-                    class="ppi__file-name"
-                    :title="campo.archivo.name"
-                  >{{ campo.archivo.name }}</span>
-                  <v-btn
-                    icon="mdi-eye-outline"
-                    variant="text"
-                    size="small"
-                    color="primary"
-                    :title="`Ver ${campo.label}`"
-                    :aria-label="`Ver ${campo.label}`"
-                    @click="verArchivo(campo)"
-                  />
-                </div>
-                <div
-                  v-else
-                  class="ppi__value"
-                  :class="{ 'ppi__value--empty': !campo.valor }"
-                >
-                  <span class="ppi__value-text">{{ campo.valor || "—" }}</span>
-                  <v-btn
-                    v-if="campo.valor"
-                    icon="mdi-content-copy"
-                    variant="text"
-                    size="small"
-                    color="primary"
-                    class="ppi__copy"
-                    :title="`Copiar ${campo.label}`"
-                    :aria-label="`Copiar ${campo.label}`"
-                    @click="copiar(campo.valor)"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <header class="ppi__card-head">
-            <div class="ppi__title">
-              <span class="ppi__title-main">{{ detalle.titulo }}</span>
-              <span
-                v-if="detalle.subtitulo"
-                class="ppi__title-sub"
-              >{{ detalle.subtitulo }}</span>
-            </div>
-            <LogoPlataformaPago
-              v-if="detalle.plataforma"
-              :plataforma="detalle.plataforma"
-            />
-            <span
-              v-else
-              class="ppi__brand"
-            ><v-icon size="22">{{ detalle.icono }}</v-icon></span>
-          </header>
-
-          <div class="ppi__meta">
-            <span v-if="pago.nro_quote">Cotización <b>{{ pago.nro_quote }}</b></span>
-            <span v-if="pago.correlativo">Correlativo <b>{{ pago.correlativo }}</b></span>
-            <span>Registro <b>{{ pago.codigo }}</b></span>
-          </div>
-
-          <div class="ppi__form">
-            <div
-              v-for="campo in detalle.campos"
-              :key="campo.label"
-              class="ppi__field"
-            >
-              <span class="ppi__field-icon"><v-icon size="24">{{ campo.icon }}</v-icon></span>
-              <div class="ppi__field-main">
-                <div class="ppi__field-label">
-                  {{ campo.label }}
-                </div>
-                <!-- archivo: nombre + ojo -->
-                <div
-                  v-if="campo.archivo"
-                  class="ppi__file"
-                >
-                  <v-icon
-                    size="16"
-                    color="success"
-                  >
-                    mdi-file-document-outline
-                  </v-icon>
-                  <span
-                    class="ppi__file-name"
-                    :title="campo.archivo.name"
-                  >{{ campo.archivo.name }}</span>
-                  <v-btn
-                    icon="mdi-eye-outline"
-                    variant="text"
-                    size="small"
-                    color="primary"
-                    :title="`Ver ${campo.label}`"
-                    :aria-label="`Ver ${campo.label}`"
-                    @click="verArchivo(campo)"
-                  />
-                </div>
-                <div
-                  v-else-if="campo.valor !== undefined"
-                  class="ppi__value"
-                  :class="{ 'ppi__value--empty': !campo.valor }"
-                >
-                  <span class="ppi__value-text">{{ campo.valor || "—" }}</span>
-                  <v-btn
-                    v-if="campo.valor"
-                    icon="mdi-content-copy"
-                    variant="text"
-                    size="small"
-                    color="primary"
-                    class="ppi__copy"
-                    :title="`Copiar ${campo.label}`"
-                    :aria-label="`Copiar ${campo.label}`"
-                    @click="copiar(campo.valor)"
-                  />
-                </div>
-                <div
-                  v-else
-                  class="ppi__value ppi__value--empty"
-                >
-                  {{ campo.sinArchivo || "Sin archivo" }}
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
+        <PagoProveedorInstructivoDetalle
+          :pagos="pagos"
+          :cargando="cargando"
+          :solo-datos-bancarios="soloDatosBancarios"
+        />
       </v-card-text>
 
       <div

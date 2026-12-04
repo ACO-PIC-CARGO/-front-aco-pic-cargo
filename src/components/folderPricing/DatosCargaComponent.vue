@@ -338,7 +338,8 @@ function cambiarMontosACero({
 
   pricingStore.opcionCostos.forEach((opcion) => {
     opcion.listCostos.forEach((element) => {
-      const esCostoTransporte = Number(element.code_cost) === 13;
+      // El tarifario de transporte solo aplica a LCL; FCL / Aéreo usan el costo predefinido.
+      const esCostoTransporte = Number(element.code_cost) === 13 && !!ocultarLCL.value;
 
       if (esCostoTransporte && !pricingStore.datosPrincipales.id_town) {
         element.costounitario = 0;
@@ -389,7 +390,7 @@ function cambiarMontosACero({
             }
 
             element.costounitario =
-              element.code_cost == 13
+              esCostoTransporte
                 ? parseFloat(String(transporte))
                 : parseFloat(String(costoBaseUnitario)) +
                   parseFloat(montoprofit as string) +
@@ -410,7 +411,7 @@ function cambiarMontosACero({
             element.costounitario =
               (esgrupalflag
                 ? 0
-                : element.code_cost == 13
+                : esCostoTransporte
                 ? transporte
                 : costoBaseUnitario) + parseFloat((flete.monto || 0) as string);
 
@@ -1225,7 +1226,7 @@ function confirmarSeleccionDistrito() {
 
   pricingStore.opcionCostos.forEach((opcion) => {
     (opcion.listCostos || []).forEach((costo) => {
-      if (Number(costo.code_cost) === 13) {
+      if (Number(costo.code_cost) === 13 && ocultarLCL.value) {
         costo.costounitario = obtenerTransporte(costo);
       }
     });

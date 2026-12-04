@@ -6,6 +6,7 @@ import HouseStepItem from "./HouseStepItem.vue";
 import HouseStepConfirmDialog from "./HouseStepConfirmDialog.vue";
 import HouseStepWeightCheckDialog from "./HouseStepWeightCheckDialog.vue";
 import TrackingLinkButton from "./TrackingLinkButton.vue";
+import QuoteUpdateRequestButton from "./QuoteUpdateRequestButton.vue";
 import { useHousesStore } from "@/stores/houses";
 import { useBranchTimeZoneStore } from "@/stores/branchTimeZone";
 import { useHouseTrackingStore } from "@/stores/houseTracking";
@@ -91,6 +92,9 @@ async function unconfirmStep(step: HouseTrackingStep) {
         class="flex-grow-1 text-body-large font-weight-bold"
         :text="quoteBadge.label"
       />
+    </div>
+    <div class="d-flex flex-wrap align-center justify-end ga-2 mt-2">
+      <QuoteUpdateRequestButton :house-id="props.houseId" />
       <TrackingLinkButton :house-id="props.houseId" />
     </div>
     <div class="d-flex flex-wrap align-center ga-2 my-2">

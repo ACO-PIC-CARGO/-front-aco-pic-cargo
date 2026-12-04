@@ -8,6 +8,7 @@ import dataGen from "./DataGenMaster.vue";
 import houselist from "./HouseListMaster.vue";
 import dataEmbar from "./DataEmbarMaster.vue";
 import dataFechas from "./FechasMaster.vue";
+import MasterQuoteAlertsDialog from "@/components/HouseFile/MasterQuoteAlertsDialog.vue";
 import Swal from "sweetalert2";
 import axios from "@/api/http";
 import { blankToNull, isEtaBeforeEtd } from "@/utils/masters";
@@ -784,6 +785,11 @@ onMounted(async () => {
         </v-row>
       </v-container>
     </v-defaults-provider>
+    <MasterQuoteAlertsDialog
+      v-if="route.params.id"
+      :master-id="Number(route.params.id) || 0"
+      :can-verify="can('listHouse', 'MODIFICAR')"
+    />
   </v-form>
 </template>
 

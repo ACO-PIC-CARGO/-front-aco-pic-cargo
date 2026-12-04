@@ -9,6 +9,12 @@ import FileSequenceInstructivo from "../../comun/FileSequenceInstructivo.vue";
 import MasterSelectDialog from "@/components/comun/MasterSelectDialog.vue";
 import AprobarDestinoDialog from "@/components/comun/AprobarDestinoDialog.vue";
 import QuoteInTrafficNotice from "@/components/folderTraffic/QuoteInTrafficNotice.vue";
+import TelefonoVista from "@/components/comun/TelefonoVista.vue";
+import ResumenFinancieroInstructivo from "./Instructivo/ResumenFinancieroInstructivo.vue";
+import PagoProveedoresDialog from "./Instructivo/PagoProveedoresDialog.vue";
+import NuevoPagoProveedorDialog from "./Instructivo/NuevoPagoProveedorDialog.vue";
+import { abrirArchivo } from "@/composables/useVisorArchivo";
+import { sessionUser } from "@/utils/sesion";
 import { askExpedienteKind, askMasterAvailabilityDate } from "@/utils/expedienteChoice";
 import { generateIdempotencyKey } from "@/utils/idempotencia";
 import { reversarCotizacion } from "@/utils/reversarCotizacion";
@@ -40,7 +46,7 @@ const { target: sendTarget, targets: sendTargets, pendingFile: pendingTrafficFil
 // opciones elegidas en la cotización que el cliente puede haber aprobado
 const opcionesAprobables = computed(() =>
   pricingStore.opcionCostos
-    .filter((v) => v.selected)
+    .filter((v): v is typeof v & { nro_propuesta: number } => !!v.selected && v.nro_propuesta != null)
     .map((opcion) => ({ value: opcion.nro_propuesta, titulo: `Opción ${opcion.nro_propuesta}`, detalle: getProveedor(opcion) })),
 );
 const sendingInstructivo = shallowRef(false);
@@ -143,33 +149,9 @@ const mostrarMensajeClienteVariosExp = computed(() => {
   }
   return false;
 });
-const ingresosInstructivoActual = computed(() => {
-  const lista = pricingStore.listIngresosInstructivo;
-  const index = page.value - 1;
-  if (!lista || !lista.length || index < 0 || index >= lista.length) {
-    return [];
-  }
-  const item = lista[index];
-  return item && item.opcion ? item.opcion : [];
-});
-const costosInstructivoActual = computed(() => {
-  const lista = pricingStore.listCostosInstructivo;
-  const index = page.value - 1;
-  if (!lista || !lista.length || index < 0 || index >= lista.length) {
-    return [];
-  }
-  const item = lista[index];
-  return item && item.opcion ? item.opcion : [];
-});
-const impuestosInstructivoActual = computed(() => {
-  const lista = pricingStore.listImpuestosInstructivo;
-  const index = page.value - 1;
-  if (!lista || !lista.length || index < 0 || index >= lista.length) {
-    return [];
-  }
-  const item = lista[index];
-  return item && item.opcion ? item.opcion : [];
-});
+
+
+
 const nroPropuestaActual = computed(() => {
   const lista = pricingStore.listIngresosInstructivo;
   const index = page.value - 1;
@@ -179,6 +161,92 @@ const nroPropuestaActual = computed(() => {
   const item = lista[index];
   return item && item.nro_propuesta ? item.nro_propuesta : "";
 });
+// ===== Instructivo de embarque (vista) =====
+const paisCliente = computed(
+  () => (pricingStore.dataCliente as { id_pais?: number | null }).id_pais ?? sessionUser().id_pais ?? null,
+);
+const numeroBonito = (valor: unknown, decimales = 2) =>
+  Number(valor || 0).toLocaleString("en-US", { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
+const datosEmbarque = computed(() => {
+  const ins = pricingStore.listInstructivo[0];
+  const dp = pricingStore.datosPrincipales;
+  const contenedores = (dp.containers ?? []).filter((c) => Number(c.cantidad) > 0);
+  const datos = [
+    { label: "Tipo de Embarque", icono: "mdi-ferry", valor: [ins?.sentido, ins?.carga, ins?.incoterms].filter(Boolean).join(" - ") || "—" },
+    { label: "Origen – Destino", icono: "mdi-map-marker-path", valor: `${ins?.origen || "—"} – ${ins?.destino || "—"}` },
+  ];
+  if (contenedores.length) {
+    datos.push({
+      label: "Contenedores",
+      icono: "mdi-truck-cargo-container",
+      valor: contenedores.map((c) => `${c.cantidad} x ${c.description ?? c.code ?? ""}`).join(", "),
+    });
+  } else {
+    datos.push(
+      { label: "Bultos", icono: "mdi-package-variant", valor: numeroBonito(dp.numerobultos, 0) },
+      { label: "Peso", icono: "mdi-weight-kilogram", valor: `${numeroBonito(dp.peso)} kg` },
+      { label: "Volumen", icono: "mdi-cube-outline", valor: `${numeroBonito(dp.volumen)} m³` },
+    );
+  }
+  return datos;
+});
+const ICONOS_SERVICIO: [RegExp, string][] = [
+  [/flete|mar[ií]tim|a[eé]re/i, "mdi-ferry"],
+  [/seguro/i, "mdi-shield-check-outline"],
+  [/coloader|consolid/i, "mdi-package-variant-closed"],
+  [/almac/i, "mdi-warehouse"],
+  [/transporte|traslado|recojo/i, "mdi-truck-outline"],
+  [/impuesto/i, "mdi-cash-multiple"],
+  [/aduan/i, "mdi-file-document-check-outline"],
+  [/gasto/i, "mdi-receipt-text-outline"],
+];
+const serviciosVista = computed(() =>
+  (pricingStore.listServiciosInstructivo ?? []).map((servicio) => ({
+    nombre: servicio.name ?? "",
+    si: String(servicio.status ?? "").toUpperCase() === "SI",
+    icono: ICONOS_SERVICIO.find(([patron]) => patron.test(servicio.name ?? ""))?.[1] ?? "mdi-check-decagram-outline",
+  })),
+);
+// Solo lo que aplica: carga IMO y, si se respondió en Pricing, el certificado de origen (con partida y captura si exonera)
+const detallesImportantes = computed(() => {
+  const dp = pricingStore.datosPrincipales;
+  const lista: { label: string; icono: string; valor: string; clase: string; alerta?: boolean; archivo?: { ruta: string; name: string } }[] = [];
+  if (typeof dp.dangerous_goods === "boolean") {
+    lista.push({
+      label: "Carga IMO (peligrosa)",
+      icono: "mdi-alert-outline",
+      valor: dp.dangerous_goods ? "Sí" : "No",
+      clase: dp.dangerous_goods ? "ie-pill--si" : "ie-pill--no",
+      alerta: dp.dangerous_goods,
+    });
+  }
+  const adValorem = dp.advalorem;
+  if (adValorem && typeof adValorem.exonera === "boolean") {
+    lista.push({
+      label: "Certificado de Origen (exonera Ad Valorem)",
+      icono: "mdi-file-certificate-outline",
+      valor: adValorem.exonera ? "Sí" : "No",
+      clase: adValorem.exonera ? "ie-pill--si" : "ie-pill--no",
+    });
+    if (adValorem.exonera) {
+      lista.push({ label: "Partida Arancelaria", icono: "mdi-barcode", valor: adValorem.partida || "—", clase: "ie-pill--dato" });
+      lista.push({
+        label: "Captura de Aduana (SUNAT)",
+        icono: "mdi-image-outline",
+        valor: adValorem.captura ? "" : "Sin archivo",
+        clase: "ie-pill--no",
+        ...(adValorem.captura?.ruta ? { archivo: { ruta: adValorem.captura.ruta, name: adValorem.captura.name } } : {}),
+      });
+    }
+  }
+  return lista;
+});
+// "Ver Instructivo" (aprobada): solo la previsualización, con Enviar Correo / Imprimir / Cancelar
+const modoVista = ref(false);
+// "Pago a Proveedores": ver los pagos hechos o ingresar uno nuevo
+const dialogPagoProveedores = ref(false);
+const pagoProveedoresRef = ref<{ cargar: () => Promise<void> } | null>(null);
+
 const correlativoPrincipal = computed(() => {
   return (correlativos.value.length ? correlativos.value[0]! : "") as unknown as { code?: string };
 });
@@ -189,6 +257,7 @@ const correlativosSecundarios = computed(() => {
 onMounted(async () => {
   IdempotencyKey.value = generateIdempotencyKey();
   quoteTraffic.load();
+  if (!appStore.itemsPais?.length) void appStore._getPais();
   stepAprobado = route.params.step
     ? parseInt(route.params.step as string)
     : 1;
@@ -196,6 +265,9 @@ onMounted(async () => {
     setTimeout(async () => {
       await pricingStore.generaInstructivoparaguardata();
       if (pricingStore.aprobadoflag && stepAprobado == 5) {
+        modoVista.value = true;
+        verDatosPreview.value = true;
+        sendingInstructivo.value = false;
         dialogSequenceInstructivo.value = true;
       }
     }, 4000);
@@ -252,6 +324,11 @@ function irAControlDeGastos() {
   });
 }
 function cerrarDialogoSequenceInstructivo() {
+  if (modoVista.value) {
+    dialogSequenceInstructivo.value = false;
+    modoVista.value = false;
+    return;
+  }
   Swal.fire({
     icon: "warning",
     title: "Advertencia",
@@ -272,8 +349,62 @@ function cerrarDialogoSequenceInstructivo() {
   // dialogSequenceInstructivo
 }
 function abrirInstructivoAprobado() {
+  modoVista.value = true;
+  verDatosPreview.value = true;
   sendingInstructivo.value = false;
   dialogSequenceInstructivo.value = true;
+}
+// "Ingresar Nuevo Pago" (diálogo de 3 pasos): se carga en el mismo expediente (ingresos, costos y sus solicitudes)
+// en el siguiente correlativo del house.
+const dialogNuevoPago = ref(false);
+const registrandoNuevoPago = ref(false);
+let llaveNuevoPago = "";
+const nuevoPagoRef = ref<{ registrado: () => void } | null>(null);
+function abrirNuevoPago() {
+  llaveNuevoPago = generateIdempotencyKey();
+  dialogNuevoPago.value = true;
+}
+async function registrarNuevoPago(datos: Record<string, unknown>) {
+  if (registrandoNuevoPago.value) return;
+  const { isConfirmed } = await Swal.fire({
+    icon: "question",
+    title: "¿Enviar el nuevo pago a Administración?",
+    html: "Se cargará en el mismo expediente, en el <b>siguiente correlativo</b>: ingresos, costos y sus solicitudes.",
+    showCancelButton: true,
+    confirmButtonText: "Sí, enviar",
+    cancelButtonText: "Revisar",
+    confirmButtonColor: "#1e5bd8",
+    reverseButtons: true,
+  });
+  if (!isConfirmed) return;
+  registrandoNuevoPago.value = true;
+  void Swal.fire({ title: "Registrando el nuevo pago…", allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+  try {
+    const { data } = await axios
+      .post(
+        import.meta.env.VITE_URL_MAIN + "quote_pago_adicional",
+        { id_quote: route.params.id, datos },
+        { headers: { "idempotency-key": llaveNuevoPago } },
+      )
+      .catch((error) => ({ data: error?.response?.data }));
+    const fila = data?.data?.[0];
+    if (!data?.estadoflag || !fila?.estadoflag) {
+      void Swal.fire({ icon: "warning", text: fila?.mensaje || data?.mensaje || "No se pudo registrar el nuevo pago." });
+      llaveNuevoPago = generateIdempotencyKey();
+      return;
+    }
+    nuevoPagoRef.value?.registrado();
+    dialogNuevoPago.value = false;
+    void Swal.fire({ icon: "success", title: `Pago N° ${fila.numero} registrado`, text: fila.mensaje });
+    void pagoProveedoresRef.value?.cargar();
+    await pricingStore.getInstructivoId({ id: route.params.id as string });
+  } catch (error) {
+    console.error(error);
+    llaveNuevoPago = generateIdempotencyKey();
+    void Swal.fire({ icon: "error", text: "No se pudo registrar el nuevo pago. Inténtalo nuevamente." });
+  } finally {
+    registrandoNuevoPago.value = false;
+  }
 }
 function approvalAmounts(): ApprovalAmounts {
   const approval = pricingStore.listIngresosInstructivoAprobar.find((v) => v.nro_propuesta == nro_propuesta.value)!;
@@ -445,6 +576,7 @@ function abrirSeleccionCorreo() {
   }).then((confirmacion) => {
     if (confirmacion.isConfirmed) {
       dialogFiles.value = false;
+      modoVista.value = false;
       sendingInstructivo.value = true;
       dialogSequenceInstructivo.value = true;
     }
@@ -709,18 +841,6 @@ function getProveedor(element: OpcionCosto) {
 
 <template>
   <v-container v-if="(pricingStore.listInstructivo || []).length">
-    <v-col cols="12">
-      <div class="text-center">
-        <v-pagination
-          v-model="page"
-          :length="
-            (pricingStore.opcionCostos || []).filter((v) => !!v.selected)
-              .length
-          "
-          rounded
-        />
-      </div>
-    </v-col>
     <MasterSelectDialog
       v-model="aprobarflag"
       :masters="appStore.itemsMasterList"
@@ -737,434 +857,284 @@ function getProveedor(element: OpcionCosto) {
       :opciones="opcionesAprobables"
       @continuar="abrirModalListadoArchivos()"
     />
-    <v-col
-      cols="12"
-      class="mb-0 pa-0"
-    >
-      <v-btn
-        class="mx-1"
-        color="#FF4500"
-        elevation="2"
-        size="small"
-        v-if="can('lstQuote', 'EXPORTAR')"
-        @click="imprimir()"
-      >
-        <v-icon color="white">
-          mdi-printer-outline
-        </v-icon>
-      </v-btn>
-      <v-btn
-        class="mx-1"
-        color="#e65359"
-        elevation="2"
-        size="small"
-        v-if="pricingStore.aprobadoflag && pricingStore.listInstructivo[0]!.code_house && can('lstQuote', 'MODIFICAR')"
-        @click="reversar()"
-      >
+    <div class="ie">
+      <header class="ie-head">
         <v-icon
-          color="white"
-          class="mr-1"
+          size="34"
+          color="#12306b"
         >
-          mdi-undo-variant
+          mdi-package-variant-closed
         </v-icon>
-        <span style="color: #ffffff">Reversar aprobación</span>
-      </v-btn>
+        <span class="ie-head__sep" />
+        <h2 class="ie-head__title">
+          INSTRUCTIVO DE EMBARQUE
+        </h2>
+        <span
+          class="ie-estado"
+          :class="pricingStore.aprobadoflag ? 'ie-estado--ok' : 'ie-estado--pend'"
+        >{{ approvalState }}</span>
+      </header>
+      <div class="ie-sub">
+        <span class="ie-sub__exp">{{ pricingStore.listInstructivo[0]!.expediente }}<template v-if="nroPropuestaActual"> · Opción N° {{ nroPropuestaActual }}</template></span>
+        <v-btn
+          v-if="pricingStore.listInstructivo[0]!.code_master"
+          variant="tonal"
+          color="info"
+          size="small"
+          append-icon="mdi-cash-fast"
+          class="ie-sub__exp-btn"
+          @click="irAControlDeGastos"
+        >
+          Exp. Master: {{ pricingStore.listInstructivo[0]!.code_master || "--" }}
+          · Exp. House: {{ pricingStore.listInstructivo[0]!.code_house || "--" }}
+        </v-btn>
+      </div>
 
-      <v-btn
-        class="mx-1"
-        color="#01579B"
-        elevation="2"
-        size="small"
-        v-if="pricingStore.aprobadoflag && can('lstQuote', 'MODIFICAR')"
-        @click="abrirInstructivoAprobado()"
-      >
-        <v-icon>mdi-email-outline</v-icon> Instructivo
-      </v-btn>
-      <v-btn
-        class="mx-1"
-        color="#004D40"
-        elevation="2"
-        v-if="mostrarBtnAprobar() && can('lstQuote', 'MODIFICAR')"
-        size="small"
-        @click="abrirSeleccionDeQuoteAAprobar()"
-      >
-        <span style="color: #ffffff">Enviar a Operaciones/ Tráfico</span>
-      </v-btn>
+      <div class="ie-acciones">
+        <v-btn
+          v-if="mostrarBtnAprobar() && can('lstQuote', 'MODIFICAR')"
+          class="ie-btn ie-btn--primario"
+          prepend-icon="mdi-send-outline"
+          @click="abrirSeleccionDeQuoteAAprobar()"
+        >
+          Enviar a Operaciones / Tráfico
+        </v-btn>
+        <v-btn
+          v-if="pricingStore.aprobadoflag && can('lstQuote', 'MODIFICAR')"
+          class="ie-btn ie-btn--primario"
+          prepend-icon="mdi-eye-outline"
+          @click="abrirInstructivoAprobado()"
+        >
+          Ver Instructivo
+        </v-btn>
+        <v-btn
+          v-if="pricingStore.aprobadoflag"
+          class="ie-btn ie-btn--borde"
+          prepend-icon="mdi-credit-card-outline"
+          @click="dialogPagoProveedores = true"
+        >
+          Pago a Proveedores
+        </v-btn>
+        <v-btn
+          v-if="pricingStore.aprobadoflag && pricingStore.listInstructivo[0]!.code_house && can('lstQuote', 'MODIFICAR')"
+          class="ie-btn ie-btn--peligro"
+          prepend-icon="mdi-undo-variant"
+          @click="reversar()"
+        >
+          Reversar Aprobación
+        </v-btn>
+        <v-btn
+          v-if="can('lstQuote', 'EXPORTAR')"
+          class="ie-btn ie-btn--suave"
+          prepend-icon="mdi-printer-outline"
+          @click="imprimir()"
+        >
+          Imprimir
+        </v-btn>
+      </div>
       <QuoteInTrafficNotice
         v-if="pendingTrafficFile"
         :file="pendingTrafficFile"
       />
-      <center>
-        <h3>
-          INSTRUCTIVO COMPRA
-          {{ pricingStore.listInstructivo[0]!.expediente }} - N°{{
-            nroPropuestaActual
-          }}
-        </h3>
-
-        <h3 class="mb-1 ml-1">
-          {{ approvalState }}
-          |
-          <v-btn
-            v-if="pricingStore.listInstructivo[0]!.code_master"
-            color="info"
-            style="color: black"
-            @click="irAControlDeGastos"
-          >
-            Exp. Master:
-            {{
-              pricingStore.listInstructivo[0]!.code_master
-                ? pricingStore.listInstructivo[0]!.code_master
-                : "--"
-            }}
-            | Exp. House:
-            {{
-              pricingStore.listInstructivo[0]!.code_house
-                ? pricingStore.listInstructivo[0]!.code_house
-                : "--"
-            }}
-            <v-icon class="mx-5">
-              mdi-cash-fast
-            </v-icon>
-          </v-btn>
-        </h3>
-        <h4 class="mb-1 ml-1">
-          {{ pricingStore.listInstructivo[0]!.sentido }} -
-          {{ pricingStore.listInstructivo[0]!.carga }} -
-          {{ pricingStore.listInstructivo[0]!.incoterms }}
-        </h4>
-      </center>
-    </v-col>
-    <v-row>
-      <v-col
-        cols="12"
-        md="4"
-        lg="4"
-        xl="4"
+      <div
+        v-if="(pricingStore.opcionCostos || []).filter((v) => !!v.selected).length > 1"
+        class="ie-paginas"
       >
-        <v-col cols="12">
-          <v-card
-            class="pa-1"
-            elevation="5"
-          >
-            <h4 class="mb-5 ml-1">
-              DATOS DEL CLIENTE
-            </h4>
-            <v-text-field
-              class="my-1"
-              readonly
-              v-model="pricingStore.datosPrincipales.nombre"
-              label="NOMBRE:"
-              density="compact"
-            />
-            <v-text-field
-              class="my-1"
-              readonly
-              v-model="pricingStore.listInstructivo[0]!.direccion"
-              label="DIRECCIÓN:"
-              density="compact"
-            />
-            <v-text-field
-              class="my-1"
-              readonly
-              v-model="pricingStore.datosPrincipales.telefono"
-              label="CONTACTO:"
-              density="compact"
-            />
+        <span>Opciones aprobables:</span>
+        <v-pagination
+          v-model="page"
+          :length="(pricingStore.opcionCostos || []).filter((v) => !!v.selected).length"
+          density="comfortable"
+          rounded
+        />
+      </div>
 
-            <v-text-field
-              class="my-1"
-              readonly
-              v-model="pricingStore.vendedor"
-              label="VENDEDOR:"
-              density="compact"
-            />
-          </v-card>
-        </v-col>
-        <v-col cols="12">
-          <v-card
-            class="pa-1"
-            elevation="5"
-          >
-            <h4 class="mb-1 ml-1">
-              SERVICIOS A REALIZAR
-            </h4>
-            <v-table density="compact">
-              <tbody>
-                <tr
-                  v-for="(servicio, i) in pricingStore
-                    .listServiciosInstructivo"
-                  :key="i"
-                >
-                  <td>{{ servicio.name }}</td>
-                  <td>{{ servicio.status }}</td>
-                </tr>
-              </tbody>
-            </v-table>
-          </v-card>
-        </v-col>
-        <v-col cols="12">
-          <v-card
-            class="pa-1"
-            elevation="5"
-          >
-            <h4 class="mb-5 ml-1">
-              DATOS DE MOVIMIENTO DE MERCANCIA
-            </h4>
-            <v-text-field
-              class="my-1"
-              density="compact"
-              label="NOMBRE DEL PROVEEDOR:"
-              v-model="pricingStore.listInstructivo[0]!.proveedor"
-              required
-            />
-            <v-text-field
-              class="my-1"
-              density="compact"
-              readonly
-              v-model="pricingStore.listInstructivo[0]!.direccionorigen"
-              label="DIRECCION ORIGEN:"
-              v-if="pricingStore.listInstructivo[0]!.icotems == 'SXWORK'"
-            />
-            <v-text-field
-              class="my-1"
-              density="compact"
-              readonly
-              v-model="pricingStore.listInstructivo[0]!.origen"
-              label="POL:"
-            />
-            <v-text-field
-              class="my-1"
-              density="compact"
-              readonly
-              v-model="pricingStore.listInstructivo[0]!.destino"
-              label="POD:"
-            />
-            <v-text-field
-              class="my-1"
-              density="compact"
-              v-model="pricingStore.listInstructivo[0]!.fiscal"
-              required
-              label="NOMBRE FISCAL"
-            />
-            <v-text-field
-              class="my-1"
-              density="compact"
-              readonly
-              v-model="pricingStore.listInstructivo[0]!.ruc"
-              label="RUC:"
-            />
-          </v-card>
-        </v-col>
-        <v-col cols="12">
-          <v-card
-            class="pa-1"
-            elevation="5"
-          >
-            <h4 class="mb-5 ml-1">
-              NOTAS ESPECIALES:
-              <v-btn
-                variant="text"
-                color="success"
-                v-if="can('lstQuote', 'MODIFICAR')"
-                @click="dialog = !dialog"
-                icon
+      <!-- 01 DATOS DEL EMBARQUE -->
+      <section class="ie-sec">
+        <div class="ie-sec__head">
+          <span class="ie-sec__num">01.</span> Datos del Embarque
+        </div>
+        <div class="ie-datos">
+          <div class="ie-dato ie-dato--cliente">
+            <span class="ie-avatar"><v-icon size="30">mdi-account-outline</v-icon></span>
+            <div>
+              <div class="ie-dato__label">
+                Cliente:
+              </div>
+              <div class="ie-dato__cliente">
+                {{ pricingStore.datosPrincipales.nombre }}
+              </div>
+              <div
+                v-if="pricingStore.datosPrincipales.telefono"
+                class="ie-dato__tel"
               >
-                <v-icon>mdi-plus</v-icon>
-              </v-btn>
-            </h4>
-            <v-table
-              density="compact"
-              border
-            >
-              <tbody>
-                <tr
-                  v-for="(nota, i) in pricingStore.listInstructivo[0]!
-                    .notas as { description?: string }[]"
-                  :key="i"
-                >
-                  <td>{{ nota.description }}</td>
-                </tr>
-              </tbody>
-            </v-table>
-          </v-card>
-        </v-col>
-        <v-col cols="12" />
-      </v-col>
-
-      <v-col
-        cols="12"
-        md="8"
-        lg="8"
-        xl="8"
-      >
-        <v-row>
-          <v-col cols="12">
-            <v-card
-              class="pa-1"
-              elevation="5"
-            >
-              <h4 class="mb-1 ml-1">
-                INGRESOS
-              </h4>
-              <v-table density="compact">
-                <thead>
-                  <tr>
-                    <th class="header align-right" />
-                    <th class="header align-left">
-                      DESCRIPCIÓN
-                    </th>
-                    <th class="header align-right" />
-                    <th class="header align-right">
-                      TOTAL
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr
-                    v-for="(venta, index) in ingresosInstructivoActual"
-                    :key="index"
-                    :class="[
-                      venta.descripcion === 'TOTAL'
-                        ? 'totalClass'
-                        : venta.descripcion === 'SubTotal'
-                          ? 'subTotalClass'
-                          : '',
-                      venta.service === 'TOTAL'
-                        ? 'totalClass'
-                        : venta.service === 'SubTotal'
-                          ? 'subTotalClass'
-                          : '',
-                    ]"
-                  >
-                    <td>
-                      {{ venta.descripcion }}
-                    </td>
-                    <td>
-                      {{ venta.service }}
-                    </td>
-                    <td class="align-right">
-                      {{ venta.igv }}
-                    </td>
-                    <td class="align-right">
-                      {{ venta.total }}
-                    </td>
-                  </tr>
-                </tbody>
-              </v-table>
-            </v-card>
-          </v-col>
-
-          <v-col cols="12">
-            <v-card
-              class="pa-1"
-              elevation="5"
-            >
-              <h4 class="mb-1 ml-1">
-                COSTOS:
-              </h4>
-
-              <v-table density="compact">
-                <thead>
-                  <tr>
-                    <th class="header" />
-                    <th class="header align-left">
-                      DESCRIPCIÓN
-                    </th>
-                    <th class="header align-right">
-                      TOTAL
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr
-                    v-for="(costo, index) in costosInstructivoActual"
-                    :key="index"
-                    :class="[
-                      costo.proveedor === 'TOTAL'
-                        ? 'totalClass'
-                        : costo.proveedor === 'SubTotal'
-                          ? 'subTotalClass'
-                          : '',
-                      costo.service === 'TOTAL'
-                        ? 'totalClass'
-                        : costo.service === 'SubTotal'
-                          ? 'subTotalClass'
-                          : '',
-                    ]"
-                  >
-                    <td>
-                      {{ costo.proveedor }}
-                    </td>
-                    <td>
-                      {{ costo.service }}
-                    </td>
-                    <td class="align-right">
-                      {{ costo.total }}
-                    </td>
-                  </tr>
-                </tbody>
-              </v-table>
-            </v-card>
-          </v-col>
-
-          <v-col
-            cols="12"
-            v-if="(pricingStore.listImpuestosInstructivo || []).length > 0"
+                <v-icon size="16">
+                  mdi-phone-outline
+                </v-icon>
+                <TelefonoVista
+                  :telefono="String(pricingStore.datosPrincipales.telefono)"
+                  :pais-entidad="paisCliente"
+                />
+              </div>
+            </div>
+          </div>
+          <div
+            v-for="dato in datosEmbarque"
+            :key="dato.label"
+            class="ie-dato"
           >
-            <v-card
-              class="pa-1"
-              elevation="5"
+            <v-icon
+              size="30"
+              color="#1f4f99"
             >
-              <h4 class="mb-1 ml-1">
-                IMPUESTOS
-              </h4>
+              {{ dato.icono }}
+            </v-icon>
+            <div>
+              <div class="ie-dato__label">
+                {{ dato.label }}:
+              </div>
+              <div class="ie-dato__valor">
+                {{ dato.valor }}
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="ie-extra">
+          <span v-if="pricingStore.vendedor"><b>Vendedor:</b> {{ pricingStore.vendedor }}</span>
+          <span v-if="pricingStore.listInstructivo[0]!.proveedor"><b>Proveedor:</b> {{ pricingStore.listInstructivo[0]!.proveedor }}</span>
+          <span v-if="pricingStore.listInstructivo[0]!.fiscal"><b>Nombre fiscal:</b> {{ pricingStore.listInstructivo[0]!.fiscal }}</span>
+          <span v-if="pricingStore.listInstructivo[0]!.ruc"><b>RUC:</b> {{ pricingStore.listInstructivo[0]!.ruc }}</span>
+          <span v-if="pricingStore.listInstructivo[0]!.direccion"><b>Dirección:</b> {{ pricingStore.listInstructivo[0]!.direccion }}</span>
+          <span v-if="pricingStore.listInstructivo[0]!.icotems == 'SXWORK' && pricingStore.listInstructivo[0]!.direccionorigen"><b>Dirección origen:</b> {{ pricingStore.listInstructivo[0]!.direccionorigen }}</span>
+        </div>
+      </section>
 
-              <v-table density="compact">
-                <thead>
-                  <tr>
-                    <th class="header align-left">
-                      DESCRIPCIÓN
-                    </th>
+      <div class="ie-dos">
+        <!-- 02 SERVICIOS -->
+        <section class="ie-sec ie-sec--celeste">
+          <div class="ie-sec__head">
+            <span class="ie-sec__num">02.</span> Servicios a Realizar
+          </div>
+          <div class="ie-lista">
+            <div
+              v-for="(servicio, i) in serviciosVista"
+              :key="i"
+              class="ie-lista__fila"
+            >
+              <v-icon
+                size="22"
+                color="#1f4f99"
+              >
+                {{ servicio.icono }}
+              </v-icon>
+              <span class="ie-lista__nombre">{{ servicio.nombre }}</span>
+              <span
+                class="ie-pill"
+                :class="servicio.si ? 'ie-pill--si' : 'ie-pill--no'"
+              >{{ servicio.si ? "Sí" : "No" }}</span>
+            </div>
+          </div>
+        </section>
 
-                    <th class="header align-left">
-                      PORCENTAJE
-                    </th>
-                    <th class="header align-right">
-                      TOTAL
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr
-                    v-for="(costo, index) in impuestosInstructivoActual"
-                    :key="index"
-                    :class="[
-                      costo.name === 'TOTAL'
-                        ? 'totalClass'
-                        : costo.name === 'SubTotal'
-                          ? 'subTotalClass'
-                          : '',
-                    ]"
-                  >
-                    <td>
-                      {{ costo.name }}
-                    </td>
-                    <td>
-                      {{ costo.percentage }}
-                    </td>
+        <!-- 03 DETALLES IMPORTANTES -->
+        <section class="ie-sec ie-sec--ambar">
+          <div class="ie-sec__head">
+            <span class="ie-sec__num">03.</span> Detalles Importantes
+          </div>
+          <div class="ie-lista">
+            <div
+              v-for="detalle in detallesImportantes"
+              :key="detalle.label"
+              class="ie-lista__fila"
+            >
+              <v-icon
+                size="22"
+                :color="detalle.alerta ? '#d97706' : '#1f4f99'"
+              >
+                {{ detalle.icono }}
+              </v-icon>
+              <span class="ie-lista__nombre">{{ detalle.label }}:</span>
+              <v-btn
+                v-if="detalle.archivo"
+                size="small"
+                variant="tonal"
+                color="primary"
+                prepend-icon="mdi-eye-outline"
+                class="ie-btn-mini"
+                @click="abrirArchivo(detalle.archivo.ruta, detalle.archivo.name)"
+              >
+                Ver archivo
+              </v-btn>
+              <span
+                v-else
+                class="ie-pill"
+                :class="detalle.clase"
+              >{{ detalle.valor }}</span>
+            </div>
+            <div
+              v-if="!detallesImportantes.length"
+              class="ie-lista__vacio"
+            >
+              Sin detalles especiales en esta cotización.
+            </div>
+          </div>
+          <div class="ie-aviso">
+            <v-icon size="18">
+              mdi-information-outline
+            </v-icon>
+            Partida arancelaria y captura de Aduana solo aparecen cuando exonera el Ad Valorem.
+          </div>
+        </section>
+      </div>
 
-                    <td class="align-right">
-                      {{ costo.valor }}
-                    </td>
-                  </tr>
-                </tbody>
-              </v-table>
-            </v-card>
-          </v-col>
-        </v-row>
-      </v-col>
-    </v-row>
+      <!-- 04 RESUMEN FINANCIERO -->
+      <section class="ie-sec">
+        <div class="ie-sec__head">
+          <span class="ie-sec__num">04.</span> Resumen Financiero
+        </div>
+        <div class="ie-sec__body">
+          <ResumenFinancieroInstructivo :nro-propuesta="nroPropuestaActual" />
+        </div>
+      </section>
+
+      <!-- 05 NOTAS ESPECIALES -->
+      <section class="ie-sec ie-sec--gris">
+        <div class="ie-sec__head">
+          <span class="ie-sec__num">05.</span> Notas Especiales
+          <v-spacer />
+          <v-btn
+            v-if="can('lstQuote', 'MODIFICAR')"
+            variant="flat"
+            prepend-icon="mdi-plus-circle-outline"
+            class="ie-btn-mini ie-btn-nota"
+            @click="dialog = !dialog"
+          >
+            Agregar nota
+          </v-btn>
+        </div>
+        <div class="ie-lista">
+          <div
+            v-for="(nota, i) in (pricingStore.listInstructivo[0]!.notas as { description?: string }[] | undefined) ?? []"
+            :key="i"
+            class="ie-lista__fila"
+          >
+            <v-icon
+              size="20"
+              color="#5b6577"
+            >
+              mdi-note-text-outline
+            </v-icon>
+            <span class="ie-lista__nombre">{{ nota.description }}</span>
+          </div>
+          <div
+            v-if="!((pricingStore.listInstructivo[0]!.notas as unknown[] | undefined) ?? []).length"
+            class="ie-lista__vacio"
+          >
+            Sin notas especiales.
+          </div>
+        </div>
+      </section>
+    </div>
     <v-dialog
       v-model="dialog"
       max-width="600px"
@@ -1451,7 +1421,7 @@ function getProveedor(element: OpcionCosto) {
               mdi-file-document-outline
             </v-icon>
             <v-toolbar-title class="ins-toolbar__title ml-0">
-              Instructivo de Pricing a {{ instructivoDestino === "TRAFFIC" ? "Tráfico" : "Operaciones" }}
+              {{ modoVista ? "Instructivo de Embarque" : `Instructivo de Pricing a ${instructivoDestino === "TRAFFIC" ? "Tráfico" : "Operaciones"}` }}
             </v-toolbar-title>
             <v-spacer />
             <v-btn
@@ -1474,7 +1444,7 @@ function getProveedor(element: OpcionCosto) {
             <v-btn
               variant="outlined"
               class="mx-1 ins-toolbar__btn"
-              v-if="verPrevisualizacion"
+              v-if="verPrevisualizacion && !modoVista"
               @click="verDatosPreview = !verDatosPreview"
             >
               <v-icon
@@ -1496,7 +1466,7 @@ function getProveedor(element: OpcionCosto) {
             <v-btn
               variant="outlined"
               class="mx-1 ins-toolbar__btn"
-              v-if="verDatosPreview"
+              v-if="verDatosPreview && !modoVista"
               @click="verPrevisualizacion = !verPrevisualizacion"
             >
               <v-icon
@@ -1542,8 +1512,9 @@ function getProveedor(element: OpcionCosto) {
                   @continuar="abrirModalAprobar"
                   :aprobadoflag="pricingStore.aprobadoflag && !sendingInstructivo"
                   :destino="instructivoDestino"
-                  :ver-previsualizacion="verPrevisualizacion"
+                  :ver-previsualizacion="modoVista || verPrevisualizacion"
                   :ver-datos-preview="verDatosPreview"
+                  :solo-vista="modoVista"
                   @cerrar-dialogo="cerrarDialogoSequenceInstructivo"
                 />
               </v-col>
@@ -1552,6 +1523,22 @@ function getProveedor(element: OpcionCosto) {
         </v-card-text>
       </v-card>
     </v-dialog>
+    <PagoProveedoresDialog
+      ref="pagoProveedoresRef"
+      v-model="dialogPagoProveedores"
+      :quote-id="route.params.id as string"
+      :id-master="pricingStore.id_master"
+      :puede-editar="can('lstQuote', 'MODIFICAR')"
+      :puede-ingresar="can('lstQuote', 'MODIFICAR')"
+      @nuevo-pago="abrirNuevoPago"
+    />
+    <NuevoPagoProveedorDialog
+      ref="nuevoPagoRef"
+      v-model="dialogNuevoPago"
+      :quote-id="route.params.id as string"
+      :guardando="registrandoNuevoPago"
+      @registrar="registrarNuevoPago"
+    />
     <v-dialog
       v-model="dialogCorrelativos"
       max-width="900px"
@@ -2233,6 +2220,288 @@ function getProveedor(element: OpcionCosto) {
   .confirmacion-acciones .v-btn {
     padding: 0 10px;
     font-size: 11px;
+  }
+}
+.ie {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ie-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 14px 18px;
+  background: #ffffff;
+  border: 1px solid #e3e8f0;
+  border-radius: 14px;
+}
+.ie-head__sep {
+  width: 2px;
+  height: 30px;
+  background: #b9cbe8;
+}
+.ie-head__title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: #12306b;
+}
+.ie-estado {
+  padding: 4px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 999px;
+}
+.ie-estado--ok {
+  color: #1b5e20;
+  background: #e3f4e4;
+}
+.ie-estado--pend {
+  color: #9a5b00;
+  background: #fff3df;
+}
+.ie-sub {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-weight: 600;
+  color: #3b4559;
+}
+.ie-sub__exp-btn,
+.ie-btn,
+.ie-btn-mini {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-weight: 600 !important;
+}
+/* sobre la cabecera gris: blanco sólido para que se note */
+.ie-btn-nota {
+  color: #12306b !important;
+  background: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(18, 48, 107, 0.25) !important;
+}
+.ie-btn-nota:hover {
+  background: #eaf2ff !important;
+}
+.ie-acciones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+.ie-btn {
+  height: 46px !important;
+  font-size: 16px !important;
+  border-radius: 10px !important;
+}
+.ie-btn--primario {
+  color: #ffffff !important;
+  background: linear-gradient(180deg, #3d8ef0, #1f63c8) !important;
+}
+.ie-btn--borde {
+  color: #12306b !important;
+  background: #ffffff !important;
+  border: 1.5px solid #5b8fdc !important;
+}
+.ie-btn--peligro {
+  color: #d32f2f !important;
+  background: #fff5f5 !important;
+  border: 1.5px solid #f2a7a7 !important;
+}
+.ie-btn--suave {
+  color: #1f2a44 !important;
+  background: #eef2f8 !important;
+}
+.ie-paginas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-weight: 600;
+  color: #3b4559;
+}
+.ie-sec {
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid #c9daf3;
+  border-radius: 14px;
+}
+.ie-sec__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  font-size: 20px;
+  font-weight: 700;
+  color: #ffffff;
+  background: linear-gradient(90deg, #4f7fcf, #7aa3e0);
+}
+.ie-sec--celeste .ie-sec__head {
+  background: linear-gradient(90deg, #4f95c9, #86bde3);
+}
+.ie-sec--ambar {
+  border-color: #f1d9a6;
+}
+.ie-sec--ambar .ie-sec__head {
+  color: #6b4400;
+  background: linear-gradient(90deg, #f7d58c, #fbe7bd);
+}
+.ie-sec--gris .ie-sec__head {
+  background: linear-gradient(90deg, #6b7a93, #98a6bd);
+}
+.ie-sec__num {
+  padding: 0 10px;
+  font-size: 17px;
+  color: #12306b;
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+}
+.ie-sec__body {
+  padding: 14px 16px;
+}
+.ie-datos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  padding: 12px 8px;
+}
+.ie-dato {
+  display: flex;
+  align-items: center;
+  flex: 1 1 150px;
+  gap: 10px;
+  padding: 6px 14px;
+  border-right: 1px solid #e3e8f0;
+}
+.ie-dato:last-child {
+  border-right: 0;
+}
+.ie-dato--cliente {
+  flex: 1.6 1 240px;
+}
+.ie-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  color: #1f4f99;
+  background: #eaf2ff;
+  border-radius: 50%;
+}
+.ie-dato__label {
+  font-size: 12px;
+  color: #5b6577;
+}
+.ie-dato__cliente {
+  font-size: 20px;
+  font-weight: 800;
+  color: #12306b;
+}
+.ie-dato__tel {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: 13px;
+  color: #1f2a44;
+}
+.ie-dato__valor {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 4px 10px;
+  font-weight: 700;
+  color: #12306b;
+  background: #eef2f8;
+  border-radius: 8px;
+}
+.ie-extra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  padding: 8px 18px 12px;
+  font-size: 13px;
+  color: #3b4559;
+  border-top: 1px dashed #e3e8f0;
+}
+.ie-dos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 14px;
+}
+.ie-lista {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 16px 10px;
+}
+.ie-lista__fila {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  border-bottom: 1px solid #eef1f6;
+}
+.ie-lista__fila:last-child {
+  border-bottom: 0;
+}
+.ie-lista__nombre {
+  flex: 1;
+  font-weight: 600;
+  color: #1f2a44;
+}
+.ie-lista__vacio {
+  padding: 12px 0;
+  color: #5b6577;
+}
+.ie-pill {
+  min-width: 64px;
+  padding: 3px 12px;
+  font-weight: 700;
+  text-align: center;
+  border-radius: 8px;
+}
+.ie-pill--si {
+  color: #1b5e20;
+  background: #e3f4e4;
+}
+.ie-pill--no {
+  color: #3b4559;
+  background: #e8ecf2;
+}
+.ie-pill--dato {
+  min-width: 120px;
+  color: #12306b;
+  background: #eef2f8;
+}
+.ie-aviso {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 12px 12px;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: #6b4400;
+  background: #fff6e0;
+  border-radius: 8px;
+}
+@media (max-width: 700px) {
+  .ie-head__title {
+    font-size: 20px;
+  }
+  .ie-dato {
+    flex: 1 1 45%;
+    border-right: 0;
+    border-bottom: 1px solid #eef1f6;
+  }
+  .ie-dato--cliente {
+    flex: 1 1 100%;
   }
 }
 </style>

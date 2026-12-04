@@ -4,7 +4,13 @@ import ExpedienteVarios from "@/components/folderRequests/ExpedienteVarios.vue";
 import SolicitudOrigenNota from "@/components/comun/SolicitudOrigenNota.vue";
 // Vista móvil de solicitudes de pago: grupos por estado (se pliegan) y tarjetas que se despliegan.
 // La usan Control de Gastos > Pagos Pendientes y Bancos > Solicitudes de Pago (cada pestaña).
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
+import { useSolicitudesMasterStore } from "@/stores/solicitudesMaster";
+import { usePermissions } from "@/composables/usePermissions";
+import { filasPorSoporte } from "@/composables/useSolicitudCobro";
+import ConfirmarCobroDialog from "./ConfirmarCobroDialog.vue";
+import type { SolicitudConfirmar } from "./ConfirmarCobroDialog.vue";
+import SolicitudCobroVerDialog from "./SolicitudCobroVerDialog.vue";
 import Swal from "sweetalert2";
 import { tienePerfilRevision } from "@/composables/useRevisionSolicitudPago";
 import type { AreaRevision } from "@/composables/useRevisionSolicitudPago";
@@ -14,12 +20,15 @@ import { notifySuccess } from "@/utils/request";
 import { operacionBanco, usuarioCorto } from "@/utils/solicitudVista";
 import { descargarArchivo } from "@/utils/descargarArchivo";
 import type { ClientePagoEstado } from "@/types/billingEntries";
+import type { ArchivosInstructivoSolicitud } from "@/composables/usePagoProveedorInstructivo";
 
 export interface SolicitudPagoMovilItem extends SolicitudPagoAccion {
   expediente: string;
   codigo_estado: string;
   estado: string;
+  id_master?: number | null;
   banco: string | null;
+  beneficiario?: string | null;
   tipopago: string | null;
   fechasolicitud: string;
   usuario_solicitud: string | null;
@@ -42,6 +51,8 @@ export interface SolicitudPagoMovilItem extends SolicitudPagoAccion {
   total_op?: number | string | null;
   /** tiene el detalle del pago al proveedor del instructivo de Pricing (6.3) */
   pago_instructivoflag?: boolean | null;
+  // del instructivo (6.3): N.° de factura comercial, captura de datos bancarios y factura del proveedor
+  instructivo?: ArchivosInstructivoSolicitud | null;
   /** fecha de la salida en Bancos y su N° de operación */
   fecha_pago_banco?: string | null;
   numerooperacion_pago?: string | null;
@@ -79,7 +90,16 @@ const emit = defineEmits<{
   "eliminar-soporte": [s: SolicitudPagoMovilItem];
   ver: [s: SolicitudPagoMovilItem];
   "ver-pago-instructivo": [s: SolicitudPagoMovilItem];
+  // "Captura de los datos bancarios": solo esa sección del pago al proveedor
+"ver-datos-bancarios": [s: SolicitudPagoMovilItem];
 }>();
+
+// "Captura de los datos bancarios": abre el archivo directo; sin archivo, la sección de datos bancarios
+function verCapturaDatos(s: SolicitudPagoMovilItem) {
+  const captura = s.instructivo?.captura;
+  if (captura) abrirArchivo(captura.ruta, captura.name);
+  else emit("ver-datos-bancarios", s);
+}
 
 const ESTADOS = [
   { codigo: "LISTO", titulo: "Listo para transferir", icono: "mdi-check-circle" },
@@ -107,6 +127,8 @@ const grupos = computed(() =>
 const iconoEstado = (codigo: string) => ESTADOS.find((e) => e.codigo === codigo)?.icono ?? "mdi-circle-outline";
 // en el listado de solicitudes va solo el nombre (sin el id del proveedor)
 const etiquetaProveedor = (s: SolicitudPagoMovilItem) => s.proveedor;
+// beneficiario de la cuenta de la solicitud o, si no tiene, el del instructivo (6.3)
+const beneficiarioDe = (s: SolicitudPagoMovilItem) => s.beneficiario?.trim() || s.instructivo?.beneficiario || "";
 const cuentaOCodigo = (s: SolicitudPagoMovilItem) => (s.codigo_tipopago === "02" ? s.codigopago || "" : s.nrocuenta || "");
 const eliminada = (s: SolicitudPagoMovilItem) => s.codigo_estado === "ELIMINADA" || !!s.fecha_anulado;
 const formatoMonto = (v: number | string) =>
@@ -176,6 +198,52 @@ async function copiar(texto: string | null) {
 // celular: el soporte se ve en un modal (imagen o visor PDF); en la web, otra pestaña
 function abrir(url: string | null | undefined) {
   abrirArchivo(url);
+}
+
+// ---------- Pago del cliente (solicitudes de cobro del expediente) ----------
+// "Ver Pago del Cliente" y "Confirmar Ingresos" funcionan igual que en Ingresos pendientes por confirmar
+const solicitudesMaster = useSolicitudesMasterStore();
+const { can } = usePermissions();
+const puedeConfirmarCobro = computed(() => can("ingresosPendientesConfirmar", "MODIFICAR") || can("listControlGastos", "MODIFICAR"));
+const mastersCobro = computed(() =>
+  [...new Set(props.items.filter((s) => s.pago_instructivoflag && !s.multiexpedienteflag && Number(s.id_master) > 0).map((s) => Number(s.id_master)))].join(","));
+watch(mastersCobro, (ids) => {
+  ids.split(",").filter(Boolean).forEach((id) => void solicitudesMaster.asegurarCobros(Number(id)));
+}, { immediate: true });
+// solo las solicitudes que vienen del instructivo (pago al proveedor de Pricing) muestran el pago del cliente
+const cobrosDe = (s: SolicitudPagoMovilItem) =>
+  !s.pago_instructivoflag || s.multiexpedienteflag || !s.id_master
+    ? []
+    : (solicitudesMaster.cobros[Number(s.id_master)] ?? []).filter((c) => !["ELIMINADA", "RECHAZADA", "BORRADOR"].includes(c.codigo_estado));
+// la solicitud de cobro a mostrar: la pendiente por confirmar primero, luego la que tiene voucher
+const cobroDe = (s: SolicitudPagoMovilItem) => {
+  const lista = cobrosDe(s);
+  return lista.find((c) => c.codigo_estado === "LISTO") ?? lista.find((c) => c.voucher_path) ?? lista[0];
+};
+// el pago (soporte) pendiente por confirmar, como la fila de Ingresos pendientes por confirmar
+const pagoPorConfirmar = (s: SolicitudPagoMovilItem) =>
+  filasPorSoporte(cobrosDe(s)).find((f) => f.codigo_estado === "LISTO" && !f.soporte_confirmacion_path);
+
+const dialogPagoCliente = ref(false);
+const codigoPagoCliente = ref<string | null>(null);
+function verPagoCliente(s: SolicitudPagoMovilItem) {
+  const cobro = cobroDe(s);
+  if (!cobro) return;
+  codigoPagoCliente.value = cobro.codigo;
+  dialogPagoCliente.value = true;
+}
+const dialogConfirmarCobro = ref(false);
+const cobroConfirmar = ref<SolicitudConfirmar | null>(null);
+const masterConfirmar = ref<number | null>(null);
+function confirmarIngreso(s: SolicitudPagoMovilItem) {
+  const fila = pagoPorConfirmar(s);
+  if (!fila) return;
+  cobroConfirmar.value = fila;
+  masterConfirmar.value = Number(s.id_master);
+  dialogConfirmarCobro.value = true;
+}
+function cobroConfirmado() {
+  if (masterConfirmar.value) void solicitudesMaster.cargarCobros(masterConfirmar.value);
 }
 </script>
 
@@ -261,7 +329,7 @@ function abrir(url: string | null | undefined) {
                   class="mov__montos"
                 >
                   <div>
-                    <span class="mov__montolabel"><v-icon size="16">mdi-tag-outline</v-icon> Pricing ({{ s.moneda || "USD" }})</span>
+                    <span class="mov__montolabel"><v-icon size="16">mdi-tag-outline</v-icon> Pricing (USD)</span>
                     <b>{{ formatoMonto(s.total_pr ?? 0) }}</b>
                   </div>
                   <div>
@@ -347,10 +415,57 @@ function abrir(url: string | null | undefined) {
                       mdi-database
                     </v-icon>
                     <span class="mov__xmontoval">{{ formatoMonto(s.monto) }} {{ s.moneda || "USD" }}</span>
+                    <!-- el monto que se paga, para pegarlo en el banco -->
+                    <v-btn
+                      icon
+                      variant="tonal"
+                      size="small"
+                      color="primary"
+                      class="mov__xmontocopy"
+                      title="Copiar monto"
+                      aria-label="Copiar monto"
+                      data-modo-ver="permitido"
+                      @click="copiar(Number(s.monto || 0).toFixed(2))"
+                    >
+                      <v-icon size="18">
+                        mdi-content-copy
+                      </v-icon>
+                    </v-btn>
                   </div>
 
+                  <!-- pago del cliente: mismos botones que Ingresos pendientes por confirmar -->
                   <div
-                    v-if="s.cliente_pago"
+                    v-if="cobroDe(s)"
+                    class="mov__clibtns"
+                  >
+                    <button
+                      type="button"
+                      class="mov__clibtn mov__clibtn--ver"
+                      data-modo-ver="permitido"
+                      @click="verPagoCliente(s)"
+                    >
+                      <v-icon size="30">
+                        mdi-cash-sync
+                      </v-icon>
+                      <span class="mov__clibtnsep" />
+                      <span>Ver Pago del Cliente</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="mov__clibtn mov__clibtn--ok"
+                      :disabled="!pagoPorConfirmar(s) || !puedeConfirmarCobro"
+                      :title="pagoPorConfirmar(s) ? 'Confirmar el ingreso del pago del cliente' : 'No hay pagos del cliente pendientes por confirmar'"
+                      @click="confirmarIngreso(s)"
+                    >
+                      <v-icon size="30">
+                        mdi-check-circle
+                      </v-icon>
+                      <span class="mov__clibtnsep" />
+                      <span>Confirmar Ingresos</span>
+                    </button>
+                  </div>
+                  <div
+                    v-else-if="s.cliente_pago"
                     class="mov__xcenter"
                   >
                     <span
@@ -407,20 +522,69 @@ function abrir(url: string | null | undefined) {
                     </v-btn>
                   </div>
 
+                  <!-- datos para pagar: Método de pago, Banco, SWIFT (del instructivo), Beneficiario, Cuenta, N.° de Factura Comercial -->
                   <div class="mov__detail">
                     <dl>
-                      <dt>
-                        <v-icon size="18">
-                          mdi-bank-outline
-                        </v-icon> Banco:
-                      </dt>
-                      <dd>{{ s.banco || "—" }}</dd>
                       <dt>
                         <v-icon size="18">
                           mdi-credit-card-outline
                         </v-icon> Método de pago:
                       </dt>
-                      <dd>{{ s.tipopago || "—" }}</dd>
+                      <dd class="mov__cuenta">
+                        <span>{{ s.tipopago || "—" }}</span>
+                      </dd>
+                      <dt>
+                        <v-icon size="18">
+                          mdi-bank-outline
+                        </v-icon> Banco:
+                      </dt>
+                      <dd class="mov__cuenta">
+                        <span>{{ s.banco || "—" }}</span>
+                      </dd>
+                      <template v-if="s.instructivo?.codigo_swift">
+                        <dt>
+                          <v-icon size="18">
+                            mdi-web
+                          </v-icon> SWIFT:
+                        </dt>
+                        <dd class="mov__cuenta">
+                          <span>{{ s.instructivo?.codigo_swift || "—" }}</span>
+                          <v-btn
+                            v-if="s.instructivo?.codigo_swift"
+                            icon
+                            variant="text"
+                            size="x-small"
+                            color="primary"
+                            title="Copiar"
+                            data-modo-ver="permitido"
+                            @click="copiar(s.instructivo?.codigo_swift)"
+                          >
+                            <v-icon>mdi-content-copy</v-icon>
+                          </v-btn>
+                        </dd>
+                      </template>
+                      <template v-if="beneficiarioDe(s)">
+                        <dt>
+                          <v-icon size="18">
+                            mdi-account-outline
+                          </v-icon> Beneficiario:
+                        </dt>
+                        <dd class="mov__cuenta">
+                          <span>{{ beneficiarioDe(s) || "—" }}</span>
+                          <v-btn
+                            v-if="beneficiarioDe(s)"
+                            icon
+                            variant="text"
+                            size="x-small"
+                            color="primary"
+                            title="Copiar"
+                            data-modo-ver="permitido"
+                            @click="copiar(beneficiarioDe(s))"
+                          >
+                            <v-icon>mdi-content-copy</v-icon>
+                          </v-btn>
+                        </dd>
+                      </template>
                       <dt>
                         <v-icon size="18">
                           mdi-wallet-outline
@@ -442,6 +606,28 @@ function abrir(url: string | null | undefined) {
                           <v-icon>mdi-content-copy</v-icon>
                         </v-btn>
                       </dd>
+                      <template v-if="s.instructivo?.nro_factura">
+                        <dt>
+                          <v-icon size="18">
+                            mdi-pound-box-outline
+                          </v-icon> N.° de Factura Comercial:
+                        </dt>
+                        <dd class="mov__cuenta">
+                          <span>{{ s.instructivo?.nro_factura || "—" }}</span>
+                          <v-btn
+                            v-if="s.instructivo?.nro_factura"
+                            icon
+                            variant="text"
+                            size="x-small"
+                            color="primary"
+                            title="Copiar"
+                            data-modo-ver="permitido"
+                            @click="copiar(s.instructivo?.nro_factura)"
+                          >
+                            <v-icon>mdi-content-copy</v-icon>
+                          </v-btn>
+                        </dd>
+                      </template>
                     </dl>
                   </div>
 
@@ -456,7 +642,8 @@ function abrir(url: string | null | undefined) {
                       mdi-database
                     </v-icon>
                     <span class="mov__xpricinglabel">Monto según Pricing:</span>
-                    <b>{{ formatoMonto(s.total_pr) }} {{ s.moneda || "USD" }}</b>
+                    <!-- Pricing siempre en dólares (la moneda cambia solo en Operaciones) -->
+                    <b>{{ formatoMonto(s.total_pr) }} USD</b>
                   </div>
 
                   <!-- seguimiento: etiqueta arriba y "fecha | usuario" debajo -->
@@ -710,11 +897,27 @@ function abrir(url: string | null | undefined) {
                       prepend-icon="mdi-bank-outline"
                       class="mov__captura"
                       data-modo-ver="permitido"
-                      @click="emit('ver-pago-instructivo', s)"
+                      @click="verCapturaDatos(s)"
                     >
                       Captura de los datos bancarios
                     </v-btn>
+                    <!-- Factura Comercial / Proforma que se subió en el 6.3: se abre directo -->
                     <v-btn
+                      v-if="s.instructivo?.factura"
+                      size="small"
+                      variant="tonal"
+                      color="success"
+                      rounded="pill"
+                      prepend-icon="mdi-file-document-outline"
+                      class="mov__captura"
+                      data-modo-ver="permitido"
+                      @click="abrirArchivo(s.instructivo.factura.ruta, s.instructivo.factura.name)"
+                    >
+                      Factura del proveedor
+                    </v-btn>
+                    <!-- la que viene del instructivo se ve con "Pago proveedor" (sin Ver solicitud) -->
+                    <v-btn
+                      v-if="!s.pago_instructivoflag"
                       size="small"
                       variant="flat"
                       color="primary"
@@ -733,10 +936,55 @@ function abrir(url: string | null | undefined) {
         </div>
       </v-expand-transition>
     </div>
+    <SolicitudCobroVerDialog
+      v-model="dialogPagoCliente"
+      :codigo="codigoPagoCliente"
+      solo-archivos
+    />
+    <ConfirmarCobroDialog
+      v-model="dialogConfirmarCobro"
+      :solicitud="cobroConfirmar"
+      @guardado="cobroConfirmado"
+    />
   </div>
 </template>
 
 <style scoped>
+/* pago del cliente: "Ver Pago del Cliente" (azul) y "Confirmar Ingresos" (verde) */
+.mov__clibtns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.mov__clibtn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  color: #fff;
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1.15;
+  text-align: left;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+}
+.mov__clibtn--ver {
+  background: linear-gradient(180deg, #1d6fe8, #0b4fc4);
+}
+.mov__clibtn--ok {
+  background: linear-gradient(180deg, #16a34a, #0d7f36);
+}
+.mov__clibtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.mov__clibtnsep {
+  align-self: stretch;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.55);
+}
 .mov {
   --sp-primary: #1e3a8a;
   --sp-accent: #1e5bd8;
@@ -1166,6 +1414,23 @@ function abrir(url: string | null | undefined) {
   margin: 0;
   font-weight: 600;
   word-break: break-word;
+}
+/* uno debajo del otro: la etiqueta arriba y el dato abajo (todo el ancho, copiar a la derecha),
+   con una línea entre cada dato (menos el último) */
+.mov__detail dl {
+  grid-template-columns: 1fr;
+  row-gap: 0;
+}
+.mov__detail dt {
+  padding: 8px 0 2px;
+}
+.mov__detail dd {
+  padding: 0 0 8px;
+  border-bottom: 1px solid #dfe6f2;
+  font-size: 0.95rem;
+}
+.mov__detail dd:last-of-type {
+  border-bottom: 0;
 }
 /* copiar: siempre a la derecha */
 .mov__cuenta {

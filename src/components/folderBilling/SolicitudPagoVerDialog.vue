@@ -44,7 +44,7 @@ function tipoArchivo(f: FacturaProveedorCargada): "pdf" | "imagen" | "otro" {
 
 // "Ver Proforma – 1909" | "Solicitud de Pago" (la solicitud siempre al final)
 function tituloPestana(f: FacturaProveedorCargada) {
-  const tipo = f.type_pago == 1 ? "Factura" : f.type_pago == 2 ? "Proforma" : "Archivo";
+  const tipo = f.type_pago == 1 ? "Factura" : f.type_pago == 2 ? "Proforma" : detalle.value?.administrativaflag ? "Documento" : "Archivo";
   return `${smAndDown.value ? "" : "Ver "}${tipo}${f.number ? ` – ${f.number}` : ""}`;
 }
 const pestanas = computed(() => [
@@ -59,6 +59,13 @@ const pestanas = computed(() => [
 const facturaActual = computed(() => facturas.value.find((f) => f.id === tab.value) ?? null);
 
 async function cargarFacturas(d: SolicitudPagoDetalle) {
+  // administrativa: el archivo adjunto de cada documento (Reporte de CxP Administrativas)
+  if (d.administrativaflag) {
+    facturas.value = (d.documentos ?? [])
+      .filter((doc) => doc.archivo)
+      .map((doc) => ({ id: doc.id_admininvoice, path: doc.archivo!, type: doc.tipo_archivo ?? undefined, number: doc.documento }));
+    return;
+  }
   const response = await request<FacturaProveedorCargada>({
     method: "get",
     url: import.meta.env.VITE_URL_MAIN + "list_invoice_path",
@@ -569,8 +576,68 @@ watch(
           </div>
         </section>
 
+        <!-- Reporte de CxP Administrativas: los documentos de la solicitud -->
+        <section v-if="detalle.administrativaflag">
+          <div class="pend__title">
+            <v-icon size="18">
+              mdi-file-document-multiple-outline
+            </v-icon>
+            Documentos administrativos
+          </div>
+          <div class="tabla">
+            <table>
+              <thead>
+                <tr>
+                  <th>Documento</th>
+                  <th class="center">
+                    Fecha
+                  </th>
+                  <th class="num">
+                    Monto inicial
+                  </th>
+                  <th class="num">
+                    Monto a pagar
+                  </th>
+                  <th>Comentario</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="d in detalle.documentos ?? []"
+                  :key="d.id_admininvoice"
+                >
+                  <td data-label="Documento">
+                    <b>{{ d.documento }}</b>
+                  </td>
+                  <td
+                    class="center"
+                    data-label="Fecha"
+                  >
+                    {{ d.fecha ? formatoFecha(d.fecha) : "—" }}
+                  </td>
+                  <td
+                    class="num"
+                    data-label="Monto inicial"
+                  >
+                    {{ d.moneda }} {{ formatoMonto(d.monto_inicial) }}
+                  </td>
+                  <td
+                    class="num"
+                    data-label="Monto a pagar"
+                  >
+                    <b>{{ d.moneda }} {{ formatoMonto(d.monto) }}</b>
+                  </td>
+                  <td data-label="Comentario">
+                    {{ d.comentario || "—" }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
         <!-- pagos del expediente -->
-        <section>
+        <section v-else>
           <div class="pend__title">
             <svg
               class="ico ico--sm"

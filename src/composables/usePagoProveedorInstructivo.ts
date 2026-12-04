@@ -220,6 +220,49 @@ export function detallePagoProveedor(datos: Record<string, unknown>, metodo?: st
   };
 }
 
+// "Captura de los datos bancarios": solo la sección de datos bancarios del proveedor (captura + transferencia)
+export function datosBancariosProveedor(datos: Record<string, unknown>): DetallePago {
+  const d = datos ?? {};
+  const captura = documento("Captura de los Datos Bancarios del Proveedor", "mdi-image-outline", d.capturaDatosBancarios);
+  const comprobante = documento("Comprobante / Datos de Transferencia", "mdi-swap-horizontal", d.comprobantePago);
+  const codigo = texto(d.metodoPagoCodigo);
+  // Alipay no tiene datos bancarios: sus datos de pago son el QR y los montos
+  if (codigo === CODIGO_METODO_PAGO.ALIPAY) {
+    return {
+      titulo: "Datos de pago Alipay / WeChat Pay",
+      subtitulo: "",
+      plataforma: null,
+      icono: "mdi-qrcode",
+      campos: [
+        documento("QR de pago (Alipay / WeChat Pay)", "mdi-qrcode", d.qrPagoProveedor),
+        { label: "Monto a transferir (CNY)", icon: "mdi-currency-cny", valor: montoTexto(d.montoCNY, "CNY") },
+        { label: "Equivalente en dólares (USD)", icon: "mdi-currency-usd", valor: montoTexto(d.montoUSD, "USD") },
+      ],
+    };
+  }
+  // la sección solo existe con transferencia (Alibaba / Made in China con transferencia y Transferencia Internacional)
+  const conTransferencia = ([
+    CODIGO_METODO_PAGO.ALIBABA_TRANSFERENCIA,
+    CODIGO_METODO_PAGO.MADE_IN_CHINA_TRANSFERENCIA,
+    CODIGO_METODO_PAGO.TRANSFERENCIA_INTERNACIONAL,
+  ] as string[]).includes(codigo);
+  if (!conTransferencia) {
+    return { titulo: "Datos de la Transferencia Internacional", subtitulo: "", plataforma: null, icono: "mdi-bank-outline", campos: [] };
+  }
+  return {
+    titulo: "Datos de la Transferencia Internacional",
+    subtitulo: "(datos bancarios del proveedor)",
+    plataforma: null,
+    icono: "mdi-bank-outline",
+    campos: [
+      ...(captura.archivo || captura.sinArchivo ? [captura] : []),
+      ...CAMPOS_TRANSFERENCIA.map((campo) => ({ label: campo.label, icon: campo.icon, valor: texto(d[campo.key]) })),
+      // comprobante de la transferencia (Alibaba / Made in China con transferencia y registros anteriores)
+      ...(comprobante.archivo || comprobante.sinArchivo ? [comprobante] : []),
+    ],
+  };
+}
+
 const URL = import.meta.env.VITE_URL_MAIN;
 
 export function usePagoProveedorInstructivo() {
@@ -264,6 +307,50 @@ export async function pagosInstructivoPorSalida(ids: number[]): Promise<Record<n
       (porSalida[Number(pago.id_pago)] ??= []).push(pago);
     }
     return porSalida;
+  } catch (error) {
+    console.error(error);
+    return {};
+  }
+}
+
+// Bancos > Solicitudes de pago y Control de Gastos: de cada solicitud que viene del instructivo, el N.° de factura
+// comercial, la "Captura de los datos bancarios" y la "Factura del proveedor" (para abrir el archivo directo).
+export interface ArchivosInstructivoSolicitud {
+  nro_factura: string | null;
+  captura: ArchivoPago | null;
+  factura: ArchivoPago | null;
+  /** datos de la transferencia del instructivo */
+  codigo_swift?: string | null;
+  beneficiario?: string | null;
+}
+interface FilaArchivosInstructivo {
+  id_solicitudpago: number;
+  nro_factura: string | null;
+  captura_ruta: string | null;
+  captura_nombre: string | null;
+  factura_ruta: string | null;
+  factura_nombre: string | null;
+  codigo_swift?: string | null;
+  beneficiario?: string | null;
+}
+export async function archivosInstructivoPorSolicitud(ids: number[]): Promise<Record<number, ArchivosInstructivoSolicitud>> {
+  const unicos = [...new Set(ids.filter((id) => Number(id) > 0))];
+  if (!unicos.length) return {};
+  try {
+    const { data } = await axios.get<ApiResponse<FilaArchivosInstructivo[]>>(`${URL}solicitud_pago_instructivo_archivos`, {
+      params: { ids: unicos.join(",") },
+    });
+    const porSolicitud: Record<number, ArchivosInstructivoSolicitud> = {};
+    for (const fila of data.estadoflag ? (data.data ?? []) : []) {
+      porSolicitud[Number(fila.id_solicitudpago)] = {
+        nro_factura: fila.nro_factura,
+        captura: fila.captura_ruta ? { ruta: fila.captura_ruta, name: fila.captura_nombre || "Datos bancarios" } : null,
+        factura: fila.factura_ruta ? { ruta: fila.factura_ruta, name: fila.factura_nombre || "Factura del proveedor" } : null,
+        codigo_swift: fila.codigo_swift ?? null,
+        beneficiario: fila.beneficiario ?? null,
+      };
+    }
+    return porSolicitud;
   } catch (error) {
     console.error(error);
     return {};

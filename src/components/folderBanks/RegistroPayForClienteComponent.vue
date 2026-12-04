@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import "@/styles/bank-form.css";
-import { computed, defineAsyncComponent, onMounted, ref, useTemplateRef, watch } from "vue";
+import {
+  computed,
+  defineAsyncComponent,
+  onMounted,
+  ref,
+  useTemplateRef,
+  watch,
+} from "vue";
 import { useRouter } from "vue-router";
 import { useSelectModel } from "@/composables/useSelectModel";
 import { useAppStore } from "@/stores/app";
@@ -15,9 +22,16 @@ import type {
   FacturaPorCobrar,
   OperacionSimilar,
 } from "@/types/banks";
-import type { SolicitudCobroActiva, SolicitudCobroTransferencia } from "@/types/solicitudCobro";
+import type {
+  SolicitudCobroActiva,
+  SolicitudCobroTransferencia,
+} from "@/types/solicitudCobro";
 import { request } from "@/utils/request";
-import { askAdminEdicionBancos, type EdicionBancos } from "@/utils/adminCredentials";
+import {
+  askAdminEdicionBancos,
+  type EdicionBancos,
+  PERMISOS_AUTORIZA,
+} from "@/utils/adminCredentials";
 import { sessionSucursal } from "@/utils/sesion";
 
 // token: Nuevo ingreso desde una Solicitud de Cobro confirmada (Ingresos pendientes por confirmar).
@@ -39,25 +53,38 @@ const desdeSolicitud = computed(() => !!props.token);
 // habilita Abono Parcial, el monto (máximo: la deuda del expediente) y el monto depositado
 // (la cuenta sigue siendo la del depósito del cliente)
 const edicionBancos = ref<EdicionBancos | null>(null);
-const bloqueadoSolicitud = computed(() => !!solicitud.value && !edicionBancos.value);
+const bloqueadoSolicitud = computed(
+  () => !!solicitud.value && !edicionBancos.value
+);
 async function editarSolicitudBancos() {
-  const edicion = await askAdminEdicionBancos("Para pasar a Abono Parcial o cambiar el monto de la solicitud de cobro se necesita la clave de un administrador.");
+  const edicion = await askAdminEdicionBancos(
+    "Para pasar a Abono Parcial o cambiar el monto de la solicitud de cobro se necesita la clave de un administrador.",
+    PERMISOS_AUTORIZA.registroCobroEditar
+  );
   if (edicion) edicionBancos.value = edicion;
 }
 // Sin token: correlativos del cliente con solicitud de cobro activa (se cobran solo con el token)
 const solicitudesActivas = ref<SolicitudCobroActiva[]>([]);
-function solicitudActivaDe(item: FacturaPorCobrar & { id_correlativo?: number | null }) {
+function solicitudActivaDe(
+  item: FacturaPorCobrar & { id_correlativo?: number | null }
+) {
   if (solicitud.value || item.admin_invoice_id) return undefined;
   return solicitudesActivas.value.find(
-    (s) => s.id_house === item.registro_id && String(s.id_correlativo ?? "") === String(item.id_correlativo ?? ""),
+    (s) =>
+      s.id_house === item.registro_id &&
+      String(s.id_correlativo ?? "") === String(item.id_correlativo ?? "")
   );
 }
 function avisarSolicitudActiva(s: SolicitudCobroActiva) {
   Swal.fire({
     icon: "warning",
     title: "Tiene una solicitud de cobro",
-    html: `El expediente <b>${s.expediente}</b>${s.correlativo ? ` (correlativo <b>${s.correlativo}</b>)` : ""} tiene la solicitud de cobro
-      (${s.estado}).<br><br>Regístrala desde <b>Ingresos pendientes por confirmar</b> o elimina la solicitud.`,
+    html: `El expediente <b>${s.expediente}</b>${
+      s.correlativo ? ` (correlativo <b>${s.correlativo}</b>)` : ""
+    } tiene la solicitud de cobro
+      (${
+        s.estado
+      }).<br><br>Regístrala desde <b>Ingresos pendientes por confirmar</b> o elimina la solicitud.`,
   });
 }
 async function cargarSolicitudesActivas() {
@@ -73,9 +100,12 @@ async function cargarSolicitudesActivas() {
 
 const validacionDatosPrincipales = useTemplateRef("validacionDatosPrincipales");
 //  opciones: () => import("@/components/comun/opcionesRegistro.vue"),
-const FormatFecha = defineAsyncComponent(() => import("../comun/FormatFecha.vue"));
-const ArrastraYSolarComponent = defineAsyncComponent(() =>
-  import("../comun/ArrastraYSolarComponent.vue"));
+const FormatFecha = defineAsyncComponent(
+  () => import("../comun/FormatFecha.vue")
+);
+const ArrastraYSolarComponent = defineAsyncComponent(
+  () => import("../comun/ArrastraYSolarComponent.vue")
+);
 
 const dialogLlenarMontoDepositadoBanco = ref(false);
 const esDuplicado = ref(false);
@@ -96,7 +126,10 @@ const cliente = ref<number | null>(null);
 const router = useRouter();
 function verDatosCliente() {
   if (!cliente.value) return;
-  window.open(router.resolve({ name: "verCliente", params: { id: cliente.value } }).href, "_blank");
+  window.open(
+    router.resolve({ name: "verCliente", params: { id: cliente.value } }).href,
+    "_blank"
+  );
 }
 const symbol = ref("USD");
 const id_cuenta = ref<CuentaIngreso>({} as CuentaIngreso);
@@ -219,14 +252,21 @@ const tipocambio = computed(() => {
   return Number(tc.toFixed(4));
 });
 const itemsOrdenados = computed(() => {
-  let items = [...bankStore.deudaACliente] as unknown as (FacturaPorCobrar & { id_correlativo?: number | null })[];
+  let items = [...bankStore.deudaACliente] as unknown as (FacturaPorCobrar & {
+    id_correlativo?: number | null;
+  })[];
   const sol = solicitud.value;
   if (sol) {
     // solicitud del Reporte de Cuentas por Cobrar: todos los house / correlativos amarrados
     items = items.filter((i) =>
-      sol.multiexpedienteflag
+      // Reporte de CxC Administrativas: solo los documentos de la solicitud
+      sol.administrativaflag
+        ? !!documentoSolicitud(i)
+        : sol.multiexpedienteflag
         ? !!expedienteSolicitud(i)
-        : !i.admin_invoice_id && i.registro_id === sol.id_house && String(i.id_correlativo ?? "") === String(sol.id_correlativo ?? ""),
+        : !i.admin_invoice_id &&
+          i.registro_id === sol.id_house &&
+          String(i.id_correlativo ?? "") === String(sol.id_correlativo ?? "")
     );
   }
   return items.sort((a, b) => {
@@ -269,22 +309,36 @@ function checkDeshabilitado(item: FacturaPorCobrar) {
   return item.editaflag === false || !!solicitudActivaDe(item);
 }
 // "1,465.68" o 1465.68 -> 1465.68
-const aNumero = (valor: unknown) => Math.round(Number(String(valor ?? 0).replace(/,/g, "")) * 100) / 100 || 0;
+const aNumero = (valor: unknown) =>
+  Math.round(Number(String(valor ?? 0).replace(/,/g, "")) * 100) / 100 || 0;
 // Desde una solicitud de cobro se cobra el monto del pago del cliente: si es menor que la deuda del
 // correlativo, es un Abono Parcial por ese monto (no el total)
 // solicitud del Reporte: el expediente amarrado de esa fila (con su monto solicitado)
-function expedienteSolicitud(item: FacturaPorCobrar & { id_correlativo?: number | null }) {
+function expedienteSolicitud(
+  item: FacturaPorCobrar & { id_correlativo?: number | null }
+) {
   const sol = solicitud.value;
   if (!sol?.multiexpedienteflag || item.admin_invoice_id) return undefined;
   return (sol.expedientes ?? []).find(
-    (e) => Number(e.id_house) === Number(item.registro_id) && Number(e.id_correlativo ?? 0) === Number(item.id_correlativo ?? 0),
+    (e) =>
+      Number(e.id_house) === Number(item.registro_id) &&
+      Number(e.id_correlativo ?? 0) === Number(item.id_correlativo ?? 0)
   );
 }
-// monto a cobrar de la fila: el del pago del cliente o, en la solicitud del Reporte, el de su expediente
+// administrativa: el documento de esa fila (con su monto solicitado)
+function documentoSolicitud(item: FacturaPorCobrar) {
+  const sol = solicitud.value;
+  if (!sol?.administrativaflag || !item.admin_invoice_id) return undefined;
+  return (sol.documentos ?? []).find((d) => Number(d.id_admininvoice) === Number(item.admin_invoice_id));
+}
+// monto a cobrar de la fila: el del pago del cliente o, en la solicitud del Reporte, el de su expediente / documento
 function montoSolicitudDe(item: FacturaPorCobrar): number {
   const sol = solicitud.value;
   if (!sol) return 0;
-  return sol.multiexpedienteflag ? aNumero(expedienteSolicitud(item)?.monto) : aNumero(sol.monto);
+  if (sol.administrativaflag) return aNumero(documentoSolicitud(item)?.monto);
+  return sol.multiexpedienteflag
+    ? aNumero(expedienteSolicitud(item)?.monto)
+    : aNumero(sol.monto);
 }
 function aplicarMontoSolicitud(item: FacturaPorCobrar): boolean {
   const sol = solicitud.value;
@@ -297,7 +351,13 @@ function aplicarMontoSolicitud(item: FacturaPorCobrar): boolean {
   item.montoparcial = parcial ? montoPago.toFixed(2) : item.total_mon_local;
   return true;
 }
-async function onItemSelected({ item, value }: { item: FacturaPorCobrar; value: boolean }) {
+async function onItemSelected({
+  item,
+  value,
+}: {
+  item: FacturaPorCobrar;
+  value: boolean;
+}) {
   // Si está intentando seleccionar
   if (value) {
     // con solicitud de cobro activa solo se cobra desde Ingresos pendientes por confirmar
@@ -349,10 +409,18 @@ async function onItemSelected({ item, value }: { item: FacturaPorCobrar; value: 
 
   calcularTotal();
 }
-function onSelectAll({ items, value }: { items: FacturaPorCobrar[]; value: boolean }) {
+function onSelectAll({
+  items,
+  value,
+}: {
+  items: FacturaPorCobrar[];
+  value: boolean;
+}) {
   const bloqueadas = items.filter((i) => solicitudActivaDe(i));
   if (value && bloqueadas.length) {
-    selected.value = selected.value.filter((i) => !bloqueadas.some((b) => b.id === i.id));
+    selected.value = selected.value.filter(
+      (i) => !bloqueadas.some((b) => b.id === i.id)
+    );
     avisarSolicitudActiva(solicitudActivaDe(bloqueadas[0]!)!);
   }
   items.forEach((item) => {
@@ -416,7 +484,10 @@ async function obtenerListado() {
     appStore.spiner = true;
 
     try {
-      await Promise.all([bankStore.getDeudaDeClientePorSucursal(cliente.value), cargarSolicitudesActivas()]);
+      await Promise.all([
+        bankStore.getDeudaDeClientePorSucursal(cliente.value),
+        cargarSolicitudesActivas(),
+      ]);
     } finally {
       appStore.spiner = false;
     }
@@ -551,19 +622,23 @@ function continuarGastoBancario() {
 async function finalizarOperacion() {
   // editada en Bancos: ningún monto supera la deuda del expediente
   const excedido = edicionBancos.value
-    ? selected.value.find((i) => aNumero(i.montoparcial) > aNumero(i.total_mon_local) + 0.004 || aNumero(i.montoparcial) <= 0)
+    ? selected.value.find(
+        (i) =>
+          aNumero(i.montoparcial) > aNumero(i.total_mon_local) + 0.004 ||
+          aNumero(i.montoparcial) <= 0
+      )
     : undefined;
   if (excedido) {
     Swal.fire({
       icon: "warning",
       title: "Monto no válido",
-      html: `El monto debe ser mayor a 0 y no puede superar la deuda del expediente: <b>${excedido.symbol} ${aNumero(excedido.total_mon_local).toFixed(2)}</b>.`,
+      html: `El monto debe ser mayor a 0 y no puede superar la deuda del expediente: <b>${
+        excedido.symbol
+      } ${aNumero(excedido.total_mon_local).toFixed(2)}</b>.`,
     });
     return;
   }
-  if (
-    Number(totalGeneralAbonadoMonLocal.value) !== Number(monto_local.value)
-  ) {
+  if (Number(totalGeneralAbonadoMonLocal.value) !== Number(monto_local.value)) {
     Swal.fire({
       icon: "warning",
       title: "Discrepancia en los Montos",
@@ -575,15 +650,15 @@ async function finalizarOperacion() {
                 <div style="flex: 1; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 8px; padding: 12px;">
                     <span style="display: block; font-size: 11px; color: #adb5bd; text-transform: uppercase; font-weight: bold;">Registrado en Banco</span>
                     <span style="font-size: 15px; font-weight: bold; color: #495057;">${
-                  symbol.value
-                } ${Number(monto_local.value).toFixed(2)}</span>
+                      symbol.value
+                    } ${Number(monto_local.value).toFixed(2)}</span>
                 </div>
                 <div style="flex: 1; background: #fff5f5; border: 1px solid #ffe3e3; border-radius: 8px; padding: 12px;">
                     <span style="display: block; font-size: 11px; color: #e03131; text-transform: uppercase; font-weight: bold;">Total a Pagar</span>
                     <span style="font-size: 15px; font-weight: bold; color: #c92a2a;">${
-                  symbol.value
-                } ${Number(totalGeneralAbonadoMonLocal.value).toFixed(
-        2,
+                      symbol.value
+                    } ${Number(totalGeneralAbonadoMonLocal.value).toFixed(
+        2
       )}</span>
                 </div>
             </div>
@@ -619,7 +694,12 @@ async function finalizarOperacion() {
     await bankStore.setRegistroIngresosSolicitud({
       ...data,
       token: props.token,
-      ...(edicionBancos.value ? { motivo_edicion: edicionBancos.value.motivo, autorizacion: edicionBancos.value.admin } : {}),
+      ...(edicionBancos.value
+        ? {
+            motivo_edicion: edicionBancos.value.motivo,
+            autorizacion: edicionBancos.value.admin,
+          }
+        : {}),
     });
   } else {
     await bankStore.setRegistroIgresos(data);
@@ -676,7 +756,7 @@ function buscarOperacionAlEscribir() {
     }
     // CAMBIO CLAVE: Evaluamos toda la lista. Si CUALQUIERA es duplicado exacto, bloqueamos.
     esDuplicado.value = operacionesSimilares.value.some(
-      (op) => op.es_duplicado_exacto === true,
+      (op) => op.es_duplicado_exacto === true
     );
 
     // Opcional: Si es duplicado, inyectamos el error directamente en el v-text-field
@@ -686,7 +766,7 @@ function buscarOperacionAlEscribir() {
 
     console.log(
       "Operaciones similares encontradas:",
-      operacionesSimilares.value,
+      operacionesSimilares.value
     );
   }, 300);
 }
@@ -701,7 +781,7 @@ watch(id_cuenta, (newVal, oldVal) => {
     }
     const id_coins = newVal.id_coins;
     const coins = appStore.itemsCoinsList.find(
-      (coin: { id: number }) => coin.id === id_coins,
+      (coin: { id: number }) => coin.id === id_coins
     );
     symbol.value = coins ? coins.symbol : "USD";
 
@@ -721,27 +801,43 @@ watch(fecha_operacion, (newVal) => {
     errorMesage.value.fecha_operacion = "Fecha de Operación es requerida";
   }
 });
-watch(selected, () => {
-  // desde una solicitud de cobro la fila siempre va por el monto del pago del cliente (salvo editada en Bancos)
-  if (solicitud.value && !edicionBancos.value) {
-    selected.value.forEach((item) => {
-      const montoPago = montoSolicitudDe(item);
-      const parcial = montoPago > 0 && montoPago < aNumero(item.total_mon_local);
-      if (item.parcialflag !== parcial || (parcial && aNumero(item.montoparcial) !== montoPago)) aplicarMontoSolicitud(item);
-    });
+watch(
+  selected,
+  () => {
+    // desde una solicitud de cobro la fila siempre va por el monto del pago del cliente (salvo editada en Bancos)
+    if (solicitud.value && !edicionBancos.value) {
+      selected.value.forEach((item) => {
+        const montoPago = montoSolicitudDe(item);
+        const parcial =
+          montoPago > 0 && montoPago < aNumero(item.total_mon_local);
+        if (
+          item.parcialflag !== parcial ||
+          (parcial && aNumero(item.montoparcial) !== montoPago)
+        )
+          aplicarMontoSolicitud(item);
+      });
+    }
+    calcularTotal();
+  },
+  {
+    deep: true, // Esto detecta cambios en las propiedades internas de los items
   }
-  calcularTotal();
-}, {
-  deep: true, // Esto detecta cambios en las propiedades internas de los items
-});
+);
 
 // cobro con excedente (el cliente pagó más que la deuda): la diferencia va como gasto bancario,
 // así el detalle + gasto suma lo depositado. Se llena solo y no se edita.
 const CONCEPTO_EXCEDENTE = "EXCEDENTE DEL CLIENTE";
 const excedenteSolicitud = computed(() => {
-  if (!solicitud.value || !selected.value.length || edicionBancos.value) return 0;
-  const detalle = selected.value.reduce((acc, item) => acc + aNumero(item.montoparcial), 0);
-  return Math.max(Math.round((aNumero(solicitud.value.monto) - detalle) * 100) / 100, 0);
+  if (!solicitud.value || !selected.value.length || edicionBancos.value)
+    return 0;
+  const detalle = selected.value.reduce(
+    (acc, item) => acc + aNumero(item.montoparcial),
+    0
+  );
+  return Math.max(
+    Math.round((aNumero(solicitud.value.monto) - detalle) * 100) / 100,
+    0
+  );
 });
 watch(excedenteSolicitud, (excedente, anterior) => {
   if (excedente > 0) {
@@ -749,14 +845,17 @@ watch(excedenteSolicitud, (excedente, anterior) => {
     conceptogastobancario.value = CONCEPTO_EXCEDENTE;
   } else if (anterior && anterior > 0) {
     montogastobancario.value = 0;
-    if (conceptogastobancario.value === CONCEPTO_EXCEDENTE) conceptogastobancario.value = "";
+    if (conceptogastobancario.value === CONCEPTO_EXCEDENTE)
+      conceptogastobancario.value = "";
   }
 });
 
 // "Banco y cuenta de destino (EMPRESA)": la sucursal en sesión
 const nombreEmpresa = computed(() => {
   try {
-    return (sessionSucursal().trade_name || "").toUpperCase() || "NUESTRA EMPRESA";
+    return (
+      (sessionSucursal().trade_name || "").toUpperCase() || "NUESTRA EMPRESA"
+    );
   } catch {
     return "NUESTRA EMPRESA";
   }
@@ -774,18 +873,25 @@ async function cargarSolicitud() {
   const sol = response.estadoflag ? response.data[0] : undefined;
   if (!sol) {
     errorSolicitud.value = true;
-    Swal.fire({ icon: "warning", text: response.mensaje || "No se pudo cargar la solicitud de cobro." });
+    Swal.fire({
+      icon: "warning",
+      text: response.mensaje || "No se pudo cargar la solicitud de cobro.",
+    });
     return;
   }
   solicitud.value = sol;
   appStore.mainTitle = "BANCOS - NUEVO INGRESO (SOLICITUD DE COBRO)";
   cliente.value = sol.id_cliente;
   await obtenerListado();
-  const cuenta = bancosStore.cuentas.find((c) => c.id === sol.id_cuentabancaria);
+  const cuenta = bancosStore.cuentas.find(
+    (c) => c.id === sol.id_cuentabancaria
+  );
   if (cuenta) id_cuenta.value = { ...cuenta } as CuentaIngreso;
   // el correlativo de la solicitud, por el monto de este pago del cliente (puede ser un abono parcial)
   // solicitud del Reporte: todos los expedientes amarrados, cada uno por su monto
-  const filas = sol.multiexpedienteflag ? [...itemsOrdenados.value] : itemsOrdenados.value.slice(0, 1);
+  const filas = sol.multiexpedienteflag
+    ? [...itemsOrdenados.value]
+    : itemsOrdenados.value.slice(0, 1);
   filas.forEach((f) => aplicarMontoSolicitud(f));
   if (filas.length) selected.value = filas;
   // la fecha de ingreso en banco que confirmó Administración (no la del soporte del cliente)
@@ -794,7 +900,9 @@ async function cargarSolicitud() {
   // "No aplica" en la solicitud: llega vacío y se escribe aquí (obligatorio en Bancos)
   nro_operacion.value = sol.numerooperacion ?? "";
   id_path.value = sol.id_path_voucher;
-  comentarios.value = ["Solicitud de cobro", sol.comentario].filter(Boolean).join(" - ");
+  comentarios.value = ["Solicitud de cobro", sol.comentario]
+    .filter(Boolean)
+    .join(" - ");
   calcularTotal();
 }
 
@@ -820,7 +928,8 @@ onMounted(async () => {
         variant="tonal"
         density="compact"
       >
-        No se pudo cargar la solicitud de cobro. Vuelve a <b>Ingresos pendientes por confirmar</b> y presiona Registrar en Bancos.
+        No se pudo cargar la solicitud de cobro. Vuelve a
+        <b>Ingresos pendientes por confirmar</b> y presiona Registrar en Bancos.
       </v-alert>
       <v-row v-if="!desdeSolicitud || (solicitud && !errorSolicitud)">
         <v-col
@@ -1038,7 +1147,9 @@ onMounted(async () => {
                       icon="mdi-pencil"
                       class="edicion-bancos__nota"
                     >
-                      <b>Editado en Bancos</b> (autorizó {{ edicionBancos.admin.usuario }}): {{ edicionBancos.motivo }}
+                      <b>Editado en Bancos</b> (autorizó
+                      {{ edicionBancos.admin.usuario }}):
+                      {{ edicionBancos.motivo }}
                     </v-alert>
                   </div>
                   <!-- @vue-expect-error the current-items handler parameter has no type -->
@@ -1170,7 +1281,9 @@ onMounted(async () => {
                           v-model="item.parcialflag"
                           density="compact"
                           variant="outlined"
-                          :disabled="!selected.includes(item) || bloqueadoSolicitud"
+                          :disabled="
+                            !selected.includes(item) || bloqueadoSolicitud
+                          "
                           hide-details
                           @update:model-value="verificarMontoCompleto(item)"
                           style="min-width: 175px; width: max-content"
@@ -1228,7 +1341,7 @@ onMounted(async () => {
                       <span
                         v-if="
                           selected.some(
-                            (s) => s.registro_id === item.registro_id,
+                            (s) => s.registro_id === item.registro_id
                           )
                         "
                       >
@@ -1239,7 +1352,7 @@ onMounted(async () => {
                             item.total_mon_local -
                               (item.montoparcial
                                 ? item.montoparcial
-                                : item.total_mon_local),
+                                : item.total_mon_local)
                           ).toFixed(2)
                         }}
                       </span>
@@ -1281,11 +1394,14 @@ onMounted(async () => {
                         <span class="ing-card__icon"><v-icon size="30">mdi-send-outline</v-icon></span>
                         <div>
                           <h3>BANCO DE ORIGEN (CLIENTE)</h3>
-                          <p>Desde dónde el cliente envía el dinero (su banco).</p>
+                          <p>
+                            Desde dónde el cliente envía el dinero (su banco).
+                          </p>
                         </div>
                       </div>
                       <div class="bank-card__body">
-                        <label class="ing-label">Banco del cliente (Origen) <span class="ing-req">*</span></label>
+                        <label class="ing-label">Banco del cliente (Origen)
+                          <span class="ing-req">*</span></label>
                         <v-autocomplete
                           :items="appStore.itemsDataBanksList"
                           v-model="id_banco_origen"
@@ -1297,16 +1413,20 @@ onMounted(async () => {
                           density="compact"
                           :rules="[(v) => !!v || 'Dato Requerido']"
                         />
-                        <label class="ing-label">Fecha de operación (Transferencia) <span class="ing-req">*</span></label>
+                        <label class="ing-label">Fecha de operación (Transferencia)
+                          <span class="ing-req">*</span></label>
                         <FormatFecha
                           outlined
                           dense
                           label=""
                           v-model="fecha_operacion"
                           :verflag="!!solicitud && !!solicitud.fechadeposito"
-                          :rules="[(v) => !!fecha_operacion || 'Dato Requerido']"
+                          :rules="[
+                            (v) => !!fecha_operacion || 'Dato Requerido',
+                          ]"
                         />
-                        <label class="ing-label">Número de operación / Código de transferencia <span class="ing-req">*</span></label>
+                        <label class="ing-label">Número de operación / Código de transferencia
+                          <span class="ing-req">*</span></label>
                         <v-text-field
                           aria-label="Número de operación / Código de transferencia"
                           variant="outlined"
@@ -1367,12 +1487,17 @@ onMounted(async () => {
                       <div class="ing-card__head">
                         <span class="ing-card__icon"><v-icon size="30">mdi-bank-outline</v-icon></span>
                         <div>
-                          <h3>BANCO Y CUENTA DE DESTINO ({{ nombreEmpresa }})</h3>
-                          <p>Donde nosotros recibimos el dinero (nuestra cuenta).</p>
+                          <h3>
+                            BANCO Y CUENTA DE DESTINO ({{ nombreEmpresa }})
+                          </h3>
+                          <p>
+                            Donde nosotros recibimos el dinero (nuestra cuenta).
+                          </p>
                         </div>
                       </div>
                       <div class="bank-card__body">
-                        <label class="ing-label">Cuenta de destino (nuestra cuenta) <span class="ing-req">*</span></label>
+                        <label class="ing-label">Cuenta de destino (nuestra cuenta)
+                          <span class="ing-req">*</span></label>
                         <v-autocomplete
                           :items="bancosStore.cuentas"
                           item-title="label"
@@ -1397,7 +1522,8 @@ onMounted(async () => {
                           variant="outlined"
                           density="compact"
                         />
-                        <label class="ing-label">N° de cuenta (destino) <span class="ing-req">*</span></label>
+                        <label class="ing-label">N° de cuenta (destino)
+                          <span class="ing-req">*</span></label>
                         <v-text-field
                           readonly
                           v-model="id_cuenta.cuenta"
@@ -1537,7 +1663,7 @@ onMounted(async () => {
                           item.total_mon_local -
                             (item.montoparcial
                               ? item.montoparcial
-                              : item.total_mon_local),
+                              : item.total_mon_local)
                         ).toFixed(2)
                       }}
                     </template>
@@ -1567,7 +1693,11 @@ onMounted(async () => {
                     :prefix="symbol"
                     v-model="montogastobancario"
                     :readonly="excedenteSolicitud > 0"
-                    :hint="excedenteSolicitud > 0 ? 'Excedente pagado por el cliente' : undefined"
+                    :hint="
+                      excedenteSolicitud > 0
+                        ? 'Excedente pagado por el cliente'
+                        : undefined
+                    "
                     :persistent-hint="excedenteSolicitud > 0"
                   />
                 </v-col>
@@ -1618,7 +1748,8 @@ onMounted(async () => {
             color="primary"
           >
             mdi-hand-coin
-          </v-icon> Confirmar Depósito
+          </v-icon> Confirmar
+          Depósito
         </v-card-title>
 
         <v-card-text class="pt-2">

@@ -1,5 +1,6 @@
 import type { ApiResponse } from "./api";
 import type { ComentarioHouse } from "./operaciones";
+import type { ArchivoComprobante } from "./archivos";
 
 export type Numerico = number | string | null | undefined;
 
@@ -22,8 +23,16 @@ export interface ContenedorCantidad {
   code?: string;
 }
 
+// Pricing paso 2: ¿exonera el Ad Valorem con Certificado de Origen? (Sí → partida arancelaria y captura de SUNAT)
+export interface AdValoremCotizacion {
+  exonera: boolean | null;
+  partida: string;
+  captura: ArchivoComprobante | null;
+}
+
 export interface DatosPrincipales {
   amount?: Numerico;
+  advalorem?: AdValoremCotizacion | null;
   pricing_notes?: string | null;
   id_quote_priority?: number | null;
   dangerous_goods?: boolean | null;
