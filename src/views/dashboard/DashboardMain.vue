@@ -16,6 +16,7 @@ import moment from "moment";
 import { io } from "socket.io-client";
 import axios from "@/api/http";
 import QuoteNotificationPopup from "@/components/folderPricing/QuoteNotifications/QuoteNotificationPopup.vue";
+import AduanaQuoteNoticePopup from "@/components/folderAduanaQuote/AduanaQuoteNoticePopup.vue";
 import GeneratedQuoteDialog from "@/components/folderPricing/QuoteNotifications/GeneratedQuoteDialog.vue";
 import PricingRequestButton from "@/components/folderPricing/PricingRequest/PricingRequestButton.vue";
 import QuoteSaveChoiceDialog from "@/components/folderPricing/PricingRequest/QuoteSaveChoiceDialog.vue";
@@ -1998,6 +1999,7 @@ watch(idRole, async () => {
       </v-card>
     </v-dialog>
     <QuoteNotificationPopup :socket="socket" />
+    <AduanaQuoteNoticePopup :socket="socket" />
     <GeneratedQuoteDialog :socket="socket" />
     <QuoteSaveChoiceDialog ref="saveChoiceDialog" />
   </div>

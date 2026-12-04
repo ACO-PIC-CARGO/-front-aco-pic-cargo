@@ -30,6 +30,7 @@ const state = (): QuoteState => ({
   services: [{ service_id: "1", name: "Despacho", position: 1, included: true }],
   options: [{ ...newOption(1, "2026-11-27"), lines: [{ ...lineFromCandidate(candidate), taxes: [quoteTaxFrom(IVA)] }] }],
   notes: { MAIN: ["  Principal  ", " "], INCLUDES: ["Despacho"], EXCLUDES: [] },
+  pricing_notes: "",
 });
 const context: LineContext = {
   cargo,
@@ -55,6 +56,11 @@ describe("quotePayload", () => {
     expect(line).toMatchObject({ concept: "Honorario", multiplier_code: "1", quantity: 2, unit_sale: 500, cost_total: 1000, sale_total: 1000 });
     expect(line.taxes[0]).toMatchObject({ tax_id: "1", applied: true, base_amount: 1000, amount: 160 });
     expect(line.taxes[0]!.definition.code).toBe("IVA");
+  });
+
+  test("the note to Pricing travels trimmed, and a blank one travels empty so the saved note is removed", () => {
+    expect(quotePayload({ ...state(), pricing_notes: "  Revisar flete  " }, context, { isComplete: true, isFcl: false }).pricing_notes).toBe("Revisar flete");
+    expect(quotePayload({ ...state(), pricing_notes: "   " }, context, { isComplete: true, isFcl: false }).pricing_notes).toBe("");
   });
 
   test("notes are trimmed, empty ones dropped, in main / includes / excludes order", () => {

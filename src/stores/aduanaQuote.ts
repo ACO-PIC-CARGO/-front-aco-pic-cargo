@@ -106,6 +106,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   const options = ref<QuoteOption[]>([]);
   const notes = ref<QuoteNotes>(emptyNotes());
   const notesTouched = ref(false);
+  const pricingNotes = ref("");
   /** The generated notes the current ones started from, to tell when edited notes fall behind the quote. */
   const notesBase = ref("");
   const loadedRoute = ref<string | null>(null);
@@ -173,6 +174,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     notes.value = emptyNotes();
     notesTouched.value = false;
     notesBase.value = "";
+    pricingNotes.value = "";
     loadedRoute.value = null;
     currentNumber.value = 1;
     selling.value = false;
@@ -276,6 +278,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     services.value = state.services;
     options.value = mode.readonly ? state.options : withLiveAmounts(state.options);
     notes.value = state.notes;
+    pricingNotes.value = state.pricing_notes;
     selling.value = mode.readonly || options.value.length > 0;
     currentNumber.value = usedOptions.value[0]?.number ?? 1;
     loadedRoute.value = routeKey.value;
@@ -428,7 +431,14 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     if (pendingSave) return pendingSave;
     ensureNotes();
     const payload = quotePayload(
-      { header: header.value, cargo: cargo.value, services: services.value, options: options.value, notes: notes.value },
+      {
+        header: header.value,
+        cargo: cargo.value,
+        services: services.value,
+        options: options.value,
+        notes: notes.value,
+        pricing_notes: pricingNotes.value,
+      },
       context.value,
       { isComplete, isFcl: fcl.value },
     );
@@ -449,8 +459,9 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
       url: url("aduana_quotes"),
       headers: JSON_HEADERS,
       params: {
-        from: filters.from ?? undefined,
-        to: filters.to ?? undefined,
+        ...(filters.view
+          ? { view: filters.view, view_from: filters.from ?? undefined, view_to: filters.to ?? undefined }
+          : { from: filters.from ?? undefined, to: filters.to ?? undefined }),
         status_id: filters.status_id ?? undefined,
         search: filters.search.trim() || undefined,
         limit: filters.itemsPerPage,
@@ -479,6 +490,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     notes,
     notesTouched,
     notesOutdated,
+    pricingNotes,
     loadedRoute,
     loadingCosts,
     currentNumber,

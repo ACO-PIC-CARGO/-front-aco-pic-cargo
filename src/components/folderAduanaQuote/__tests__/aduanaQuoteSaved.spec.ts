@@ -35,6 +35,11 @@ describe("stateFromSaved", () => {
     expect(state.header).toMatchObject({ client_name: "CLIENTE SA", client_phone: "" });
     expect(state.cargo.containers).toEqual([{ container_id: 4, quantity: 2 }]);
   });
+
+  test("the note to Pricing comes back as saved, and a quote without one starts with an empty note", () => {
+    expect(stateFromSaved(savedQuote({ pricing_notes: "Revisar flete" })).pricing_notes).toBe("Revisar flete");
+    expect(stateFromSaved(savedQuote({ pricing_notes: null })).pricing_notes).toBe("");
+  });
 });
 
 describe("saved amounts", () => {

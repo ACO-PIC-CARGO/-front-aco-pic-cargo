@@ -57,6 +57,13 @@ const press = async (text: string) => {
   await flushPromises();
 };
 const PREVIEW = "PREVIEW COTIZACIÓN";
+const REQUEST = "SOLICITAR A PRICING";
+const pressSaveAndRequest = async () => {
+  every<HTMLElement>("button").find((item) => item.textContent?.includes("GUARDAR Y SOLICITAR"))!.click();
+  await flushPromises();
+};
+const pricingRequests = () =>
+  httpMock.mock.calls.map(([config]) => config).filter(({ method, url }) => method === "post" && url.includes("aduana_quote_pricing_request"));
 const updates = () => httpMock.mock.calls.map(([config]) => config).filter(({ method }) => method === "put");
 
 const openPanels = async () => {
@@ -98,7 +105,7 @@ test("a viewed quote cannot be changed or saved from any of its steps", async ()
     for (const control of every<HTMLElement>(
       ".v-stepper-window button, .v-stepper-window input, .v-stepper-window .v-icon--clickable, #quote-bar-slot button",
     )) {
-      if (!control.closest(".v-expansion-panel-title") && control.textContent?.trim() !== PREVIEW) control.click();
+      if (!control.closest(".v-expansion-panel-title") && ![PREVIEW, REQUEST].includes(control.textContent?.trim() ?? "")) control.click();
     }
     await flushPromises();
   }
@@ -154,6 +161,7 @@ describe("editing", () => {
     await open(editable());
 
     await press("GUARDAR");
+    await press("SOLO GUARDAR");
 
     expect(updates()).toMatchObject([{ url: expect.stringMatching(/aduana_quotes\/50$/), data: { is_complete: true, client_id: 7 } }]);
     expect(push).toHaveBeenCalledWith({ name: "aduanaQuoteView", params: { quoteId: 50 } });
@@ -166,9 +174,26 @@ describe("editing", () => {
     });
 
     await press("GUARDAR");
+    await pressSaveAndRequest();
 
     expect(Swal.fire).toHaveBeenCalledWith(expect.objectContaining({ text: "Esta cotización cambió desde que la abriste." }));
     expect(push).not.toHaveBeenCalled();
+    expect(pricingRequests()).toEqual([]);
+  });
+
+  test("saving and requesting asks Pricing once the quote is saved, then says how the request went", async () => {
+    await open(editable());
+
+    await press("GUARDAR");
+    await pressSaveAndRequest();
+
+    const changes = httpMock.mock.calls.map(([config]) => config).filter(({ method }) => method === "put" || method === "post");
+    expect(changes.map(({ method, url }) => `${method} ${url.slice(url.indexOf("aduana_"))}`).slice(-2)).toEqual([
+      "put aduana_quotes/50",
+      "post aduana_quote_pricing_request/50",
+    ]);
+    expect(push).toHaveBeenCalledWith({ name: "aduanaQuoteView", params: { quoteId: 50 } });
+    expect(Swal.fire).toHaveBeenCalledWith(expect.objectContaining({ icon: "success", title: "Solicitud enviada" }));
   });
 
   test("the direction and the shipment type are locked, as in Pricing", async () => {

@@ -8,12 +8,15 @@ import { usePermissions } from "@/composables/usePermissions";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import { useAppStore } from "@/stores/app";
 import { returnToQuoteList } from "@/utils/quoteScreen";
-import { hasFailed, notifySuccess } from "@/utils/request";
+import { hasFailed, notifySuccess, rowsOf } from "@/utils/request";
+import QuoteSaveChoiceDialog from "@/components/folderPricing/PricingRequest/QuoteSaveChoiceDialog.vue";
+import AduanaPricingRequestButton from "./AduanaPricingRequestButton.vue";
 import AduanaQuoteActionDialog from "./AduanaQuoteActionDialog.vue";
 import AduanaQuoteComparisonStep from "./AduanaQuoteComparisonStep.vue";
 import AduanaQuoteCostsStep from "./AduanaQuoteCostsStep.vue";
 import AduanaQuoteDataStep from "./AduanaQuoteDataStep.vue";
 import AduanaQuoteNotesStep from "./AduanaQuoteNotesStep.vue";
+import { requestPricingAfterSave, showRequestOutcome, type SaveChoice } from "./aduanaQuoteFlow";
 import { dollars } from "./aduanaQuoteFormat";
 import { completeProblem, valuesProblem } from "./aduanaQuoteRules";
 
@@ -38,10 +41,12 @@ const router = useRouter();
 const { can } = usePermissions();
 const canEdit = can("aduanaQuoteList", "MODIFICAR");
 const canSave = props.quoteId ? canEdit : can("aduanaQuoteNew", "NUEVO");
+const canRequest = canSave && canEdit;
 const isReadonly = props.readonly || (props.quoteId !== undefined && !canEdit);
 const step = shallowRef(STEP.data);
 const dataStep = useTemplateRef("dataStep");
 const actionDialog = useTemplateRef("actionDialog");
+const saveChoiceDialog = useTemplateRef("saveChoiceDialog");
 const saving = shallowRef(false);
 const notesOpened = shallowRef(false);
 const hasOptions = computed(() => store.options.length > 0);
@@ -89,7 +94,7 @@ watch(step, (current) => {
 async function afterData() {
   if (!(await syncRoute())) return;
   const action = await actionDialog.value?.ask();
-  if (action === "draft") await save(false);
+  if (action === "draft" || action === "draft_and_request") await save(false, action === "draft" ? "save_only" : "save_and_request");
   if (action !== "quote") return;
   store.startCosts();
   step.value = STEP.costs;
@@ -108,17 +113,17 @@ function goToSale() {
 }
 
 // Set before the first await, so a second click during the route sync or the checks cannot start another save.
-async function save(isComplete: boolean) {
+async function save(isComplete: boolean, choice?: SaveChoice) {
   if (saving.value) return;
   saving.value = true;
   try {
-    await checkAndSave(isComplete);
+    await checkAndSave(isComplete, choice);
   } finally {
     saving.value = false;
   }
 }
 
-async function checkAndSave(isComplete: boolean) {
+async function checkAndSave(isComplete: boolean, choice?: SaveChoice) {
   if (!(await syncRoute())) return;
   const dataProblem = isComplete ? await dataStep.value?.findProblem() : null;
   if (dataProblem) {
@@ -133,15 +138,19 @@ async function checkAndSave(isComplete: boolean) {
     warn(problem);
     return;
   }
+  const saveChoice = choice ?? (canRequest ? await saveChoiceDialog.value?.ask() : "save_only");
+  if (!saveChoice) return;
   const answer = await store.save(isComplete);
   if (!answer.estadoflag) {
     warn(answer.mensaje);
     return;
   }
   notifySuccess(answer.mensaje);
+  const outcome = await requestPricingAfterSave(saveChoice, { saved: true, quoteId: store.saved?.id ?? rowsOf(answer)[0]?.id });
   await router.push(
     store.saved ? { name: "aduanaQuoteView", params: { quoteId: store.saved.id } } : { name: "aduanaQuoteList" },
   );
+  if (outcome) showRequestOutcome(outcome);
 }
 
 async function openSaved(quoteId: string) {
@@ -168,8 +177,13 @@ onMounted(async () => {
       to="#quote-bar-slot"
     >
       <span class="quote-profit">Profit / Ganancia {{ dollars(store.currentTotals?.profit ?? 0) }}</span>
+      <v-spacer />
+      <AduanaPricingRequestButton
+        v-if="canEdit && store.saved"
+        :quote-id="store.saved.id"
+        activator="text"
+      />
       <template v-if="canSave && hasOptions && !store.readonly">
-        <v-spacer />
         <v-btn
           variant="elevated"
           color="#009688"
@@ -180,7 +194,6 @@ onMounted(async () => {
         </v-btn>
       </template>
       <template v-else-if="canEdit && store.readonly && store.saved">
-        <v-spacer />
         <v-btn
           variant="elevated"
           color="#009688"
@@ -260,7 +273,9 @@ onMounted(async () => {
     <AduanaQuoteActionDialog
       ref="actionDialog"
       :can-save="canSave"
+      :can-request="canRequest"
     />
+    <QuoteSaveChoiceDialog ref="saveChoiceDialog" />
   </v-container>
 </template>
 

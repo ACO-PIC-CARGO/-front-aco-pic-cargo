@@ -34,6 +34,7 @@ export const savedQuote = (fields: Partial<SavedQuote> = {}): SavedQuote => ({
   port_destination: "MEXICO-PROGRESO",
   packages: 3, weight_kg: 120.5, volume_m3: 1.5, dangerous_goods: null, goods_description: "Repuestos",
   fob: 1000, freight: null, insurance: null, supplier_name: null, supplier_phone: null, supplier_address: null,
+  pricing_notes: null,
   containers: [],
   multipliers: [],
   services: [

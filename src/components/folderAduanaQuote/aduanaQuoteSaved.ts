@@ -75,6 +75,7 @@ export const stateFromSaved = (quote: SavedQuote): QuoteState => {
     services: quote.services,
     options: quote.options.map(optionFromSaved),
     notes: { MAIN: notesOf("MAIN"), INCLUDES: notesOf("INCLUDES"), EXCLUDES: notesOf("EXCLUDES") },
+    pricing_notes: quote.pricing_notes ?? "",
   };
 };
 

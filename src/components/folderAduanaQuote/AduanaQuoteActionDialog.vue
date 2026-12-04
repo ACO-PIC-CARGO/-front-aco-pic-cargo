@@ -2,9 +2,9 @@
 import { shallowRef } from "vue";
 import colors from "vuetify/util/colors";
 
-type QuoteAction = "draft" | "quote";
+type QuoteAction = "draft" | "draft_and_request" | "quote";
 
-defineProps<{ canSave: boolean }>();
+defineProps<{ canSave: boolean; canRequest: boolean }>();
 
 const TITLE = "Cotizar";
 const open = shallowRef(false);
@@ -90,6 +90,18 @@ defineExpose({ ask });
           @click="choose('quote')"
         >
           Pasar a Cotizar
+        </v-btn>
+        <v-btn
+          v-if="canRequest"
+          class="text-none"
+          variant="flat"
+          color="blue-darken-3"
+          height="56"
+          rounded="lg"
+          prepend-icon="mdi-send-outline"
+          @click="choose('draft_and_request')"
+        >
+          Solicitar a Pricing
         </v-btn>
       </div>
     </v-card>

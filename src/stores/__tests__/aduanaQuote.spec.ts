@@ -290,6 +290,27 @@ describe("aduanaQuote store", () => {
     expect(httpMock).toHaveBeenCalledTimes(1);
   });
 
+  describe("list", () => {
+    const filters = { from: "2026-11-04", to: "2026-12-04", status_id: null, search: " 12 ", page: 2, itemsPerPage: 25 };
+    const params = () => (httpMock.mock.lastCall![0] as { params: object }).params;
+
+    test("all quotes filter by their creation dates, without a tab view", async () => {
+      httpMock.mockResolvedValue(answered([]));
+
+      await useAduanaQuoteStore().list({ ...filters, view: "" });
+
+      expect(params()).toEqual({ from: "2026-11-04", to: "2026-12-04", search: "12", limit: 25, offset: 25 });
+    });
+
+    test("a tab filters by its own dates and never by creation dates", async () => {
+      httpMock.mockResolvedValue(answered([]));
+
+      await useAduanaQuoteStore().list({ ...filters, view: "pending_send" });
+
+      expect(params()).toEqual({ view: "pending_send", view_from: "2026-11-04", view_to: "2026-12-04", search: "12", limit: 25, offset: 25 });
+    });
+  });
+
   describe("openSaved", () => {
     const REFUSED = { data: { estadoflag: false, mensaje: "No encontramos esta cotización.", tipomensaje: "TMSGINF", data: [] } };
 
@@ -444,6 +465,18 @@ describe("aduanaQuote store", () => {
             data: expect.objectContaining({ client_id: 7, updated_at: "2026-11-20T10:00:00.123456-05:00" }),
           }),
         );
+      });
+
+      test("the note to Pricing is shown as saved and saved again with its changes", async () => {
+        const store = await editing(savedQuote({ pricing_notes: "Revisar flete" }));
+        expect(store.pricingNotes).toBe("Revisar flete");
+
+        store.pricingNotes = "  Revisar flete y seguro ";
+        await store.save(true);
+
+        expect(httpMock).toHaveBeenLastCalledWith(expect.objectContaining({ data: expect.objectContaining({ pricing_notes: "Revisar flete y seguro" }) }));
+        store.reset();
+        expect(store.pricingNotes).toBe("");
       });
 
       test.each(["aduana_quote_setup", "aduana_quote_costs"])("without %s it is not opened, so wrong amounts are never saved", async (path) => {

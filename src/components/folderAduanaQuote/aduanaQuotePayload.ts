@@ -9,6 +9,7 @@ export interface QuoteState {
   services: QuoteService[];
   options: QuoteOption[];
   notes: QuoteNotes;
+  pricing_notes: string;
 }
 
 const NOTE_ORDER: NoteKind[] = ["MAIN", "INCLUDES", "EXCLUDES"];
@@ -85,6 +86,7 @@ export const quotePayload = (state: QuoteState, context: LineContext, { isComple
     supplier_name: textOrNull(header.supplier_name),
     supplier_phone: textOrNull(header.supplier_phone),
     supplier_address: textOrNull(header.supplier_address),
+    pricing_notes: state.pricing_notes.trim(),
     containers: isFcl
       ? cargo.containers
           .filter((container) => container.container_id !== null && toNumber(container.quantity) > 0)

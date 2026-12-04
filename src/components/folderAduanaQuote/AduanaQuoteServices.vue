@@ -5,6 +5,7 @@ import Swal from "sweetalert2";
 import { amountRule } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import type { Id, QuoteService } from "@/types/aduanaQuote";
+import AduanaPricingNoteField from "./AduanaPricingNoteField.vue";
 import { required } from "./aduanaQuoteFieldRules";
 import { money } from "./aduanaQuoteFormat";
 import { cifOf, serviceLineCount } from "./aduanaQuoteLines";
@@ -189,6 +190,7 @@ defineExpose({ validate });
           </p>
         </v-col>
       </v-row>
+      <AduanaPricingNoteField class="mt-4" />
     </v-card-text>
     <v-divider />
     <v-dialog

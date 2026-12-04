@@ -1,5 +1,6 @@
 import type { TaxBaseRow } from "@/components/Configuracion/Aduanas/aduanaTaxCalculator";
 import type { AduanaTax, TaxCalc, TaxEffect, TaxScope } from "@/types/aduanaCatalog";
+import type { MessageDirection } from "@/components/folderPricing/InternalCommunication/messageLabel";
 
 /** Postgres bigint ids arrive as strings, ids inside jsonb as numbers: compare them with String(). */
 export type Id = number | string;
@@ -248,6 +249,8 @@ export interface SavedQuote
   services: QuoteService[];
   options: SavedOption[];
   notes: { kind: NoteKind; text: string }[];
+  /** The first message of its thread with Pricing, written with the quote. */
+  pricing_notes: string | null;
 }
 
 export interface AduanaQuoteListRow {
@@ -265,9 +268,22 @@ export interface AduanaQuoteListRow {
   sale_total: Amount;
   is_complete: boolean;
   total_count: Id;
+  priority_color: string | null;
+  pricing: string | null;
+  last_message_body: string | null;
+  last_message_direction: MessageDirection | null;
+  message_count: number;
+  returned_to_sales_at: string | null;
+  pricing_request_blocked: boolean;
+  last_pricing_request_at: string | null;
 }
 
+/** A list tab: every quote, the ones Sales sent to Pricing, or the ones Pricing sent back. */
+export type AduanaQuoteView = "" | "pending_send" | "returned";
+
 export interface AduanaQuoteListFilters {
+  view: AduanaQuoteView;
+  /** The tab's own dates on a tab, the creation dates otherwise. */
   from: string | null;
   to: string | null;
   status_id: Id | null;
