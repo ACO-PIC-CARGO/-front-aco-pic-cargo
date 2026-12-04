@@ -3,6 +3,7 @@ import { abrirArchivo } from "@/composables/useVisorArchivo";
 import { shortDate } from "@/utils/dates";
 import { editadoEnBancos, operacionBanco, tieneVariosExpedientes, usuarioCorto } from "@/utils/solicitudVista";
 import ExpedienteVarios from "@/components/folderRequests/ExpedienteVarios.vue";
+import SoporteHoras from "@/components/folderBilling/SoporteHoras.vue";
 import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useDisplay } from "vuetify";
@@ -260,7 +261,7 @@ const headers = computed(() => [
   columna("Fecha de solicitud", "fechasolicitud"),
   fija("Expediente", "expediente", 160),
   fija("Proveedor", "proveedor", 170),
-  columna("Monto", "monto"),
+  fija("Monto", "monto", 160),
   // datos para pagar: Método de pago, Banco, SWIFT (del instructivo), Beneficiario, Cuenta y N.° de Factura Comercial
   columna("Método de pago", "tipopago"),
   columna("Banco", "banco"),
@@ -1008,6 +1009,10 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
                 @click="eliminarSoporte(item)"
               />
             </div>
+            <SoporteHoras
+              :subido="item.fecha_soporte"
+              :aviso="item.fecha_aviso_soporte"
+            />
             <!-- con el soporte cargado ya se puede registrar el pago en Bancos -->
             <button
               v-if="item.id_pagoegreso"

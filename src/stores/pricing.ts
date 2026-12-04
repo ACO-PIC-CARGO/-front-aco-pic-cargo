@@ -4756,14 +4756,13 @@ export const usePricingStore = defineStore("pricing", () => {
       }
       if (res.isDenied) {
         if (quoteId) {
-          router.push({
-            name: "verQuote",
-            params: { id: quoteId, step: 5 },
-          });
-
-          setTimeout(() => {
-            window.location.reload();
-          }, 1000);
+          // Recargar recién cuando la URL ya es la de la cotización: desde Tráfico la pantalla tarda en cargar
+          // y un reload a ciegas recargaba Tráfico en vez de abrir el paso de correos.
+          void router
+            .push({ name: "verQuote", params: { id: quoteId, step: 5 } })
+            .then(() => {
+              if (router.currentRoute.value.name === "verQuote") window.location.reload();
+            });
         } else {
           console.warn("No se encontró el ID en la ruta actual");
         }

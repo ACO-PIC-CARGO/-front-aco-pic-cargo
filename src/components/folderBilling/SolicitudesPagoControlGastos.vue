@@ -13,6 +13,7 @@ import { tienePerfilRevision, useRevisionSolicitudPago } from "@/composables/use
 import SoportePagoDialog from "./SoportePagoDialog.vue";
 import SolicitudPagoVerDialog from "./SolicitudPagoVerDialog.vue";
 import SolicitudesPagoMovil from "./SolicitudesPagoMovil.vue";
+import SoporteHoras from "./SoporteHoras.vue";
 import RechazarSolicitudDialog from "./RechazarSolicitudDialog.vue";
 import { useRechazoSolicitud, verMotivoRechazo } from "@/composables/useRechazoSolicitud";
 import ClientePagoChip from "./ClientePagoChip.vue";
@@ -579,6 +580,10 @@ defineExpose({ cargar });
                     <v-icon>mdi-trash-can-outline</v-icon>
                   </v-btn>
                 </span>
+                <SoporteHoras
+                  :subido="s.fecha_registropago"
+                  :aviso="s.fecha_aviso_soporte"
+                />
                 <!-- con el soporte cargado ya se puede registrar el pago en Bancos -->
                 <button
                   v-if="s.id_pagoegreso"

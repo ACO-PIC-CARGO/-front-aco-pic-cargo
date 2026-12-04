@@ -200,7 +200,7 @@ const headers = computed(() => [
   columna("Fecha de solicitud", "fechasolicitud"),
   fija("Expediente", "expediente", 160),
   fija("Cliente", "cliente", 170),
-  columna("Monto", "monto"),
+  fija("Monto", "monto", 160),
   columna("Banco", "banco"),
   columna("N° de cuenta / Código", "nrocuenta"),
   columna("Estado", "estado"),

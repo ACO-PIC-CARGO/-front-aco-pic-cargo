@@ -88,13 +88,13 @@ test("a closed card shows the bank exit number as a chip once it is registered",
   expect(w.find(".mov__chip--salida").text()).toContain("Salida N° OP-77");
 });
 
-test("with the client's collection request the card shows Ver Pago del Cliente and Confirmar Ingresos", async () => {
+test("a request from the instructivo with the client's collection request shows Ver Pago del Cliente and Confirmar Ingresos", async () => {
   setActivePinia(createPinia());
   const store = useSolicitudesMasterStore();
   // ya cargado: no vuelve a pedir
   store.asegurarCobros = vi.fn(() => Promise.resolve(null));
   store.cobros = { 7: [{ codigo: "SC-1", codigo_estado: "LISTO", estado: "Pendiente por confirmar", voucher_path: "https://x/v.jpg", soportes: [] }] } as never;
-  const w = montar([fila(5, "LISTO", "Listo para transferir", { id_master: 7, cliente_pago: "NO" })]);
+  const w = montar([fila(5, "LISTO", "Listo para transferir", { id_master: 7, cliente_pago: "NO", pago_instructivoflag: true })]);
   await w.find(".mov__vermas").trigger("click");
   const botones = w.findAll(".mov__clibtn").map((b) => b.text());
   expect(botones).toEqual(["Ver Pago del Cliente", "Confirmar Ingresos"]);

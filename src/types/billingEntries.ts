@@ -358,6 +358,8 @@ export interface SolicitudPagoControl {
   fechapago: string | null;
   usuario_pagado: string | null;
   fecha_registropago: string | null;
+  /** hora del aviso del soporte de pago */
+  fecha_aviso_soporte?: string | null;
   tiposoporte: number | null;
   soporte_path: string | null;
   soporte_nombre: string | null;
@@ -477,6 +479,9 @@ export interface SolicitudPagoBandeja {
   multiexpedienteflag?: boolean;
   /** fecha de la salida / ingreso en Bancos (Fecha de Pago del Histórico y de Solicitudes Pagadas) */
   fecha_pago_banco?: string | null;
+  /** hora en que se subió el soporte de pago y hora del aviso */
+  fecha_soporte?: string | null;
+  fecha_aviso_soporte?: string | null;
   /** expedientes amarrados a la solicitud (solo la del reporte) */
   expedientes_solicitud?: string | null;
   total: number | string;
