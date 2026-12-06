@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Swal from "sweetalert2";
 import moment from "moment";
@@ -425,6 +425,11 @@ async function imprimir() {
     appStore.spiner = false;
   }
 }
+
+// Control de Gastos also saves instructivo documents through the Pricing store, so it must not keep the Aduanas kind.
+onBeforeUnmount(() => {
+  pricingStore.quoteKind = "PRICING";
+});
 
 onMounted(async () => {
   await Promise.all([

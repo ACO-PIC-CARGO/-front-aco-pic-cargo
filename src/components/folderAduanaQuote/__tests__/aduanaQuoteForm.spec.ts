@@ -17,7 +17,7 @@ const can = vi.hoisted(() => vi.fn());
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
 vi.mock("sweetalert2", () => ({ default: { fire: vi.fn() } }));
 vi.mock("@/router", () => ({ default: { push } }));
-vi.mock("vue-router", async (original) => ({ ...(await original<object>()), useRouter: () => ({ push }) }));
+vi.mock("vue-router", async (original) => ({ ...(await original<object>()), useRouter: () => ({ push }), useRoute: () => ({ query: {} }) }));
 vi.mock("@/composables/usePermissions", () => ({ usePermissions: () => ({ can }) }));
 
 const httpMock = vi.mocked(http as unknown as (config: { url: string; method?: string }) => Promise<{ data: unknown }>);
