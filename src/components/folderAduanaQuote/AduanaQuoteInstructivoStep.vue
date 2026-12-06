@@ -8,6 +8,8 @@ import FileSequenceInstructivo from "@/components/comun/FileSequenceInstructivo.
 import MasterSelectDialog from "@/components/comun/MasterSelectDialog.vue";
 import AprobarDestinoDialog from "@/components/comun/AprobarDestinoDialog.vue";
 import TelefonoVista from "@/components/comun/TelefonoVista.vue";
+import QuoteInTrafficNotice from "@/components/folderTraffic/QuoteInTrafficNotice.vue";
+import { useQuoteTrafficSend } from "@/composables/useQuoteTrafficSend";
 import { usePermissions } from "@/composables/usePermissions";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import { useAppStore } from "@/stores/app";
@@ -48,10 +50,12 @@ const optionHouse = [
   { id: "2", text: "Sumar los nuevos montos, a los costos ya existentes del house" },
 ];
 
+const quoteTraffic = useQuoteTrafficSend({ quoteKind: "ADUANA_QUOTE", quoteId: () => quoteId.value, approved: () => approved.value });
+const pendingTrafficFile = quoteTraffic.pendingFile;
 const seleccionQuoteAprobar = ref(false);
-const sendTarget = ref<SendTarget | null>("OPERATIONS");
+const sendTarget = quoteTraffic.target;
 const nro_propuesta = ref<number | string>("");
-const sendTargets = computed<SendTarget[]>(() => (approved.value || !canModify ? [] : ["OPERATIONS"]));
+const sendTargets = computed<SendTarget[]>(() => (canModify ? quoteTraffic.targets.value : []));
 const opcionesAprobables = computed(() =>
   usedOptions(quote.value).map((option) => ({
     value: option.number,
@@ -65,7 +69,10 @@ const modoVista = ref(false);
 const sendingInstructivo = shallowRef(false);
 const verPrevisualizacion = ref(true);
 const verDatosPreview = ref(true);
-const instructivoDestino = computed<SendTarget>(() => "OPERATIONS");
+const instructivoDestino = computed<SendTarget>(() => {
+  if (sendingInstructivo.value && sendTarget.value) return sendTarget.value;
+  return pendingTrafficFile.value ? "TRAFFIC" : "OPERATIONS";
+});
 
 const aprobarflag = ref(false);
 const loading = ref(false);
@@ -95,7 +102,10 @@ const isGroupedMaster = computed(() => {
 const activarBotonAsociarMaster = computed(() => !isGroupedMaster.value);
 const mostrarMensajeClienteVariosExp = isGroupedMaster;
 
-const approvalState = computed(() => (approved.value ? "APROBADO" : "POR APROBAR"));
+const approvalState = computed(() => {
+  if (pendingTrafficFile.value) return `EN TRÁFICO ${pendingTrafficFile.value.code_traffic}`;
+  return approved.value ? "APROBADO" : "POR APROBAR";
+});
 const nroPropuestaActual = computed(() => usedOptions(quote.value)[0]?.number ?? "");
 const usedOption = computed(() => usedOptions(quote.value)[0]);
 const numero = (valor: unknown, decimales = 2) =>
@@ -194,7 +204,6 @@ async function abrirSeleccionDeQuoteAAprobar() {
     .cargarMaster(pricingStore.datosPrincipales as unknown as Parameters<typeof appStore.cargarMaster>[0])
     .catch((error) => console.error(error));
   nro_propuesta.value = usedOptions(quote.value)[0]!.number;
-  sendTarget.value = "OPERATIONS";
   seleccionQuoteAprobar.value = true;
 }
 
@@ -280,6 +289,12 @@ async function abrirModalAprobar() {
       cancelButtonText: "No aprobar.",
     });
     if (answer.isDismissed) return;
+  }
+  seleccionQuoteAprobar.value = false;
+  if (quoteTraffic.goesToTraffic.value) {
+    // The database computes the sales and costs from the used option, so Pricing's amounts go empty.
+    await quoteTraffic.sendQuote({ totalIngreso: 0, igvIngreso: 0, valorIngreso: 0, id_opcion: null, listCostosInstructivo: [], listVentasInstructivo: [] });
+    return;
   }
   await chooseExpediente();
 }
@@ -434,6 +449,7 @@ onBeforeUnmount(() => {
 onMounted(async () => {
   await Promise.all([
     cargarInstructivo(),
+    quoteTraffic.load(),
     pricingStore.getShipment(),
     pricingStore.getModality(),
     pricingStore.getIncoterms(),
@@ -501,7 +517,7 @@ onMounted(async () => {
           prepend-icon="mdi-send-outline"
           @click="abrirSeleccionDeQuoteAAprobar()"
         >
-          Enviar a Operaciones
+          Enviar a Operaciones / Tráfico
         </v-btn>
         <v-btn
           v-if="approved && canModify"
@@ -520,6 +536,10 @@ onMounted(async () => {
         </v-btn>
       </div>
 
+      <QuoteInTrafficNotice
+        v-if="pendingTrafficFile"
+        :file="pendingTrafficFile"
+      />
       <section class="ie-sec">
         <div class="ie-sec__head">
           <span class="ie-sec__num">01.</span> Datos del Embarque
