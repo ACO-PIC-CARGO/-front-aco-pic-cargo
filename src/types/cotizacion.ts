@@ -797,6 +797,8 @@ export interface ApprovalOnMaster {
   nuevoexpediente?: boolean;
   url_folderonedrive?: string | null;
   quoteId: number | string | string[] | null | undefined;
+  /** Where "continue with the emails" goes; Pricing quotes go back to their step 5. */
+  returnRoute?: { name: string; params: Record<string, string>; query?: Record<string, string> };
 }
 
 export interface ParametrosTextoWhatsapp {

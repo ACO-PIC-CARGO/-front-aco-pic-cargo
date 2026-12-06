@@ -4696,6 +4696,7 @@ export const usePricingStore = defineStore("pricing", () => {
     nuevoexpediente,
     url_folderonedrive,
     quoteId,
+    returnRoute,
   }: ApprovalOnMaster): void {
     const name = code_master + " - " + datosPrincipales.value.nombre;
     const id_branch = sessionBranchId();
@@ -4758,7 +4759,11 @@ export const usePricingStore = defineStore("pricing", () => {
         });
       }
       if (res.isDenied) {
-        if (quoteId) {
+        if (returnRoute) {
+          void router.push(returnRoute).then(() => {
+            if (router.currentRoute.value.name === returnRoute.name) window.location.reload();
+          });
+        } else if (quoteId) {
           // Recargar recién cuando la URL ya es la de la cotización: desde Tráfico la pantalla tarda en cargar
           // y un reload a ciegas recargaba Tráfico en vez de abrir el paso de correos.
           void router

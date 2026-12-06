@@ -2243,6 +2243,18 @@ describe("pricing store", () => {
         expect(router.push).toHaveBeenCalledWith({ name: "verQuote", params: { id: "12895", step: 5 } });
       });
 
+      test("an Aduanas approval goes back to the Aduanas quote on its instructivo step", async () => {
+        vi.mocked(Swal.fire).mockResolvedValue({ isDenied: true } as never);
+        const pricing = usePricingStore();
+        pricing.datosPrincipales = { nombre: "ZEVALLOS" };
+        const returnRoute = { name: "aduanaQuoteView", params: { quoteId: "50" }, query: { step: "5" } };
+
+        pricing.finishApprovalOnMaster({ id_master: 905, code_master: "M-905", mensaje: "ok", nuevoexpediente: true, quoteId: "50", returnRoute });
+        await flushPromises();
+
+        expect(router.push).toHaveBeenCalledWith(returnRoute);
+      });
+
       test("aprobarCotizacion only warns when the route has no quote id", async () => {
         const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
         respond({ aprobar_cotizacion: accepted([{ id_master: 904, code_master: "M-904" }]) });

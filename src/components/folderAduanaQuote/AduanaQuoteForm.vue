@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, shallowRef, useTemplateRef, watch, watchEffect } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import Swal from "sweetalert2";
 import moment from "moment";
 import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
@@ -15,6 +15,7 @@ import AduanaQuoteActionDialog from "./AduanaQuoteActionDialog.vue";
 import AduanaQuoteComparisonStep from "./AduanaQuoteComparisonStep.vue";
 import AduanaQuoteCostsStep from "./AduanaQuoteCostsStep.vue";
 import AduanaQuoteDataStep from "./AduanaQuoteDataStep.vue";
+import AduanaQuoteInstructivoStep from "./AduanaQuoteInstructivoStep.vue";
 import AduanaQuoteNotesStep from "./AduanaQuoteNotesStep.vue";
 import { requestPricingAfterSave, showRequestOutcome, type SaveChoice } from "./aduanaQuoteFlow";
 import { dollars } from "./aduanaQuoteFormat";
@@ -23,7 +24,7 @@ import { completeProblem, valuesProblem } from "./aduanaQuoteRules";
 /** Without a quote the form creates one; with it, it edits the saved quote, or only shows it when read-only. */
 const props = defineProps<{ quoteId?: string; readonly?: boolean }>();
 
-const STEP = { data: 1, costs: 2, comparison: 3, notes: 4 };
+const STEP = { data: 1, costs: 2, comparison: 3, notes: 4, instructivo: 5 };
 const ROUTE_DEBOUNCE_MS = 400;
 const READONLY = { readonly: true };
 const READONLY_FIELDS = {
@@ -38,6 +39,7 @@ const READONLY_FIELDS = {
 const store = useAduanaQuoteStore();
 const appStore = useAppStore();
 const router = useRouter();
+const route = useRoute();
 const { can } = usePermissions();
 const canEdit = can("aduanaQuoteList", "MODIFICAR");
 const canSave = props.quoteId ? canEdit : can("aduanaQuoteNew", "NUEVO");
@@ -51,6 +53,7 @@ const saving = shallowRef(false);
 const notesOpened = shallowRef(false);
 const hasOptions = computed(() => store.options.length > 0);
 const isShown = computed(() => !props.quoteId || store.saved !== null);
+const instructivoShown = computed(() => store.readonly && Boolean(store.saved?.is_complete));
 const notesReachable = computed(() => store.readonly || notesOpened.value || Boolean(store.saved?.options.length));
 
 // Before the steps are created, since they start from the store's mode.
@@ -158,6 +161,7 @@ async function openSaved(quoteId: string) {
   const failure = await store.openSaved(quoteId, { readonly: isReadonly });
   appStore.spiner = false;
   if (failure) await returnToQuoteList(failure, "aduanaQuoteList");
+  else if (route.query.step === String(STEP.instructivo) && instructivoShown.value) step.value = STEP.instructivo;
 }
 
 onMounted(async () => {
@@ -237,6 +241,15 @@ onMounted(async () => {
           :complete="store.readonly"
           :editable="notesReachable"
         />
+        <template v-if="instructivoShown">
+          <v-divider />
+          <v-stepper-item
+            title="Instructivo"
+            :value="STEP.instructivo"
+            :complete="Boolean(store.saved?.approved_at)"
+            editable
+          />
+        </template>
       </v-stepper-header>
       <v-defaults-provider :defaults="store.readonly ? READONLY_FIELDS : undefined">
         <v-stepper-window>
@@ -266,6 +279,12 @@ onMounted(async () => {
           </v-stepper-window-item>
           <v-stepper-window-item :value="STEP.notes">
             <AduanaQuoteNotesStep />
+          </v-stepper-window-item>
+          <v-stepper-window-item
+            v-if="instructivoShown"
+            :value="STEP.instructivo"
+          >
+            <AduanaQuoteInstructivoStep v-if="step === STEP.instructivo" />
           </v-stepper-window-item>
         </v-stepper-window>
       </v-defaults-provider>
