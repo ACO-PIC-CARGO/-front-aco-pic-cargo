@@ -9,6 +9,8 @@ import { approveAduanaQuote } from "../aduanaQuoteInstructivoApi";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import { useAppStore } from "@/stores/app";
 import { usePricingStore } from "@/stores/pricing";
+import Swal from "sweetalert2";
+import moment from "moment";
 import { savedQuote } from "./savedQuoteFixture";
 
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
@@ -47,10 +49,10 @@ vi.mock("../aduanaQuoteInstructivoApi", () => ({
   printAduanaInstructivo: vi.fn(),
 }));
 
-const mountStep = async () => {
+const mountStep = async (validUntil = "2099-12-31") => {
   setActivePinia(createPinia());
   sessionStorage.setItem("dataUser", JSON.stringify([{ id: 5, id_branch: 1, id_pais: 1 }]));
-  useAduanaQuoteStore().saved = savedQuote({ approved_at: null, options: [{ ...savedQuote().options[1]!, valid_until: "2099-12-31" }] });
+  useAduanaQuoteStore().saved = savedQuote({ approved_at: null, options: [{ ...savedQuote().options[1]!, valid_until: validUntil }] });
   const pricing = usePricingStore();
   for (const loader of ["getShipment", "getModality", "getIncoterms", "getPersonalPricing"] as const) {
     vi.spyOn(pricing, loader).mockResolvedValue(undefined as never);
@@ -72,6 +74,18 @@ describe("step 5 of an Aduanas quote", () => {
 
     expect(traffic.sendQuote).toHaveBeenCalledTimes(1);
     expect(approveAduanaQuote).not.toHaveBeenCalled();
+  });
+
+  test("going to Tráfico skips the Operaciones validity warning, as Pricing", async () => {
+    const { wrapper } = await mountStep(moment().add(5, "days").format("YYYY-MM-DD"));
+
+    wrapper.findComponent(AprobarDestinoDialog).vm.$emit("continuar");
+    await flushPromises();
+    wrapper.findComponent(FileSequenceInstructivo).vm.$emit("continuar");
+    await flushPromises();
+
+    expect(Swal.fire).not.toHaveBeenCalledWith(expect.objectContaining({ confirmButtonText: "Enviar a Operaciones." }));
+    expect(traffic.sendQuote).toHaveBeenCalled();
   });
 
   test("leaving it gives the Pricing store back to Pricing, so other screens never save into the Aduanas quote", async () => {

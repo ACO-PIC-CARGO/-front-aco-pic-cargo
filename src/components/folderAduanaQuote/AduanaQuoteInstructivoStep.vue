@@ -276,6 +276,12 @@ async function abrirModalAprobar() {
     Swal.fire({ icon: "warning", title: "Advertencia", text: "No se puede aprobar ya que la validez ya expiró." });
     return;
   }
+  seleccionQuoteAprobar.value = false;
+  if (quoteTraffic.goesToTraffic.value) {
+    // The database computes the sales and costs from the used option, so Pricing's amounts go empty.
+    await quoteTraffic.sendQuote({ totalIngreso: 0, igvIngreso: 0, valorIngreso: 0, id_opcion: null, listCostosInstructivo: [], listVentasInstructivo: [] });
+    return;
+  }
   const daysLeft = validityDaysLeftWhenShort(option.valid_until, today());
   if (daysLeft !== null) {
     const answer = await Swal.fire({
@@ -290,12 +296,6 @@ async function abrirModalAprobar() {
       cancelButtonText: "No aprobar.",
     });
     if (answer.isDismissed) return;
-  }
-  seleccionQuoteAprobar.value = false;
-  if (quoteTraffic.goesToTraffic.value) {
-    // The database computes the sales and costs from the used option, so Pricing's amounts go empty.
-    await quoteTraffic.sendQuote({ totalIngreso: 0, igvIngreso: 0, valorIngreso: 0, id_opcion: null, listCostosInstructivo: [], listVentasInstructivo: [] });
-    return;
   }
   await chooseExpediente();
 }
