@@ -7,6 +7,7 @@ import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { usePermissions } from "@/composables/usePermissions";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import { useAppStore } from "@/stores/app";
+import { askAdminCredentials } from "@/utils/adminCredentials";
 import { returnToQuoteList } from "@/utils/quoteScreen";
 import { hasFailed, notifySuccess, rowsOf } from "@/utils/request";
 import QuoteSaveChoiceDialog from "@/components/folderPricing/PricingRequest/QuoteSaveChoiceDialog.vue";
@@ -156,11 +157,27 @@ async function checkAndSave(isComplete: boolean, choice?: SaveChoice) {
   if (outcome) showRequestOutcome(outcome);
 }
 
+async function authorizeApprovedEdit() {
+  const admin = await askAdminCredentials(
+    "Esta cotización ya está aprobada. Para editarla, escribe el usuario y la clave de un administrador. Al guardar quedará pendiente de aprobar otra vez.",
+    [["aduanaQuoteList", "MODIFICAR"]],
+  );
+  if (!admin) {
+    await router.push({ name: "aduanaQuoteList" });
+    return;
+  }
+  store.approvedEditAdmin = admin;
+}
+
 async function openSaved(quoteId: string) {
   appStore.spiner = true;
   const failure = await store.openSaved(quoteId, { readonly: isReadonly });
   appStore.spiner = false;
-  if (failure) await returnToQuoteList(failure, "aduanaQuoteList");
+  if (failure) {
+    await returnToQuoteList(failure, "aduanaQuoteList");
+    return;
+  }
+  if (!isReadonly && store.saved?.approved_at) await authorizeApprovedEdit();
   else if (route.query.step === String(STEP.instructivo) && instructivoShown.value) step.value = STEP.instructivo;
 }
 

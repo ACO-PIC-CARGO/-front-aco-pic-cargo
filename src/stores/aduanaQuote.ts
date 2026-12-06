@@ -1,3 +1,5 @@
+import type { AdminCredentials } from "@/types/seguridad";
+import { withAuthorization } from "@/utils/adminCredentials";
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import moment from "moment";
@@ -158,6 +160,8 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   const startOpening = latestRequestTracker();
   const startPortOrigin = latestRequestTracker();
   const startPortDestination = latestRequestTracker();
+  /** The administrator who authorized editing an approved quote; sent with its save, as Pricing does. */
+  const approvedEditAdmin = ref<AdminCredentials | null>(null);
 
   const post = <Row>(path: string, data: object = { id_branch: sessionBranchId() }) =>
     request<Row>({ method: "post", url: url(path), headers: JSON_HEADERS, data });
@@ -165,6 +169,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   function reset() {
     startOpening();
     saved.value = null;
+    approvedEditAdmin.value = null;
     readonly.value = false;
     header.value = emptyHeader();
     cargo.value = emptyCargo();
@@ -444,7 +449,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     );
     pendingSave = request<{ id: Id; number: number }>({
       ...(saved.value
-        ? { method: "put", url: url(`aduana_quotes/${saved.value.id}`), data: { ...payload, updated_at: saved.value.updated_at } }
+        ? { method: "put", url: url(`aduana_quotes/${saved.value.id}`), data: { ...payload, updated_at: saved.value.updated_at, ...withAuthorization(approvedEditAdmin.value) } }
         : { method: "post", url: url("aduana_quotes"), data: payload }),
       headers: JSON_HEADERS,
     }).finally(() => {
@@ -471,6 +476,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   }
 
   return {
+    approvedEditAdmin,
     setup,
     marketing,
     statuses,

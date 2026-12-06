@@ -467,6 +467,19 @@ describe("aduanaQuote store", () => {
         );
       });
 
+      test("an approved quote is saved with the administrator who authorized the edit, and a reset forgets it", async () => {
+        const store = await editing(savedQuote({ approved_at: "2026-12-06T10:00:00Z" }));
+        store.approvedEditAdmin = { usuario: "admin", clave: "secreto" };
+
+        await store.save(true);
+
+        expect(httpMock).toHaveBeenLastCalledWith(
+          expect.objectContaining({ data: expect.objectContaining({ autorizacion: { usuario: "admin", clave: "secreto" } }) }),
+        );
+        store.reset();
+        expect(store.approvedEditAdmin).toBeNull();
+      });
+
       test("the note to Pricing is shown as saved and saved again with its changes", async () => {
         const store = await editing(savedQuote({ pricing_notes: "Revisar flete" }));
         expect(store.pricingNotes).toBe("Revisar flete");
