@@ -18,6 +18,7 @@ import type { AduanaInstructivoData } from "@/types/aduanaQuote";
 import type { ExpedienteMaster, HouseAsociadoMaster } from "@/types/cotizacion";
 import { askExpedienteKind, askMasterAvailabilityDate } from "@/utils/expedienteChoice";
 import { generateIdempotencyKey } from "@/utils/idempotencia";
+import { reversarCotizacion } from "@/utils/reversarCotizacion";
 import { rowsOf } from "@/utils/request";
 import { sessionBranchId, sessionSucursal, sessionUser } from "@/utils/sesion";
 import type { SendTarget } from "@/utils/trafficSend";
@@ -423,6 +424,11 @@ async function approve(details: AduanaApproval) {
   });
 }
 
+async function reversar() {
+  const reversada = await reversarCotizacion(quoteId.value, `${quote.value.number}-A`, `aduana_quote_reverse/${quoteId.value}`);
+  if (reversada) window.location.reload();
+}
+
 async function imprimir() {
   if (!data.value) return;
   appStore.spiner = true;
@@ -526,6 +532,14 @@ onMounted(async () => {
           @click="abrirInstructivoAprobado()"
         >
           Ver Instructivo
+        </v-btn>
+        <v-btn
+          v-if="approved && data.code_house && canModify"
+          class="ie-btn ie-btn--peligro"
+          prepend-icon="mdi-undo-variant"
+          @click="reversar()"
+        >
+          Reversar Aprobación
         </v-btn>
         <v-btn
           class="ie-btn ie-btn--suave"

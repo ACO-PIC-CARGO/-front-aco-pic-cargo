@@ -3,7 +3,11 @@ import { request } from "@/utils/request";
 
 // Pregunta y reversa una cotización aprobada: la desasocia del house, anula (lógicamente) sus ingresos / costos
 // y la deja sin aprobar. Devuelve true si se reversó.
-export async function reversarCotizacion(idQuote: number | string, quote?: string | number | null): Promise<boolean> {
+export async function reversarCotizacion(
+  idQuote: number | string,
+  quote?: string | number | null,
+  path = "reversar_cotizacion",
+): Promise<boolean> {
   const answer = await Swal.fire({
     icon: "warning",
     title: "¿Desea reversar la aprobación?",
@@ -22,7 +26,7 @@ export async function reversarCotizacion(idQuote: number | string, quote?: strin
   Swal.fire({ title: "Reversando cotización", allowOutsideClick: false, didOpen: () => Swal.showLoading() });
   const res = await request({
     method: "put",
-    url: import.meta.env.VITE_URL_MAIN + "reversar_cotizacion",
+    url: import.meta.env.VITE_URL_MAIN + path,
     headers: { "Content-Type": "application/json" },
     data: { id_quote: idQuote },
   });
