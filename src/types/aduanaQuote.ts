@@ -293,6 +293,16 @@ export interface AduanaQuoteListRow {
   returned_to_sales_at: string | null;
   pricing_request_blocked: boolean;
   last_pricing_request_at: string | null;
+  created_time: string | null;
+  status_code: number | null;
+  approved: boolean;
+  client_phone: string | null;
+  port_origin: string | null;
+  port_destination: string | null;
+  incoterm: string | null;
+  shipment_code: string | null;
+  modality_code: string | null;
+  marketing: string | null;
 }
 
 /** A list tab: every quote, the ones Sales sent to Pricing, or the ones Pricing sent back. */
@@ -307,4 +317,24 @@ export interface AduanaQuoteListFilters {
   search: string;
   page: number;
   itemsPerPage: number;
+  /** The "Filtrar Cotización" panel, as Pricing's list. */
+  panel?: AduanaQuotePanelFilters;
+}
+
+export interface AduanaQuotePanelFilters {
+  client_id: Id | null;
+  marketing_id: Id | null;
+  status_id: Id | null;
+  pricing_user_id: Id | null;
+  seller_id: Id | null;
+  modality_id: Id | null;
+  shipment_id: Id | null;
+  incoterm_id: Id | null;
+}
+
+export interface AduanaQuoteStatusCount {
+  id: Id;
+  nombre_estado: string;
+  cantidad: number | string;
+  color: string;
 }

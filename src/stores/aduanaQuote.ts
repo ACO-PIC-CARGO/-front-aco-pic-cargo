@@ -29,6 +29,7 @@ import type { EjecutivoCotizacion, EstadoCotizacion, Incoterm, Puerto, TipoCarga
 import type {
   AduanaQuoteListFilters,
   AduanaQuoteListRow,
+  AduanaQuoteStatusCount,
   AduanaQuoteSetup,
   CostCandidate,
   Id,
@@ -458,6 +459,9 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     return pendingSave;
   }
 
+  const panelParams = (filters: AduanaQuoteListFilters) =>
+    Object.fromEntries(Object.entries(filters.panel ?? {}).filter(([key, value]) => key !== "status_id" && value != null));
+
   function list(filters: AduanaQuoteListFilters) {
     return request<AduanaQuoteListRow>({
       method: "get",
@@ -471,6 +475,23 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
         search: filters.search.trim() || undefined,
         limit: filters.itemsPerPage,
         offset: (filters.page - 1) * filters.itemsPerPage,
+        ...panelParams(filters),
+      },
+    });
+  }
+
+  /** The status chips above the list, counted over the same filters. */
+  function statusSummary(filters: AduanaQuoteListFilters) {
+    return request<AduanaQuoteStatusCount>({
+      method: "get",
+      url: url("aduana_quote_status_summary"),
+      headers: JSON_HEADERS,
+      params: {
+        from: filters.view ? undefined : (filters.from ?? undefined),
+        to: filters.view ? undefined : (filters.to ?? undefined),
+        status_id: filters.status_id ?? undefined,
+        search: filters.search.trim() || undefined,
+        ...panelParams(filters),
       },
     });
   }
@@ -529,5 +550,6 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     resetNotes,
     save,
     list,
+    statusSummary,
   };
 });

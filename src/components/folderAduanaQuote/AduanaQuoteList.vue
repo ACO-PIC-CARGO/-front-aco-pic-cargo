@@ -1,23 +1,24 @@
 <script setup lang="ts">
-import { onMounted, ref, shallowRef } from "vue";
-import { storeToRefs } from "pinia";
+import { onMounted, ref, shallowRef, watch } from "vue";
 import { useDisplay } from "vuetify";
 import Swal from "sweetalert2";
+import moment from "moment";
 import FormatFecha from "@/components/comun/FormatFecha.vue";
 import LastCommentPill from "@/components/folderPricing/LastCommentPill.vue";
 import QuotePriorityChip from "@/components/folderPricing/QuotePriorityChip.vue";
 import { withLastMessage } from "@/components/folderPricing/quoteListActions";
 import { usePermissions } from "@/composables/usePermissions";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
-import type { AduanaQuoteListRow, AduanaQuoteView, Id } from "@/types/aduanaQuote";
+import { useAppStore } from "@/stores/app";
+import type { AduanaQuoteListRow, AduanaQuotePanelFilters, AduanaQuoteStatusCount, AduanaQuoteView, Id } from "@/types/aduanaQuote";
 import { hasFailed } from "@/utils/request";
 import AduanaCancelRequestDialog from "./AduanaCancelRequestDialog.vue";
 import AduanaPricingRequestButton from "./AduanaPricingRequestButton.vue";
+import AduanaQuoteFilterPanel from "./AduanaQuoteFilterPanel.vue";
 import AduanaQuoteThread from "./AduanaQuoteThread.vue";
 import AduanaReturnQuoteDialog from "./AduanaReturnQuoteDialog.vue";
 import type { SentAduanaQuoteMessage } from "./aduanaQuoteFlowApi";
-import { dayMonthYear, money } from "./aduanaQuoteFormat";
-import { initialListDates } from "./aduanaQuoteListView";
+import { initialListDates, modalityShort, rowClassOf } from "./aduanaQuoteListView";
 
 const props = withDefaults(defineProps<{ view?: AduanaQuoteView }>(), { view: "" });
 
@@ -29,35 +30,38 @@ interface ListHeader {
   minWidth?: string;
 }
 
+/** The columns of Pricing's quote list, in its order. */
 const BASE_HEADERS: ListHeader[] = [
-  { title: "Acciones", key: "actions", sortable: false },
-  { title: "N°", key: "number", sortable: false },
-  { title: "Fecha", key: "created_on", sortable: false },
-  { title: "Cliente", key: "client", sortable: false },
-  { title: "Sentido", key: "modality", sortable: false },
-  { title: "Embarque", key: "shipment", sortable: false },
-  { title: "Puerto aduanero", key: "customs_port", sortable: false },
-  { title: "Estado", key: "status", sortable: false },
-  { title: "Prioridad", key: "priority", sortable: false },
-  { title: "Ejecutivo", key: "seller", sortable: false },
-  { title: "Ejecutivo pricing", key: "pricing", sortable: false },
-  { title: "Venta", key: "sale_total", sortable: false, align: "end" },
-  { title: "Tipo", key: "is_complete", sortable: false },
+  { title: "", key: "actions", sortable: false },
+  { title: "PRIORIDAD", key: "priority", sortable: false },
+  { title: "FECHA CREACIÓN", key: "created_on", sortable: false },
+  { title: "ESTATUS", key: "status", sortable: false },
+  { title: "NÚMERO DE COTIZACIÓN", key: "number", sortable: false },
+  { title: "EJECUTIVO PRICING", key: "pricing", sortable: false },
+  { title: "EJECUTIVO VENTAS", key: "seller", sortable: false },
+  { title: "CLIENTE", key: "client", sortable: false },
+  { title: "TELÉFONO", key: "client_phone", sortable: false },
+  { title: "SENTIDO", key: "modality_code", sortable: false },
+  { title: "T. C.", key: "shipment_code", sortable: false },
+  { title: "INCOTERMS", key: "incoterm", sortable: false },
+  { title: "ORIGEN", key: "port_origin", sortable: false },
+  { title: "DESTINO", key: "port_destination", sortable: false },
+  { title: "MARKETING", key: "marketing", sortable: false },
 ];
 const TAB_DATE_COLUMNS: Partial<Record<AduanaQuoteView, { after: string; column: ListHeader }>> = {
-  pending_send: { after: "actions", column: { title: "Última solicitud", key: "last_pricing_request_at", sortable: false } },
-  returned: { after: "created_on", column: { title: "Fecha de retorno a Ventas", key: "returned_to_sales_at", sortable: false } },
+  pending_send: { after: "actions", column: { title: "ÚLTIMA SOLICITUD", key: "last_pricing_request_at", sortable: false } },
+  returned: { after: "created_on", column: { title: "FECHA DE RETORNO A VENTAS", key: "returned_to_sales_at", sortable: false } },
 };
-const LAST_COMMENT: ListHeader = { title: "Último comentario", key: "last_message_body", sortable: false, minWidth: "300px" };
+const LAST_COMMENT: ListHeader = { title: "ÚLTIMO COMENTARIO", key: "last_message_body", sortable: false, minWidth: "300px" };
 const NO_DATA_TEXTS: Record<AduanaQuoteView, string> = {
-  "": "Aún no hay cotizaciones de aduana en estas fechas. Crea una desde COTIZAR ADUANA.",
+  "": "Aún no hay cotizaciones de aduana con estos filtros. Crea una con NUEVA COTIZACIÓN.",
   pending_send: "No hay cotizaciones pendientes en esas fechas. Amplía las fechas en el filtro.",
   returned: "No hay solicitudes retornadas a Ventas por corregir.",
 };
-const DATE_LABELS: Record<AduanaQuoteView, { from: string; to: string }> = {
-  "": { from: "Desde", to: "Hasta" },
-  pending_send: { from: "Solicitud desde", to: "Solicitud hasta" },
-  returned: { from: "Devuelta desde", to: "Devuelta hasta" },
+const DATE_LABELS: Record<AduanaQuoteView, { by: string; from: string; to: string }> = {
+  "": { by: "Fecha Creación", from: "Desde", to: "Hasta" },
+  pending_send: { by: "Fecha Solicitud", from: "Desde", to: "Hasta" },
+  returned: { by: "Fecha Retorno", from: "Desde", to: "Hasta" },
 };
 
 /** The tabs hide the status, as Pricing does, and show their own date and the last comment. */
@@ -69,8 +73,19 @@ function headersFor(view: AduanaQuoteView): ListHeader[] {
   return [...headers, LAST_COMMENT];
 }
 
+const emptyPanel = (): AduanaQuotePanelFilters => ({
+  client_id: null,
+  marketing_id: null,
+  status_id: null,
+  pricing_user_id: null,
+  seller_id: null,
+  modality_id: null,
+  shipment_id: null,
+  incoterm_id: null,
+});
+
 const store = useAduanaQuoteStore();
-const { statuses } = storeToRefs(store);
+const appStore = useAppStore();
 const { smAndDown } = useDisplay();
 const { can } = usePermissions();
 const canCreate = can("aduanaQuoteNew", "NUEVO");
@@ -81,32 +96,38 @@ const dates = initialListDates(props.view);
 
 const from = shallowRef<string | null>(dates.from);
 const to = shallowRef<string | null>(dates.to);
-const statusId = shallowRef<Id | null>(null);
+const panel = ref<AduanaQuotePanelFilters>(emptyPanel());
+const panelOpen = shallowRef(false);
 const search = shallowRef("");
 const page = shallowRef(1);
 const itemsPerPage = shallowRef(25);
 const rows = ref<AduanaQuoteListRow[]>([]);
+const summary = ref<AduanaQuoteStatusCount[]>([]);
 const total = shallowRef(0);
 const loading = shallowRef(false);
 const expanded = ref<string[]>([]);
 const returningQuoteId = shallowRef<Id | null>(null);
 const cancellingQuoteId = shallowRef<Id | null>(null);
 
+const currentFilters = () => ({
+  view: props.view,
+  from: from.value,
+  to: to.value,
+  status_id: panel.value.status_id,
+  search: search.value ?? "",
+  page: page.value,
+  itemsPerPage: itemsPerPage.value,
+  panel: panel.value,
+});
+
 async function load() {
   loading.value = true;
-  const answer = await store.list({
-    view: props.view,
-    from: from.value,
-    to: to.value,
-    status_id: statusId.value,
-    search: search.value ?? "",
-    page: page.value,
-    itemsPerPage: itemsPerPage.value,
-  });
+  const [answer, counts] = await Promise.all([store.list(currentFilters()), store.statusSummary(currentFilters())]);
   loading.value = false;
   if (hasFailed(answer)) Swal.fire({ icon: "error", text: answer.mensaje });
   rows.value = answer.estadoflag ? answer.data : [];
   total.value = Number(rows.value[0]?.total_count ?? 0);
+  summary.value = counts.estadoflag ? counts.data : [];
 }
 
 function onOptions(options: { page: number; itemsPerPage: number }) {
@@ -120,7 +141,34 @@ function applyFilters() {
   load();
 }
 
+function filterByStatus(statusId: Id) {
+  panel.value = { ...panel.value, status_id: statusId };
+  applyFilters();
+}
+
+function applyPanel(filters: AduanaQuotePanelFilters, panelFrom: string | null, panelTo: string | null) {
+  panel.value = filters;
+  if (!props.view) {
+    from.value = panelFrom;
+    to.value = panelTo;
+  }
+  applyFilters();
+}
+
+function clearFilters() {
+  panel.value = emptyPanel();
+  search.value = "";
+  const initial = initialListDates(props.view);
+  from.value = initial.from;
+  to.value = initial.to;
+  applyFilters();
+}
+
+watch([from, to], applyFilters);
+
 const rowKey = (row: AduanaQuoteListRow) => String(row.id);
+const rowProps = ({ item }: { item: AduanaQuoteListRow }) => ({ class: rowClassOf(item) });
+const createdDate = (date: string) => moment(date).locale("en").format("DD/MMM/YY");
 
 function toggleThread(row: AduanaQuoteListRow) {
   expanded.value = expanded.value.includes(rowKey(row)) ? [] : [rowKey(row)];
@@ -136,96 +184,141 @@ function afterAction() {
   load();
 }
 
-onMounted(() => store.loadStatuses());
+onMounted(() => Promise.all([store.loadCatalogs(), appStore.cargarClientes()]));
 </script>
 
 <template>
   <v-card class="px-3 px-sm-5 py-4">
+    <v-row class="mb-2 align-center">
+      <v-col
+        v-for="chip in summary"
+        :key="chip.id"
+        cols="12"
+        lg="2"
+        class="d-none d-md-flex"
+      >
+        <v-chip
+          size="small"
+          variant="flat"
+          :color="chip.color"
+          style="cursor: pointer"
+          @click="filterByStatus(chip.id)"
+        >
+          {{ chip.nombre_estado }} Total: {{ chip.cantidad }}
+        </v-chip>
+      </v-col>
+      <v-spacer />
+      <v-btn
+        v-if="canCreate"
+        color="teal-darken-2"
+        variant="elevated"
+        class="ma-2"
+        :to="{ name: 'aduanaQuoteNew' }"
+      >
+        NUEVA COTIZACIÓN
+      </v-btn>
+    </v-row>
+    <div class="applied-filters">
+      <div class="d-flex flex-wrap align-center ga-4">
+        <h2 class="applied-filters__title">
+          Filtros Aplicados
+        </h2>
+        <v-btn
+          color="default"
+          variant="outlined"
+          size="small"
+          prepend-icon="mdi-filter-remove"
+          @click="clearFilters"
+        >
+          Limpiar Filtro
+        </v-btn>
+      </div>
+      <v-divider class="my-3" />
+      <v-row density="compact">
+        <v-col
+          cols="12"
+          sm="4"
+        >
+          <v-text-field
+            :model-value="dateLabels.by"
+            label="Fecha Por"
+            prepend-icon="mdi-calendar-month"
+            variant="outlined"
+            density="compact"
+            readonly
+          />
+        </v-col>
+        <v-col
+          cols="12"
+          sm="4"
+        >
+          <FormatFecha
+            v-model="from"
+            :label="dateLabels.from"
+            outlined
+            dense
+            clearable
+          />
+        </v-col>
+        <v-col
+          cols="12"
+          sm="4"
+        >
+          <FormatFecha
+            v-model="to"
+            :label="dateLabels.to"
+            outlined
+            dense
+            clearable
+          />
+        </v-col>
+      </v-row>
+    </div>
     <v-row
       density="compact"
-      class="mb-2"
+      class="mt-2"
     >
       <v-col
         cols="12"
-        sm="6"
-        md="2"
-      >
-        <FormatFecha
-          v-model="from"
-          :label="dateLabels.from"
-          outlined
-          dense
-          clearable
-        />
-      </v-col>
-      <v-col
-        cols="12"
-        sm="6"
-        md="2"
-      >
-        <FormatFecha
-          v-model="to"
-          :label="dateLabels.to"
-          outlined
-          dense
-          clearable
-        />
-      </v-col>
-      <v-col
-        cols="12"
-        sm="6"
-        md="3"
-      >
-        <v-select
-          v-model="statusId"
-          :items="statuses"
-          item-title="name"
-          item-value="id"
-          label="Estado"
-          clearable
-          variant="outlined"
-          density="compact"
-        />
-      </v-col>
-      <v-col
-        cols="12"
-        sm="6"
-        md="3"
+        lg="4"
       >
         <v-text-field
           v-model="search"
-          label="Cliente o número"
-          prepend-inner-icon="mdi-magnify"
-          clearable
+          label="Buscar"
+          placeholder="Buscar..."
+          append-inner-icon="mdi-magnify"
           variant="outlined"
           density="compact"
+          clearable
           @keydown.enter="applyFilters"
+          @click:append-inner="applyFilters"
         />
       </v-col>
       <v-col
         cols="12"
-        md="2"
-        class="d-flex flex-wrap ga-2"
+        lg="8"
+        class="text-right"
       >
         <v-btn
-          color="primary"
-          variant="tonal"
+          color="info"
+          size="small"
+          class="mx-1 my-1"
           prepend-icon="mdi-filter"
-          @click="applyFilters"
+          @click="panelOpen = true"
         >
-          Buscar
+          Filtrar
         </v-btn>
         <v-btn
-          v-if="canCreate"
-          color="success"
-          prepend-icon="mdi-plus"
-          :to="{ name: 'aduanaQuoteNew' }"
+          color="default"
+          size="small"
+          class="mx-1 my-1"
+          prepend-icon="mdi-filter-remove"
+          @click="clearFilters"
         >
-          Cotizar
+          Limpiar
         </v-btn>
       </v-col>
     </v-row>
-
     <v-data-table-server
       v-model:expanded="expanded"
       :headers="headers"
@@ -236,6 +329,7 @@ onMounted(() => store.loadStatuses());
       :item-value="rowKey"
       :loading="loading"
       :mobile="smAndDown"
+      :row-props="rowProps"
       loading-text="Cargando cotizaciones de aduana…"
       :no-data-text="NO_DATA_TEXTS[view]"
       class="elevation-1 aduana-quote-list"
@@ -367,25 +461,30 @@ onMounted(() => store.loadStatuses());
         </div>
       </template>
       <template #[`item.created_on`]="{ item }">
-        {{ dayMonthYear(item.created_on) }}
+        {{ createdDate(item.created_on) }}<br>{{ item.created_time }}
+      </template>
+      <template #[`item.number`]="{ item }">
+        {{ item.number }}-A
+      </template>
+      <template #[`item.status`]="{ item }">
+        {{ item.status }}
+        <v-chip
+          v-if="!item.is_complete"
+          size="x-small"
+          variant="tonal"
+          class="ms-1"
+        >
+          Borrador
+        </v-chip>
+      </template>
+      <template #[`item.modality_code`]="{ item }">
+        {{ modalityShort(item.modality_code) }}
       </template>
       <template #[`item.priority`]="{ item }">
         <QuotePriorityChip
           :name="item.priority"
           :color="item.priority_color"
         />
-      </template>
-      <template #[`item.sale_total`]="{ item }">
-        {{ money(Number(item.sale_total ?? 0)) }}
-      </template>
-      <template #[`item.is_complete`]="{ item }">
-        <v-chip
-          :color="item.is_complete ? 'success' : 'grey'"
-          size="small"
-          variant="tonal"
-        >
-          {{ item.is_complete ? "Completa" : "Borrador" }}
-        </v-chip>
       </template>
       <template #[`item.last_message_body`]="{ item }">
         <LastCommentPill
@@ -426,10 +525,50 @@ onMounted(() => store.loadStatuses());
       @cancelled="afterAction"
       @close="cancellingQuoteId = null"
     />
+    <AduanaQuoteFilterPanel
+      v-model="panelOpen"
+      :filters="panel"
+      :from="from"
+      :to="to"
+      :dated="!view"
+      @apply="applyPanel"
+      @clear="clearFilters"
+    />
   </v-card>
 </template>
 
 <style scoped>
+.applied-filters {
+  padding: 16px 24px;
+  border-radius: 16px;
+  background: #f4f6fc;
+}
+
+.applied-filters__title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 400;
+}
+
+/* Pricing's row colors by status. */
+.aduana-quote-list :deep(tr.t-red) {
+  color: red;
+}
+
+.aduana-quote-list :deep(tr.t-green) {
+  color: green;
+}
+
+.aduana-quote-list :deep(tr.t-green-approved) {
+  background-color: #c8e6c9 !important;
+  color: #2e7d32 !important;
+  font-weight: 500;
+}
+
+.aduana-quote-list :deep(tr.t-black) {
+  color: #000;
+}
+
 .aduana-quote-list :deep(.v-table__wrapper) {
   container-type: inline-size;
 }
