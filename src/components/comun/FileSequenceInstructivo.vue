@@ -31,6 +31,7 @@ import {
 } from "@/composables/useMetodosPagoProveedor";
 import { usePuertoStore } from "@/stores/puerto";
 import { usePricingStore } from "@/stores/pricing";
+import { instructivoShippersRequest } from "@/utils/instructivoEndpoints";
 import { useShipmentSubtypeStore } from "@/stores/shipmentSubtype";
 import type { ArchivoComprobante, ArchivoInicial } from "@/types/archivos";
 import type { Modalidad } from "@/types/catalogos";
@@ -89,6 +90,7 @@ const pricingStore = usePricingStore() as ReturnType<typeof usePricingStore> & {
   emailaddress?: string;
   itemsProveedorList?: FichaInstructivo[];
 };
+const shippersRequest = (quoteId: unknown) => instructivoShippersRequest(pricingStore.quoteKind, quoteId);
 const puertoStore = usePuertoStore();
 const shipmentSubtypeStore = useShipmentSubtypeStore();
 // "Servicio" = sub tipo de embarque de Datos principales (antes era un paso del instructivo).
@@ -535,7 +537,7 @@ async function cargarSoportesPagoProveedor() {
   const idQuote = props.quoteId ?? route.params.id;
   if (!idQuote) return;
   try {
-    soportesPagoProveedor.value = await listarSoportesPagoProveedor(String(idQuote));
+    soportesPagoProveedor.value = await listarSoportesPagoProveedor(String(idQuote), pricingStore.quoteKind);
   } catch (error) {
     console.error(error);
     soportesPagoProveedor.value = [];
@@ -1408,8 +1410,8 @@ async function cargarShippers() {
   const idQuote = props.quoteId ?? route.params.id;
   const [respuesta] = await Promise.all([
     axios
-      .get<{ estadoflag?: boolean; data?: ShipperDetalle[] }>(`${import.meta.env.VITE_URL_MAIN}listar_shippers_quote`, {
-        params: { id_quote: idQuote },
+      .get<{ estadoflag?: boolean; data?: ShipperDetalle[] }>(`${import.meta.env.VITE_URL_MAIN}${shippersRequest(idQuote).path}`, {
+        params: shippersRequest(idQuote).params,
       })
       .catch((error) => {
         console.error(error);
@@ -1596,8 +1598,8 @@ async function prellenarNuevoPago() {
   let shippers: ShipperDetalle[] = [];
   try {
     const { data } = await axios.get<{ estadoflag?: boolean; data?: ShipperDetalle[] }>(
-      `${import.meta.env.VITE_URL_MAIN}listar_shippers_quote`,
-      { params: { id_quote: props.quoteId ?? route.params.id } },
+      `${import.meta.env.VITE_URL_MAIN}${shippersRequest(props.quoteId ?? route.params.id).path}`,
+      { params: shippersRequest(props.quoteId ?? route.params.id).params },
     );
     shippers = data.estadoflag ? (data.data ?? []).filter((shipper) => shipper.id) : [];
   } catch (error) {

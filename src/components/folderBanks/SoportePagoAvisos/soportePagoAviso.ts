@@ -1,5 +1,6 @@
 import http from "@/api/http";
 import type { ApiResponse } from "@/types/api";
+import { instructivoSupportsPath, type InstructivoQuoteKind } from "@/utils/instructivoEndpoints";
 
 // Aviso que llega al subir / eliminar el soporte de pago de una solicitud (Bancos > Solicitudes de Pago)
 export const SOPORTE_PAGO_AVISO_EVENT = "aviso-soporte-pago";
@@ -62,10 +63,13 @@ export async function marcarAvisoSoportePagoVisto(avisoId: number | string): Pro
   await http({ method: "put", url: url(`solicitud_pago_avisos/${avisoId}/visto`) });
 }
 
-export async function listarSoportesPagoProveedor(quoteId: number | string): Promise<SoportePagoProveedor[]> {
+export async function listarSoportesPagoProveedor(
+  quoteId: number | string,
+  kind: InstructivoQuoteKind = "PRICING",
+): Promise<SoportePagoProveedor[]> {
   const { data } = await http<ApiResponse<SoportePagoProveedor[]>>({
     method: "get",
-    url: url(`quote_pago_proveedor_soportes/${quoteId}`),
+    url: url(instructivoSupportsPath(kind, quoteId)),
   });
   return data.estadoflag ? data.data : [];
 }

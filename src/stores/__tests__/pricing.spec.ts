@@ -615,6 +615,28 @@ describe("pricing store", () => {
       expect(store.datosPrincipales.datosinstructivomanual).toBeUndefined();
     });
 
+    test("an Aduanas quote saves its draft through the Aduanas route and never touches the Pricing quote with its id", async () => {
+      respond({ "aduana_quote_instructivo/16793": accepted([]) });
+      const store = openQuote(16793);
+      store.quoteKind = "ADUANA_QUOTE";
+
+      await store.guardarDatosInstructivo({ id: "16793", shippers: [5], datosInstructivoManual: draft });
+
+      expect(sentConfig("aduana_quote_instructivo/16793")).toMatchObject({ method: "put", data: { shippers: [5], datosInstructivoManual: draft } });
+      expect(sentConfig("actualizar_datos_instructivo_manual")).toBeUndefined();
+      expect(store.datosPrincipales.datosinstructivomanual).toEqual(draft);
+    });
+
+    test("opening a Pricing quote sets the kind back to Pricing", async () => {
+      respond({ getQuoteId: rejected("No se encontraron registros") });
+      const store = usePricingStore();
+      store.quoteKind = "ADUANA_QUOTE";
+
+      await store.getQuote({ id: 1 });
+
+      expect(store.quoteKind).toBe("PRICING");
+    });
+
     test("saving another quote's draft leaves the open quote's draft alone", async () => {
       respond({ actualizar_datos_instructivo_manual: accepted([]) });
       const store = openQuote(16793);
@@ -2112,6 +2134,18 @@ describe("pricing store", () => {
         text: "No se pudieron calcular los ingresos y costos del instructivo. Verifique que existan opciones seleccionadas y costos configurados.",
         showConfirmButton: true,
       });
+    });
+
+    test("an Aduanas quote previews its instructivo through the Aduanas route", async () => {
+      respond({ "aduana_quote_preview_instructivo/77": { path: "files/manual.pdf" } });
+      const pricing = usePricingStore();
+      pricing.quoteKind = "ADUANA_QUOTE";
+      pricing.id = 77;
+
+      await pricing.quotePreviewInstructivoManual({ id: 77, guardarFlag: false });
+
+      expect(sentConfig("aduana_quote_preview_instructivo/77")).toMatchObject({ method: "put", data: { id_quote: 77, guardarFlag: false } });
+      expect(sentConfig("quote_preview_instructivo_manual")).toBeUndefined();
     });
 
     test.each([

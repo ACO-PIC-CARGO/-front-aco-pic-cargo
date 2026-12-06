@@ -81,6 +81,7 @@ import {
 import { callFilterDatesAtAppLoad, quoteFilterDatesAtAppLoad } from "@/utils/appLoad";
 import { currentMonthToDate } from "@/utils/dates";
 import { filledParams } from "@/utils/queryParams";
+import { instructivoPreviewPath, instructivoSavePath, type InstructivoQuoteKind } from "@/utils/instructivoEndpoints";
 import { latestRequestTracker } from "@/utils/latestRequest";
 import { downloadExcel, downloadPdf } from "@/utils/pdfDownload";
 import { requestQuoteReport } from "@/utils/quoteReportSocket";
@@ -139,6 +140,7 @@ export const usePricingStore = defineStore("pricing", () => {
   const bloquearBtnImprimir = ref(true);
   const vendedor = ref("");
   const aprobadoflag = ref(false);
+  const quoteKind = ref<InstructivoQuoteKind>("PRICING");
   const totalIngresos = ref(0);
   const totalCostos = ref(0);
   const totalIngresosAprobar = ref<unknown[]>([]);
@@ -625,7 +627,7 @@ export const usePricingStore = defineStore("pricing", () => {
   async function quotePreviewInstructivoManual(datos: DatosInstructivoManual): Promise<void> {
     const config = {
       method: "put",
-      url: `${import.meta.env.VITE_URL_MAIN}quote_preview_instructivo_manual`,
+      url: `${import.meta.env.VITE_URL_MAIN}${instructivoPreviewPath(quoteKind.value, id.value)}`,
       data: { id_quote: id.value, ...datos },
       headers: {
         "Content-Type": "application/json",
@@ -644,7 +646,7 @@ export const usePricingStore = defineStore("pricing", () => {
   async function guardarDatosInstructivo(datos: DatosInstructivoManual): Promise<void> {
     const config = {
       method: "put",
-      url: `${import.meta.env.VITE_URL_MAIN}actualizar_datos_instructivo_manual`,
+      url: `${import.meta.env.VITE_URL_MAIN}${instructivoSavePath(quoteKind.value, datos.id as number | string)}`,
       data: datos,
       headers: {
         "Content-Type": "application/json",
@@ -1680,6 +1682,7 @@ export const usePricingStore = defineStore("pricing", () => {
     }
   }
   async function getQuote({ id: idQuote }: { id: number | string }): Promise<string | null> {
+    quoteKind.value = "PRICING";
     const response = await request<CotizacionDetalle>({
       method: "get",
       url: import.meta.env.VITE_URL_MAIN + `getQuoteId?id=${idQuote}`,
@@ -7040,6 +7043,7 @@ export const usePricingStore = defineStore("pricing", () => {
     bloquearBtnImprimir,
     vendedor,
     aprobadoflag,
+    quoteKind,
     totalIngresos,
     totalCostos,
     totalIngresosAprobar,

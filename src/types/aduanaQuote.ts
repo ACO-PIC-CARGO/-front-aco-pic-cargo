@@ -1,3 +1,4 @@
+import type { DatosPrincipales } from "@/types/cotizacion";
 import type { TaxBaseRow } from "@/components/Configuracion/Aduanas/aduanaTaxCalculator";
 import type { AduanaTax, TaxCalc, TaxEffect, TaxScope } from "@/types/aduanaCatalog";
 import type { MessageDirection } from "@/components/folderPricing/InternalCommunication/messageLabel";
@@ -251,6 +252,22 @@ export interface SavedQuote
   notes: { kind: NoteKind; text: string }[];
   /** The first message of its thread with Pricing, written with the quote. */
   pricing_notes: string | null;
+  /** Set once it is sent to Operaciones or Tráfico. */
+  approved_at?: string | null;
+  /** The Pricing instructivo draft, in the same shape as table_quote.datosinstructivomanual. */
+  instructivo?: DatosPrincipales["datosinstructivomanual"] | null;
+}
+
+/** What the instructivo needs that the quote view does not bring: the client's tax data and, once approved, its house and master. */
+export interface AduanaInstructivoData {
+  client_document: string | null;
+  client_address: string | null;
+  client_email: string | null;
+  id_house: number | null;
+  code_house: string | null;
+  id_master: number | null;
+  code_master: string | null;
+  master_folder: string | null;
 }
 
 export interface AduanaQuoteListRow {
