@@ -105,7 +105,7 @@ function clear() {
             v-model="draft.pricing_user_id"
             label="Pricing."
             :items="people"
-            item-title="name"
+            item-title="nombrecompleto"
             item-value="id"
             variant="underlined"
             clearable
@@ -119,7 +119,7 @@ function clear() {
             v-model="draft.seller_id"
             label="Ejecutivo."
             :items="people"
-            item-title="name"
+            item-title="nombrecompleto"
             item-value="id"
             variant="underlined"
             clearable

@@ -309,6 +309,19 @@ describe("aduanaQuote store", () => {
 
       expect(params()).toEqual({ view: "pending_send", view_from: "2026-11-04", view_to: "2026-12-04", search: "12", limit: 25, offset: 25 });
     });
+
+    test.each(["", "pending_send"] as const)("the status chips count with the list's filters, without its paging (view %j)", async (view) => {
+      httpMock.mockResolvedValue(answered([]));
+      const store = useAduanaQuoteStore();
+      const shown = { ...filters, view, status_id: 3, panel: { client_id: 7, marketing_id: null, status_id: 3, pricing_user_id: 4, seller_id: null, modality_id: null, shipment_id: null, incoterm_id: null } };
+
+      await store.list(shown);
+      const { limit, offset, ...listed } = params() as Record<string, unknown>;
+      await store.statusSummary(shown);
+
+      expect([limit, offset]).toEqual([25, 25]);
+      expect(params()).toEqual(listed);
+    });
   });
 
   describe("openSaved", () => {

@@ -462,21 +462,21 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   const panelParams = (filters: AduanaQuoteListFilters) =>
     Object.fromEntries(Object.entries(filters.panel ?? {}).filter(([key, value]) => key !== "status_id" && value != null));
 
+  const filterParams = (filters: AduanaQuoteListFilters) => ({
+    ...(filters.view
+      ? { view: filters.view, view_from: filters.from ?? undefined, view_to: filters.to ?? undefined }
+      : { from: filters.from ?? undefined, to: filters.to ?? undefined }),
+    status_id: filters.status_id ?? undefined,
+    search: filters.search.trim() || undefined,
+    ...panelParams(filters),
+  });
+
   function list(filters: AduanaQuoteListFilters) {
     return request<AduanaQuoteListRow>({
       method: "get",
       url: url("aduana_quotes"),
       headers: JSON_HEADERS,
-      params: {
-        ...(filters.view
-          ? { view: filters.view, view_from: filters.from ?? undefined, view_to: filters.to ?? undefined }
-          : { from: filters.from ?? undefined, to: filters.to ?? undefined }),
-        status_id: filters.status_id ?? undefined,
-        search: filters.search.trim() || undefined,
-        limit: filters.itemsPerPage,
-        offset: (filters.page - 1) * filters.itemsPerPage,
-        ...panelParams(filters),
-      },
+      params: { ...filterParams(filters), limit: filters.itemsPerPage, offset: (filters.page - 1) * filters.itemsPerPage },
     });
   }
 
@@ -486,13 +486,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
       method: "get",
       url: url("aduana_quote_status_summary"),
       headers: JSON_HEADERS,
-      params: {
-        from: filters.view ? undefined : (filters.from ?? undefined),
-        to: filters.view ? undefined : (filters.to ?? undefined),
-        status_id: filters.status_id ?? undefined,
-        search: filters.search.trim() || undefined,
-        ...panelParams(filters),
-      },
+      params: filterParams(filters),
     });
   }
 

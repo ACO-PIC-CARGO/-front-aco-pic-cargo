@@ -336,7 +336,7 @@ onMounted(() => Promise.all([store.loadCatalogs(), appStore.cargarClientes()]));
       @update:options="onOptions"
     >
       <template #[`item.actions`]="{ item }">
-        <div class="d-flex align-center">
+        <v-btn-toggle>
           <v-tooltip
             location="top"
             text="Ver"
@@ -458,16 +458,13 @@ onMounted(() => Promise.all([store.loadCatalogs(), appStore.cargarClientes()]));
               </template>
             </v-tooltip>
           </template>
-        </div>
+        </v-btn-toggle>
       </template>
       <template #[`item.created_on`]="{ item }">
         {{ createdDate(item.created_on) }}<br>{{ item.created_time }}
       </template>
       <template #[`item.number`]="{ item }">
         {{ item.number }}-A
-      </template>
-      <template #[`item.status`]="{ item }">
-        {{ item.status }}
         <v-chip
           v-if="!item.is_complete"
           size="x-small"
