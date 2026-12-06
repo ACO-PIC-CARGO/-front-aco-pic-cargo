@@ -1,6 +1,8 @@
 import type { ClienteCotizacion, DatosPrincipales } from "@/types/cotizacion";
 import type { AduanaInstructivoData, SavedQuote } from "@/types/aduanaQuote";
 import type { usePricingStore } from "@/stores/pricing";
+import { request, rowsOf } from "@/utils/request";
+import { getAduanaInstructivoData } from "./aduanaQuoteInstructivoApi";
 
 export interface PricingInstructivoState {
   id: number;
@@ -62,3 +64,18 @@ export const applyToPricingStore = (store: ReturnType<typeof usePricingStore>, s
   store.dataCliente = state.dataCliente;
   store.opcionCostos = [];
 };
+
+const LOAD_FAILED = "No pudimos abrir la cotización de Aduanas. Recarga la página e intenta de nuevo.";
+
+/** Loads a saved Aduanas quote into the Pricing store for its instructivo; answers the problem, or null when loaded. */
+export async function loadAduanaQuoteIntoPricingStore(store: ReturnType<typeof usePricingStore>, quoteId: number | string) {
+  const [view, data] = await Promise.all([
+    request<{ quote: SavedQuote }>({ method: "get", url: `${import.meta.env.VITE_URL_MAIN}aduana_quotes/${quoteId}` }),
+    getAduanaInstructivoData(quoteId),
+  ]);
+  const quote = rowsOf(view)[0]?.quote;
+  const extra = rowsOf(data)[0];
+  if (!quote || !extra) return (!view.estadoflag && view.mensaje) || (!data.estadoflag && data.mensaje) || LOAD_FAILED;
+  applyToPricingStore(store, pricingStateFromAduanaQuote(quote, extra));
+  return null;
+}

@@ -315,3 +315,46 @@ test("inside a read-only host form, like the house screen, the instructivo and t
   const masterField = [...document.querySelectorAll<HTMLElement>(".v-autocomplete")].find((el) => el.textContent?.includes("Expediente"))!;
   expect(masterField.querySelector("input")!.readOnly).toBe(false);
 });
+
+test("an Aduanas quote file loads that quote into the instructivo and, after choosing the emails, goes back to the Aduanas quote", async () => {
+  const aduanaQuoteFile: FileToSend = { ...pricingFile, quote_kind: "ADUANA_QUOTE", id_quote: 4908 };
+  const savedAduanaQuote = {
+    id: 4908, number: 10, client_id: 7, client: "CLIENTE DEMO PRUEBA SAC", client_phone: null, status: "COTIZADO", approved_at: "2026-12-06T10:00:00Z",
+    modality_id: 1, shipment_id: 2, shipment_subtype_id: null, shipment_subtype: null, incoterm_id: 6, port_origin_id: 10,
+    port_destination_id: 20, seller_id: 4, pricing_user_id: null, weight_kg: 850, volume_m3: 4.2, goods_description: "Repuestos", instructivo: null,
+  };
+  respond({
+    "aduana_quotes/4908": accepted([{ quote: savedAduanaQuote }]),
+    "aduana_quote_instructivo_data/4908": accepted([
+      { client_document: "20999999990", client_address: "Av. Demo 123", client_email: null, id_house: 90, code_house: "H", id_master: null, code_master: null, master_folder: null },
+    ]),
+    "traffic/4/send_to_operations": accepted([{ code_master: "2026-01759", id_master: 3831, id_house: 90 }]),
+  });
+  const pricing = usePricingStore();
+  for (const loader of ["getShipment", "getModality", "getIncoterms", "getPersonalPricing"] as const) {
+    vi.spyOn(pricing, loader).mockResolvedValue(undefined as never);
+  }
+  const getQuote = vi.spyOn(pricing, "getQuote");
+  const app = useAppStore();
+  vi.spyOn(app, "cargarProveedores").mockResolvedValue(undefined as never);
+  vi.spyOn(app, "cargarMaster").mockImplementation(async () => {
+    app.itemsMasterList = [quoteMaster];
+  });
+  vi.mocked(Swal.fire).mockResolvedValue({ isDenied: true } as never);
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
+
+  const flow = await mountFlow(aduanaQuoteFile);
+  expect(flow.step).toBe("instructivo");
+  expect(getQuote).not.toHaveBeenCalled();
+  expect(pricing).toMatchObject({ quoteKind: "ADUANA_QUOTE", nro_quote: "10-A" });
+  wrapper!.findComponent({ name: "FileSequenceInstructivo" }).vm.$emit("continuar");
+  await flushPromises();
+  wrapper!.findComponent(MasterSelectDialog).vm.$emit("select", quoteMaster);
+  await flushPromises();
+
+  vi.useRealTimers();
+  expect(router.push).toHaveBeenCalledWith({ name: "aduanaQuoteView", params: { quoteId: 4908 }, query: { step: "5" } });
+  wrapper!.unmount();
+  wrapper = undefined;
+  expect(pricing.quoteKind).toBe("PRICING");
+});
