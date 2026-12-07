@@ -10,7 +10,7 @@ import {
   type QuotePair,
   type QuoteSide,
 } from "./quoteConsolidationApi";
-import { consolidationActions, useQuoteConsolidation } from "./useQuoteConsolidation";
+import { consolidationActions, isDraftCandidate, useQuoteConsolidation } from "./useQuoteConsolidation";
 
 const props = defineProps<{ side: QuoteSide; quoteId: Id; sent: boolean; canChange: boolean }>();
 const emit = defineEmits<{ changed: [pair: QuotePair | null] }>();
@@ -146,7 +146,7 @@ watch(
             >
               <template #append>
                 <v-chip
-                  v-if="!candidate.is_complete"
+                  v-if="isDraftCandidate(candidate)"
                   size="x-small"
                   variant="tonal"
                 >

@@ -7,6 +7,7 @@ import {
   getQuotePair,
   listQuotePairs,
   undoQuoteConsolidation,
+  type ConsolidationCandidate,
   type QuotePair,
   type QuoteSide,
 } from "./quoteConsolidationApi";
@@ -27,6 +28,8 @@ export const consolidationActions = (pair: QuotePair | null, access: { sent: boo
   canConsolidate: !pair && access.canChange && !access.sent,
   canUndo: Boolean(pair) && access.canChange && !pair?.sent,
 });
+
+export const isDraftCandidate = (candidate: ConsolidationCandidate) => candidate.is_complete === false;
 
 export function useQuoteConsolidation(side: QuoteSide, quoteId: () => Id) {
   const pair = shallowRef<QuotePair | null>(null);

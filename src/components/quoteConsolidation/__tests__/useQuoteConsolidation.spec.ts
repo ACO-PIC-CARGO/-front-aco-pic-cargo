@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { JSON_HEADERS, URL_MAIN, accepted, httpMock, rejected, respond } from "@/stores/__tests__/catalogHttp";
-import { consolidationActions, useQuoteConsolidation, useQuoteConsolidationPairs } from "../useQuoteConsolidation";
+import { consolidationActions, isDraftCandidate, useQuoteConsolidation, useQuoteConsolidationPairs } from "../useQuoteConsolidation";
 
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
 
@@ -89,7 +89,7 @@ test("undoing clears the pair", async () => {
 
   const outcome = await consolidation.undo();
 
-  expect(httpMock.mock.calls.at(-1)![0].method).toBe("delete");
+  expect(httpMock.mock.lastCall![0].method).toBe("delete");
   expect(outcome).toEqual({ ok: true, message: UNDONE });
   expect(consolidation.pair.value).toBeNull();
 });
@@ -163,4 +163,12 @@ test.each([
   ["a pair with either quote sent", { ...PAIR, sent: true }, { sent: false, canChange: true }, { canConsolidate: false, canUndo: false }],
 ])("%s offers the right actions", (_case, pair, access, actions) => {
   expect(consolidationActions(pair, access)).toEqual(actions);
+});
+
+test.each([
+  ["an Aduanas quote still being filled in", false, true],
+  ["a complete Aduanas quote", true, false],
+  ["a Pricing quote, which comes without the flag", null, false],
+])("%s is a draft candidate: %s -> %s", (_case, isComplete, draft) => {
+  expect(isDraftCandidate({ id: 1, code: "1", created_on: "01/12/2026", status: "COTIZANDO", is_complete: isComplete })).toBe(draft);
 });

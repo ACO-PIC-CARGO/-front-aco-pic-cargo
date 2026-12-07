@@ -38,7 +38,8 @@ export interface ConsolidationCandidate {
   code: string;
   created_on: string;
   status: string;
-  is_complete: boolean;
+  /** Only Aduanas quotes carry it; a Pricing candidate comes with null. */
+  is_complete: boolean | null;
 }
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
