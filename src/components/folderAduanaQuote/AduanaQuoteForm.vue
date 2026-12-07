@@ -202,14 +202,6 @@ onMounted(async () => {
     >
       <span class="quote-profit">Profit / Ganancia {{ dollars(store.currentTotals?.profit ?? 0) }}</span>
       <v-spacer />
-      <QuoteConsolidationControl
-        v-if="store.saved"
-        side="aduana"
-        :quote-id="store.saved.id"
-        :sent="Boolean(store.saved.approved_at)"
-        :can-change="canEdit"
-        @changed="(pair) => (quotePair = pair)"
-      />
       <AduanaPricingRequestButton
         v-if="canEdit && store.saved"
         :quote-id="store.saved.id"
@@ -241,6 +233,18 @@ onMounted(async () => {
       v-model="step"
       class="pt-0"
     >
+      <div
+        v-if="store.saved"
+        class="d-flex justify-end px-3 pt-2"
+      >
+        <QuoteConsolidationControl
+          side="aduana"
+          :quote-id="store.saved.id"
+          :sent="Boolean(store.saved.approved_at)"
+          :can-change="canEdit"
+          @changed="(pair) => (quotePair = pair)"
+        />
+      </div>
       <v-stepper-header>
         <v-stepper-item
           title="Datos de la Carga"
