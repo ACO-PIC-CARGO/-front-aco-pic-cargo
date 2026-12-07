@@ -6,7 +6,7 @@ const NEGATIVE = "Los montos, cantidades y tasas no pueden ser negativos.";
 
 const negative = (value: Amount | undefined) => toNumber(value) < 0;
 
-export const containerIds = (cargo: QuoteCargo) =>
+export const containerIds = (cargo: Pick<QuoteCargo, "containers">) =>
   [...new Set(cargo.containers.map((container) => Number(container.container_id)).filter((id) => id > 0))].sort((a, b) => a - b);
 
 /** What decides which catalog costs load; container quantities only change line quantities. */
