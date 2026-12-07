@@ -28,6 +28,14 @@ describe("reversing an approved quote", () => {
     expect(sentUrl()).toMatch(/aduana_quote_reverse\/50$/);
   });
 
+  test("the confirmation names the Aduanas quote that is reversed with a consolidated Pricing quote", async () => {
+    await reversarCotizacion(15376, "15376-P", undefined, "12-A");
+
+    expect(vi.mocked(Swal.fire).mock.calls[0]![0]).toMatchObject({
+      html: expect.stringContaining("La cotización de Aduanas <b>12-A</b>, consolidada con ella, también quedará sin aprobar."),
+    });
+  });
+
   test("nothing is sent when the user does not confirm", async () => {
     vi.mocked(Swal.fire).mockResolvedValue({ isConfirmed: false } as never);
 

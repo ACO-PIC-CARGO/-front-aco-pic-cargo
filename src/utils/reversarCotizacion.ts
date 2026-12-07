@@ -7,13 +7,17 @@ export async function reversarCotizacion(
   idQuote: number | string,
   quote?: string | number | null,
   path = "reversar_cotizacion",
+  consolidatedAduanaCode?: string | null,
 ): Promise<boolean> {
   const answer = await Swal.fire({
     icon: "warning",
     title: "¿Desea reversar la aprobación?",
     html:
       `La cotización${quote ? ` <b>${quote}</b>` : ""} se desasociará del house, se anularán sus ingresos y costos ` +
-      "en Control de Gastos y quedará sin aprobar.",
+      "en Control de Gastos y quedará sin aprobar." +
+      (consolidatedAduanaCode
+        ? ` La cotización de Aduanas <b>${consolidatedAduanaCode}</b>, consolidada con ella, también quedará sin aprobar.`
+        : ""),
     showCancelButton: true,
     confirmButtonText: "Sí, reversar aprobación",
     cancelButtonText: "Cancelar",

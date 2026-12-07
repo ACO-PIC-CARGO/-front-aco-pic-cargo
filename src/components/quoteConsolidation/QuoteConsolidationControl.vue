@@ -58,8 +58,8 @@ async function confirmUndo() {
   if (!pair.value) return;
   const { isConfirmed } = await Swal.fire({
     icon: "question",
-    titleText: "Deshacer consolidación",
-    text: `La cotización ${pair.value.pricing_code} de Pricing y la ${pair.value.aduana_code} de Aduanas seguirán por separado.`,
+    titleText: "¿Deshacer la consolidación?",
+    text: "La cotización de Pricing volverá a mostrar sus propios costos e impuestos de aduana.",
     showCancelButton: true,
     confirmButtonText: "Deshacer consolidación",
     cancelButtonText: "Cancelar",

@@ -13,17 +13,20 @@ import { savedQuote } from "./savedQuoteFixture";
 
 const push = vi.hoisted(() => vi.fn());
 const can = vi.hoisted(() => vi.fn());
+const askAdminCredentials = vi.hoisted(() => vi.fn());
 
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
 vi.mock("sweetalert2", () => ({ default: { fire: vi.fn() } }));
 vi.mock("@/router", () => ({ default: { push } }));
 vi.mock("vue-router", async (original) => ({ ...(await original<object>()), useRouter: () => ({ push }), useRoute: () => ({ query: {} }) }));
-vi.mock("@/composables/usePermissions", () => ({ usePermissions: () => ({ can }) }));
+vi.mock("@/composables/usePermissions", () => ({ usePermissions: () => ({ can, canOpen: (route: string) => can(route, "VER") }) }));
+vi.mock("@/utils/adminCredentials", async (original) => ({ ...(await original<object>()), askAdminCredentials }));
 
 const httpMock = vi.mocked(http as unknown as (config: { url: string; method?: string }) => Promise<{ data: unknown }>);
 const answered = (data: unknown[]) => ({ data: { estadoflag: true, mensaje: "", tipomensaje: "", data } });
 
 let wrapper: VueWrapper | undefined;
+let pairOfQuote: unknown[] = [];
 
 const open = async (quote: SavedQuote | null, props: { readonly?: boolean } = {}) => {
   httpMock.mockImplementation(async ({ url }) => {
@@ -32,6 +35,7 @@ const open = async (quote: SavedQuote | null, props: { readonly?: boolean } = {}
         ? answered([{ quote }])
         : { data: { estadoflag: false, mensaje: "No encontramos esta cotización.", tipomensaje: "TMSGINF", data: [] } };
     }
+    if (url.includes("quote_consolidation/aduana/")) return answered(pairOfQuote);
     return answered([]);
   });
   wrapper = mount(AduanaQuoteForm, {
@@ -76,6 +80,7 @@ const openPanels = async () => {
 beforeEach(() => {
   setActivePinia(createPinia());
   vi.resetAllMocks();
+  pairOfQuote = [];
   can.mockReturnValue(true);
   vi.mocked(Swal.fire).mockResolvedValue({ isConfirmed: true } as never);
   // jsdom takes over 40 seconds to style each auto-grow textarea against Vuetify's CSS.
@@ -242,6 +247,24 @@ describe("editing", () => {
     await press("Guardar");
 
     expect(updates()).toMatchObject([{ data: { is_complete: false, options: [] } }]);
+  });
+
+  test("a quote sent as a consolidated pair is not opened for editing: it says to reverse it from Pricing", async () => {
+    pairOfQuote = [{ pricing_quote_id: 77, pricing_code: "14779", aduana_quote_id: "50", aduana_code: "12-A", sent: true }];
+
+    await open(editable({ approved_at: "2026-12-07T10:00:00" }));
+
+    expect(Swal.fire).toHaveBeenCalledWith(
+      expect.objectContaining({ text: "Esta cotización ya se envió consolidada con la de Pricing 14779. Revérsala desde Pricing para editarla." }),
+    );
+    expect(askAdminCredentials).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledWith({ name: "aduanaQuoteView", params: { quoteId: "50" } });
+  });
+
+  test("an approved quote without a pair still asks for an administrator before it is edited", async () => {
+    await open(editable({ approved_at: "2026-12-07T10:00:00" }));
+
+    expect(askAdminCredentials).toHaveBeenCalledTimes(1);
   });
 
   test("without permission to edit, the edit address only shows the quote", async () => {

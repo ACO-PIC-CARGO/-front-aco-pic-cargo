@@ -12,7 +12,7 @@ import { returnToQuoteList } from "@/utils/quoteScreen";
 import { hasFailed, notifySuccess, rowsOf } from "@/utils/request";
 import QuoteSaveChoiceDialog from "@/components/folderPricing/PricingRequest/QuoteSaveChoiceDialog.vue";
 import QuoteConsolidationControl from "@/components/quoteConsolidation/QuoteConsolidationControl.vue";
-import type { QuotePair } from "@/components/quoteConsolidation/quoteConsolidationApi";
+import { getQuotePair, type QuotePair } from "@/components/quoteConsolidation/quoteConsolidationApi";
 import AduanaPricingRequestButton from "./AduanaPricingRequestButton.vue";
 import AduanaQuoteActionDialog from "./AduanaQuoteActionDialog.vue";
 import AduanaQuoteComparisonStep from "./AduanaQuoteComparisonStep.vue";
@@ -172,6 +172,13 @@ async function authorizeApprovedEdit() {
   store.approvedEditAdmin = admin;
 }
 
+async function openApprovedForEdit(quoteId: string) {
+  const sentPair = rowsOf(await getQuotePair("aduana", quoteId)).find((pair) => pair.sent);
+  if (!sentPair) return authorizeApprovedEdit();
+  await warn(`Esta cotización ya se envió consolidada con la de Pricing ${sentPair.pricing_code}. Revérsala desde Pricing para editarla.`);
+  await router.push({ name: "aduanaQuoteView", params: { quoteId } });
+}
+
 async function openSaved(quoteId: string) {
   appStore.spiner = true;
   const failure = await store.openSaved(quoteId, { readonly: isReadonly });
@@ -180,7 +187,7 @@ async function openSaved(quoteId: string) {
     await returnToQuoteList(failure, "aduanaQuoteList");
     return;
   }
-  if (!isReadonly && store.saved?.approved_at) await authorizeApprovedEdit();
+  if (!isReadonly && store.saved?.approved_at) await openApprovedForEdit(quoteId);
   else if (route.query.step === String(STEP.instructivo) && instructivoShown.value) step.value = STEP.instructivo;
 }
 

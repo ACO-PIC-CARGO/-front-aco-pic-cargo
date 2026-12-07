@@ -1694,15 +1694,20 @@ export const usePricingStore = defineStore("pricing", () => {
       datosPrincipales.value.advalorem = vacio;
     }
   }
-  async function loadQuotePair(): Promise<void> {
+  /** False when the pair could not be read: the caller must not take the quote for a lone one. */
+  async function loadQuotePair(): Promise<boolean> {
     const quoteId = id.value;
     if (quoteKind.value !== "PRICING" || !quoteId) {
       quotePair.value = null;
-      return;
+      return true;
     }
     const answer = await getQuotePair("pricing", quoteId);
-    if (!hasFailed(answer)) quotePair.value = rowsOf(answer)[0] ?? null;
-    else if (String(quotePair.value?.pricing_quote_id) !== String(quoteId)) quotePair.value = null;
+    if (!hasFailed(answer)) {
+      quotePair.value = rowsOf(answer)[0] ?? null;
+      return true;
+    }
+    if (String(quotePair.value?.pricing_quote_id) !== String(quoteId)) quotePair.value = null;
+    return false;
   }
   async function getQuote({ id: idQuote }: { id: number | string }): Promise<string | null> {
     quoteKind.value = "PRICING";

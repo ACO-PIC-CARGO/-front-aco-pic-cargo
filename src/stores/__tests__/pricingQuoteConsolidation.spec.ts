@@ -228,6 +228,18 @@ test("a failed read keeps the pair of the same quote and never the pair of anoth
   expect(pricing.quotePair).toBeNull();
 });
 
+test("reading the pair says whether the server answered, so a failed read is never taken for a lone quote", async () => {
+  respond({ [PAIR_PATH]: accepted([pairWith(BLOCK)]) });
+  const pricing = consolidatedQuote();
+  expect(await pricing.loadQuotePair()).toBe(true);
+
+  respond({ [PAIR_PATH]: rejected() });
+  expect(await pricing.loadQuotePair()).toBe(true);
+
+  respond({ [PAIR_PATH]: new Error("offline") });
+  expect(await pricing.loadQuotePair()).toBe(false);
+});
+
 test("opening a quote reads its pair", async () => {
   vi.useRealTimers();
   const quote = { id: QUOTE_ID, statusmain: 1, containers: [], cliente: [{}], servicios: [], opcioncostos: [] };
