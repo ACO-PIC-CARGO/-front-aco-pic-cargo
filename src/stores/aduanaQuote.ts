@@ -5,6 +5,7 @@ import { computed, ref } from "vue";
 import moment from "moment";
 import { goodsTaxesFor } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
 import { isFcl } from "@/components/folderAduanaQuote/aduanaQuoteCargo";
+import { markAduanaQuoteNoticeSeenForQuote } from "@/components/folderAduanaQuote/aduanaQuoteFlowApi";
 import { profitColor } from "@/components/folderAduanaQuote/aduanaQuoteFormat";
 import {
   copyOption,
@@ -275,6 +276,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     if (!isLatest()) return null;
     const quote = rowsOf(answer)[0]?.quote;
     if (!quote) return answer.mensaje;
+    void markAduanaQuoteNoticeSeenForQuote(id);
     if (!mode.readonly && hasFailed(setupAnswer)) return setupAnswer.mensaje;
 
     listUsedRows(quote);

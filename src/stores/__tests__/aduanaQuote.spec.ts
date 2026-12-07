@@ -356,6 +356,24 @@ describe("aduanaQuote store", () => {
       expect(store.currentTotals).toMatchObject({ cost: 30, sale: 300, total: 439 });
     });
 
+    test.each([true, false])("opening a saved quote (read-only %s) closes the notice shared with the Aduanas team", async (readonly) => {
+      const store = useAduanaQuoteStore();
+      answerWith(savedQuote());
+
+      await store.openSaved("50", { readonly });
+
+      expect(httpMock).toHaveBeenCalledWith(expect.objectContaining({ method: "put", url: expect.stringContaining("aduana_quote_notifications/quote/50/seen") }));
+    });
+
+    test("a quote that cannot be opened closes no notice", async () => {
+      const store = useAduanaQuoteStore();
+      answerWith(null);
+
+      await store.openSaved("50", { readonly: true });
+
+      expect(httpMock).not.toHaveBeenCalledWith(expect.objectContaining({ url: expect.stringContaining("aduana_quote_notifications") }));
+    });
+
     test("catalog rows the quote uses stay listed with their saved names after being deactivated", async () => {
       const store = useAduanaQuoteStore();
       answerWith(savedQuote({ containers: [{ container_id: 4, name: "40 HC", quantity: 1 }], seller_id: 8, seller: "EX EMPLEADO" }));

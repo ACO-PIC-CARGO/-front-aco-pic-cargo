@@ -64,7 +64,7 @@ const pressSaveAndRequest = async () => {
 };
 const pricingRequests = () =>
   httpMock.mock.calls.map(([config]) => config).filter(({ method, url }) => method === "post" && url.includes("aduana_quote_pricing_request"));
-const updates = () => httpMock.mock.calls.map(([config]) => config).filter(({ method }) => method === "put");
+const updates = () => httpMock.mock.calls.map(([config]) => config).filter(({ method, url }) => method === "put" && url.includes("aduana_quotes/"));
 
 const openPanels = async () => {
   for (const panel of every<HTMLElement>(".v-expansion-panel-title:not(.v-expansion-panel-title--active)")) {
@@ -187,7 +187,7 @@ describe("editing", () => {
     await press("GUARDAR");
     await pressSaveAndRequest();
 
-    const changes = httpMock.mock.calls.map(([config]) => config).filter(({ method }) => method === "put" || method === "post");
+    const changes = httpMock.mock.calls.map(([config]) => config).filter(({ method, url }) => (method === "put" || method === "post") && !url.includes("aduana_quote_notifications"));
     expect(changes.map(({ method, url }) => `${method} ${url.slice(url.indexOf("aduana_"))}`).slice(-2)).toEqual([
       "put aduana_quotes/50",
       "post aduana_quote_pricing_request/50",

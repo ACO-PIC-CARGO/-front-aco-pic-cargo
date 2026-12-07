@@ -99,5 +99,9 @@ export const listPendingAduanaQuoteNotices = () =>
 export const markAduanaQuoteNoticeSeen = (noticeId: Id) =>
   request({ method: "put", url: url(`aduana_quote_notifications/${noticeId}/seen`), headers: JSON_HEADERS });
 
+/** Opening the quote itself closes the notice shared with the team; the server ignores a quote without one. */
+export const markAduanaQuoteNoticeSeenForQuote = (quoteId: Id) =>
+  request({ method: "put", url: url(`aduana_quote_notifications/quote/${quoteId}/seen`), headers: JSON_HEADERS });
+
 export const dismissAduanaQuoteNotice = (noticeId: Id) =>
   request({ method: "put", url: url(`aduana_quote_notifications/${noticeId}/dismiss`), headers: JSON_HEADERS });
