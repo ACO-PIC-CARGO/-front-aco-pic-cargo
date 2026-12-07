@@ -512,7 +512,15 @@ async function guardarNota() {
 // Los masters del cliente se cargan en segundo plano al abrir "Aprobar" (el diálogo abre al instante);
 // solo se esperan cuando hay que elegir expediente.
 let mastersListos: Promise<unknown> = Promise.resolve();
+/** A consolidated quote waits for its Aduanas quote; the server says what is missing. */
+async function consolidationStopsSend(): Promise<boolean> {
+  await pricingStore.loadQuotePair();
+  const stop = pricingStore.quotePair?.send_stop;
+  if (stop) await Swal.fire({ icon: "warning", title: "Advertencia", text: stop });
+  return Boolean(stop);
+}
 async function abrirSeleccionDeQuoteAAprobar() {
+  if (await consolidationStopsSend()) return;
   const opcionCostos = pricingStore.opcionCostos.filter(
     (v) => !!v.selected,
   );
@@ -585,6 +593,7 @@ function abrirSeleccionCorreo() {
 async function abrirModalAprobar() {
   dialogFiles.value = false;
   dialogSequenceInstructivo.value = false;
+  if (await consolidationStopsSend()) return false;
   await pricingStore.generaInstructivoparaguardata();
   await nextTick();
   const formulario = frmSeleccionQuote.value;

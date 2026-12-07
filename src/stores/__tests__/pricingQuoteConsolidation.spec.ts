@@ -5,7 +5,7 @@ import type { AduanaBlock, QuotePair } from "@/components/quoteConsolidation/quo
 import { blockForPdf } from "@/components/quoteConsolidation/quoteConsolidationBlock";
 import { useEnterprisesStore } from "@/stores/enterprises";
 import { usePricingStore } from "@/stores/pricing";
-import type { OpcionCosto, OpcionVistaPrevia } from "@/types/cotizacion";
+import type { Costo, LineaInstructivo, OpcionCosto, OpcionVistaPrevia } from "@/types/cotizacion";
 import { currencyFormat } from "@/utils/cotizacion";
 import { URL_MAIN, accepted, flushPromises, httpMock, rejected, respond } from "./catalogHttp";
 
@@ -239,4 +239,88 @@ test("opening a quote reads its pair", async () => {
 
   expect(pricing.quotePair).toEqual(pairWith(BLOCK));
   expect(pricing.aduanaBlock).toEqual(BLOCK);
+});
+
+const COSTS_WITH_PROVIDERS: Costo[] = [
+  ...opcion().listCostos,
+  { id: 22, nameservice: "GASTOS LOCALES", eslocalflag: 1, esventaflag: 0, esopcionflag: 1, status: 1, id_multiplicador: 1, costounitario: 30, id_proveedor: 41 },
+  { id: 23, nameservice: "COMISION AGENCIA", esaduanaflag: 1, esventaflag: 0, esopcionflag: 1, status: 1, id_multiplicador: 1, costounitario: 40, id_proveedor: 41 },
+];
+const servicesOf = (rows: LineaInstructivo[] = []) =>
+  rows.filter((row) => row.descripcion !== "TOTAL").map((row) => row.service).filter(Boolean);
+
+async function instructivoOf(pair: QuotePair | null) {
+  vi.useRealTimers();
+  respond({ [PAIR_PATH]: pair ? accepted([pair]) : rejected() });
+  const pricing = consolidatedQuote();
+  pricing.opcionCostos = [opcion({ listCostos: COSTS_WITH_PROVIDERS })];
+  pricing.listInstructivo = [{ sentido: "IMPORTACION" }] as never;
+  pricing.tiporeporte = "DETALLE";
+  await pricing.loadQuotePair();
+  return pricing;
+}
+
+async function sendListsOf(pair: QuotePair | null) {
+  const pricing = await instructivoOf(pair);
+  await pricing.generaInstructivoparaguardata();
+  const lists = pricing.listIngresosInstructivoAprobar[0]!;
+  return { sales: servicesOf(lists.dataVentas), costs: servicesOf(lists.dataCostos), totalIngresos: lists.totalIngresos, totalCostos: lists.totalCostos };
+}
+
+test("the lists sent to Operaciones leave out Pricing's Aduana sales and costs when the pair is ready", async () => {
+  expect(await sendListsOf(pairWith(BLOCK))).toEqual({ sales: ["GASTOS LOCALES"], costs: ["GASTOS LOCALES"], totalIngresos: 200, totalCostos: 30 });
+});
+
+test.each([
+  ["without a pair", null],
+  ["with a draft Aduanas quote", pairWith(null)],
+])("%s the lists sent to Operaciones are as before", async (_case, pair) => {
+  expect(await sendListsOf(pair)).toEqual({
+    sales: ["GASTOS LOCALES", "COMISION AGENCIA"],
+    costs: ["GASTOS LOCALES", "COMISION AGENCIA"],
+    totalIngresos: 300,
+    totalCostos: 70,
+  });
+});
+
+async function printedInstructivoOf(pair: QuotePair | null) {
+  const pricing = await instructivoOf(pair);
+  pricing.generaInstructivo();
+  await flushPromises();
+  return {
+    sales: pricing.listIngresosInstructivo[0]!.opcion!,
+    totalIngresos: pricing.listIngresosInstructivo[0]!.totalIngresos,
+    costs: servicesOf(pricing.listCostosInstructivo[0]!.opcion),
+    taxes: pricing.listImpuestosInstructivo,
+  };
+}
+
+test("the printed instructivo of a ready pair lists the Aduanas sales under their own heading", async () => {
+  const printed = await printedInstructivoOf(pairWith(BLOCK));
+
+  expect(printed.sales).toEqual(expect.arrayContaining([
+    expect.objectContaining({ descripcion: "ADUANA 45-A" }),
+    expect.objectContaining({ service: "Comisión", total: currencyFormat(300) }),
+    expect.objectContaining({ descripcion: "TOTAL", total: currencyFormat(200 + 300 + 36) }),
+  ]));
+  expect(servicesOf(printed.sales)).not.toContain("COMISION AGENCIA");
+  expect(printed.totalIngresos).toBe(500);
+});
+
+test("the printed instructivo of a ready pair leaves Pricing's Aduana costs and taxes out", async () => {
+  const printed = await printedInstructivoOf(pairWith(BLOCK));
+
+  expect(printed.costs).not.toContain("COMISION AGENCIA");
+  expect(printed.costs).toContain("GASTOS LOCALES");
+  expect(printed.taxes).toEqual([]);
+});
+
+test("the printed instructivo of a quote without a pair is as before", async () => {
+  const printed = await printedInstructivoOf(null);
+
+  expect(servicesOf(printed.sales)).toContain("COMISION AGENCIA");
+  expect(printed.sales.some((row) => String(row.descripcion).startsWith("ADUANA "))).toBe(false);
+  expect(printed.totalIngresos).toBe(300);
+  expect(printed.costs).toContain("COMISION AGENCIA");
+  expect(printed.taxes).toHaveLength(1);
 });

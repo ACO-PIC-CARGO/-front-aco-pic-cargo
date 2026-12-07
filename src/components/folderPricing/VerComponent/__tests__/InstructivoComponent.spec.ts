@@ -25,6 +25,8 @@ interface InstructivoState {
   onMasterSelected(master: ExpedienteMaster): void;
   approveQuote(details: AprobacionCotizacion): Promise<void>;
   imprimir(): Promise<void>;
+  abrirSeleccionDeQuoteAAprobar(): Promise<unknown>;
+  abrirModalAprobar(): Promise<unknown>;
 }
 
 const option = (nro_propuesta: number, selected: boolean): OpcionCosto => ({
@@ -100,4 +102,51 @@ test("printing the instructivo prints each chosen option", async () => {
   await screen.imprimir();
 
   expect(print.mock.calls.map(([data]) => data.nro_propuesta)).toEqual([2, 3]);
+});
+
+const SEND_STOP = "La cotización de Aduanas 45-A está en borrador. Pide a Aduanas que la complete o deshaz la consolidación para enviar.";
+const pairStoppedBy = (send_stop: string | null) => ({
+  pricing_quote_id: 77, pricing_code: "14779", aduana_quote_id: "40", aduana_code: "45-A", sent: false, send_stop, block: null,
+});
+
+test("a consolidated quote whose Aduanas quote is not ready says why and does not open the send", async () => {
+  const { pricing, screen } = await mountInstructivo();
+  pricing.opcionCostos = [option(1, true)];
+  vi.spyOn(pricing, "loadQuotePair").mockImplementation(async () => {
+    pricing.quotePair = pairStoppedBy(SEND_STOP);
+  });
+
+  await screen.abrirSeleccionDeQuoteAAprobar();
+
+  expect(Swal.fire).toHaveBeenCalledWith({ icon: "warning", title: "Advertencia", text: SEND_STOP });
+  expect(screen.seleccionQuoteAprobar).toBe(false);
+});
+
+test("the Aduanas quote is read again when the option is confirmed, before the lists to send are built", async () => {
+  const { pricing, screen } = await mountInstructivo();
+  pricing.opcionCostos = [option(1, true)];
+  vi.spyOn(pricing, "loadQuotePair").mockImplementation(async () => {
+    pricing.quotePair = pairStoppedBy(SEND_STOP);
+  });
+
+  await screen.abrirModalAprobar();
+
+  expect(Swal.fire).toHaveBeenCalledWith({ icon: "warning", title: "Advertencia", text: SEND_STOP });
+  expect(pricing.generaInstructivoparaguardata).not.toHaveBeenCalled();
+});
+
+test("a consolidated quote whose Aduanas quote is ready builds its lists after reading the pair", async () => {
+  const { pricing, screen } = await mountInstructivo();
+  const order: string[] = [];
+  vi.spyOn(pricing, "loadQuotePair").mockImplementation(async () => {
+    order.push("pair");
+    pricing.quotePair = pairStoppedBy(null);
+  });
+  vi.mocked(pricing.generaInstructivoparaguardata).mockImplementation(async () => {
+    order.push("lists");
+  });
+
+  await screen.abrirModalAprobar();
+
+  expect(order).toEqual(["pair", "lists"]);
 });
