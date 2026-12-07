@@ -8,6 +8,8 @@ import { usePricingStore } from "@/stores/pricing";
 import { useAduanaStore } from "@/stores/aduana";
 import Swal from "sweetalert2";
 import { returnToQuoteList } from "@/utils/quoteScreen";
+import { usePermissions } from "@/composables/usePermissions";
+import QuoteConsolidationControl from "@/components/quoteConsolidation/QuoteConsolidationControl.vue";
 
 const DatosPrincipales = defineAsyncComponent(
   () =>
@@ -66,6 +68,8 @@ const aduanaStore = useAduanaStore();
 const pricingStore = usePricingStore();
 const enterprisesStore = useEnterprisesStore();
 const masterusuariosStore = useMasterusuariosStore();
+const { can } = usePermissions();
+const canConsolidate = can("lstQuote", "MODIFICAR") || can("lstQuote", "NUEVO") || can("newQuote", "NUEVO");
 
 const editable1 = true;
 const verFlag = ref(true);
@@ -179,6 +183,15 @@ onMounted(async () => {
     v-if="verFlag"
   >
     <v-card elevation="5">
+      <div class="d-flex justify-end px-3 pt-2">
+        <QuoteConsolidationControl
+          side="pricing"
+          :quote-id="String(route.params.id)"
+          :sent="Boolean(pricingStore.aprobadoflag)"
+          :can-change="canConsolidate"
+          @changed="(pair) => (pricingStore.quotePair = pair)"
+        />
+      </div>
       <v-stepper
         v-model="pricingStore.e1"
         non-linear
