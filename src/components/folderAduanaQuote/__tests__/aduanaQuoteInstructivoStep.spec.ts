@@ -5,7 +5,8 @@ import { createPinia, setActivePinia } from "pinia";
 import AduanaQuoteInstructivoStep from "@/components/folderAduanaQuote/AduanaQuoteInstructivoStep.vue";
 import AprobarDestinoDialog from "@/components/comun/AprobarDestinoDialog.vue";
 import FileSequenceInstructivo from "@/components/comun/FileSequenceInstructivo.vue";
-import { approveAduanaQuote } from "../aduanaQuoteInstructivoApi";
+import { approveAduanaQuote, getAduanaInstructivoData } from "../aduanaQuoteInstructivoApi";
+import { reversarCotizacion } from "@/utils/reversarCotizacion";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import { useAppStore } from "@/stores/app";
 import { usePricingStore } from "@/stores/pricing";
@@ -14,6 +15,7 @@ import moment from "moment";
 import { savedQuote } from "./savedQuoteFixture";
 
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
+vi.mock("@/utils/reversarCotizacion", () => ({ reversarCotizacion: vi.fn(async () => false) }));
 vi.mock("sweetalert2", () => ({ default: { fire: vi.fn(async () => ({ isConfirmed: true })) } }));
 const traffic = vi.hoisted(() => ({ sendQuote: vi.fn(async () => true), load: vi.fn(async () => {}) }));
 vi.mock("@/composables/useQuoteTrafficSend", () => ({
@@ -49,16 +51,19 @@ vi.mock("../aduanaQuoteInstructivoApi", () => ({
   printAduanaInstructivo: vi.fn(),
 }));
 
-const mountStep = async (validUntil = "2099-12-31") => {
+const mountStep = async (
+  validUntil = "2099-12-31",
+  { approvedAt = null, consolidatedWith = null }: { approvedAt?: string | null; consolidatedWith?: string | null } = {},
+) => {
   setActivePinia(createPinia());
   sessionStorage.setItem("dataUser", JSON.stringify([{ id: 5, id_branch: 1, id_pais: 1 }]));
-  useAduanaQuoteStore().saved = savedQuote({ approved_at: null, options: [{ ...savedQuote().options[1]!, valid_until: validUntil }] });
+  useAduanaQuoteStore().saved = savedQuote({ approved_at: approvedAt, options: [{ ...savedQuote().options[1]!, valid_until: validUntil }] });
   const pricing = usePricingStore();
   for (const loader of ["getShipment", "getModality", "getIncoterms", "getPersonalPricing"] as const) {
     vi.spyOn(pricing, loader).mockResolvedValue(undefined as never);
   }
   vi.spyOn(useAppStore(), "cargarProveedores").mockResolvedValue(undefined as never);
-  const wrapper = shallowMount(AduanaQuoteInstructivoStep, { global: { renderStubDefaultSlot: true } });
+  const wrapper = shallowMount(AduanaQuoteInstructivoStep, { props: { consolidatedWith }, global: { renderStubDefaultSlot: true } });
   await flushPromises();
   return { wrapper, pricing };
 };
@@ -86,6 +91,27 @@ describe("step 5 of an Aduanas quote", () => {
 
     expect(Swal.fire).not.toHaveBeenCalledWith(expect.objectContaining({ confirmButtonText: "Enviar a Operaciones." }));
     expect(traffic.sendQuote).toHaveBeenCalled();
+  });
+
+  test("a consolidated quote offers no send and says where it is sent from", async () => {
+    const { wrapper } = await mountStep("2099-12-31", { consolidatedWith: "45" });
+
+    expect(wrapper.findComponent(AprobarDestinoDialog).props("targets")).toEqual([]);
+    expect(wrapper.text()).not.toContain("Enviar a Operaciones / Tráfico");
+    expect(wrapper.text()).toContain("Esta cotización está consolidada con la de Pricing 45. Se envía desde ahí.");
+  });
+
+  test("a sent consolidated quote says it is reversed from Pricing instead of reversing", async () => {
+    const answer = await getAduanaInstructivoData("1");
+    vi.mocked(getAduanaInstructivoData).mockResolvedValueOnce({ ...answer, data: [{ ...answer.data[0]!, code_house: "H-1" }] } as never);
+    const { wrapper } = await mountStep("2099-12-31", { approvedAt: "2026-12-01T10:00:00", consolidatedWith: "45" });
+
+    await wrapper.findAll("v-btn-stub").find((button) => button.text().includes("Reversar"))!.trigger("click");
+
+    expect(reversarCotizacion).not.toHaveBeenCalled();
+    expect(Swal.fire).toHaveBeenCalledWith(
+      expect.objectContaining({ text: "Esta cotización está consolidada con la de Pricing 45. Se reversa desde ahí." }),
+    );
   });
 
   test("leaving it gives the Pricing store back to Pricing, so other screens never save into the Aduanas quote", async () => {

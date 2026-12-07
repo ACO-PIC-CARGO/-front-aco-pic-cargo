@@ -11,6 +11,8 @@ import { askAdminCredentials } from "@/utils/adminCredentials";
 import { returnToQuoteList } from "@/utils/quoteScreen";
 import { hasFailed, notifySuccess, rowsOf } from "@/utils/request";
 import QuoteSaveChoiceDialog from "@/components/folderPricing/PricingRequest/QuoteSaveChoiceDialog.vue";
+import QuoteConsolidationControl from "@/components/quoteConsolidation/QuoteConsolidationControl.vue";
+import type { QuotePair } from "@/components/quoteConsolidation/quoteConsolidationApi";
 import AduanaPricingRequestButton from "./AduanaPricingRequestButton.vue";
 import AduanaQuoteActionDialog from "./AduanaQuoteActionDialog.vue";
 import AduanaQuoteComparisonStep from "./AduanaQuoteComparisonStep.vue";
@@ -52,6 +54,7 @@ const actionDialog = useTemplateRef("actionDialog");
 const saveChoiceDialog = useTemplateRef("saveChoiceDialog");
 const saving = shallowRef(false);
 const notesOpened = shallowRef(false);
+const quotePair = shallowRef<QuotePair | null>(null);
 const hasOptions = computed(() => store.options.length > 0);
 const isShown = computed(() => !props.quoteId || store.saved !== null);
 const instructivoShown = computed(() => store.readonly && Boolean(store.saved?.is_complete));
@@ -199,6 +202,14 @@ onMounted(async () => {
     >
       <span class="quote-profit">Profit / Ganancia {{ dollars(store.currentTotals?.profit ?? 0) }}</span>
       <v-spacer />
+      <QuoteConsolidationControl
+        v-if="store.saved"
+        side="aduana"
+        :quote-id="store.saved.id"
+        :sent="Boolean(store.saved.approved_at)"
+        :can-change="canEdit"
+        @changed="(pair) => (quotePair = pair)"
+      />
       <AduanaPricingRequestButton
         v-if="canEdit && store.saved"
         :quote-id="store.saved.id"
@@ -301,7 +312,10 @@ onMounted(async () => {
             v-if="instructivoShown"
             :value="STEP.instructivo"
           >
-            <AduanaQuoteInstructivoStep v-if="step === STEP.instructivo" />
+            <AduanaQuoteInstructivoStep
+              v-if="step === STEP.instructivo"
+              :consolidated-with="quotePair?.pricing_code ?? null"
+            />
           </v-stepper-window-item>
         </v-stepper-window>
       </v-defaults-provider>

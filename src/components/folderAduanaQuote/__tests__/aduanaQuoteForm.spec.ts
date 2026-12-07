@@ -58,6 +58,7 @@ const press = async (text: string) => {
 };
 const PREVIEW = "PREVIEW COTIZACIÓN";
 const REQUEST = "SOLICITAR A PRICING";
+const CONSOLIDATE = "Consolidar";
 const pressSaveAndRequest = async () => {
   every<HTMLElement>("button").find((item) => item.textContent?.includes("GUARDAR Y SOLICITAR"))!.click();
   await flushPromises();
@@ -105,7 +106,7 @@ test("a viewed quote cannot be changed or saved from any of its steps", async ()
     for (const control of every<HTMLElement>(
       ".v-stepper-window button, .v-stepper-window input, .v-stepper-window .v-icon--clickable, #quote-bar-slot button",
     )) {
-      if (!control.closest(".v-expansion-panel-title") && ![PREVIEW, REQUEST].includes(control.textContent?.trim() ?? "")) control.click();
+      if (!control.closest(".v-expansion-panel-title") && ![PREVIEW, REQUEST, CONSOLIDATE].includes(control.textContent?.trim() ?? "")) control.click();
     }
     await flushPromises();
   }

@@ -6,6 +6,8 @@ import moment from "moment";
 import FormatFecha from "@/components/comun/FormatFecha.vue";
 import LastCommentPill from "@/components/folderPricing/LastCommentPill.vue";
 import QuotePriorityChip from "@/components/folderPricing/QuotePriorityChip.vue";
+import QuoteConsolidationChip from "@/components/quoteConsolidation/QuoteConsolidationChip.vue";
+import { useQuoteConsolidationPairs } from "@/components/quoteConsolidation/useQuoteConsolidation";
 import { withLastMessage } from "@/components/folderPricing/quoteListActions";
 import { usePermissions } from "@/composables/usePermissions";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
@@ -85,6 +87,7 @@ const emptyPanel = (): AduanaQuotePanelFilters => ({
 });
 
 const store = useAduanaQuoteStore();
+const consolidationPairs = useQuoteConsolidationPairs("aduana");
 const appStore = useAppStore();
 const { smAndDown } = useDisplay();
 const { can } = usePermissions();
@@ -126,6 +129,7 @@ async function load() {
   loading.value = false;
   if (hasFailed(answer)) Swal.fire({ icon: "error", text: answer.mensaje });
   rows.value = answer.estadoflag ? answer.data : [];
+  void consolidationPairs.load(rows.value.map((row) => row.id));
   total.value = Number(rows.value[0]?.total_count ?? 0);
   summary.value = counts.estadoflag ? counts.data : [];
 }
@@ -473,6 +477,17 @@ onMounted(() => Promise.all([store.loadCatalogs(), appStore.cargarClientes()]));
         >
           Borrador
         </v-chip>
+        <span
+          v-if="consolidationPairs.pairOf(item.id)"
+          class="d-block"
+          @click.stop
+        >
+          <QuoteConsolidationChip
+            side="aduana"
+            :pair="consolidationPairs.pairOf(item.id)!"
+            compact
+          />
+        </span>
       </template>
       <template #[`item.modality_code`]="{ item }">
         {{ modalityShort(item.modality_code) }}
