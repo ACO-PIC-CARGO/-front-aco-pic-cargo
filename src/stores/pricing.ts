@@ -88,6 +88,7 @@ import { requestQuoteReport } from "@/utils/quoteReportSocket";
 import { CONNECTION_ERROR_MESSAGE, hasFailed, notifySuccess, request } from "@/utils/request";
 import { APPROVE_FAILED_MESSAGE } from "@/utils/quoteApproval";
 import { COPY_FAILED_MESSAGE, QUOTE_NOT_FOUND_MESSAGE } from "@/utils/quoteScreen";
+import { createAduanaQuoteFromPricing, wantsAduanaQuote } from "@/components/folderAduanaQuote/aduanaQuoteFromPricing";
 import { newNoteSaved, newNoteToSend } from "@/components/folderPricing/InternalCommunication/newNote";
 import { defaultViewDates } from "@/components/folderPricing/quoteListViewDates";
 import { sessionBranchId, sessionIsoPais, sessionSucursal, sessionUser, sessionUserIdOrEmpty } from "@/utils/sesion";
@@ -1411,6 +1412,11 @@ export const usePricingStore = defineStore("pricing", () => {
       }
     });
   }
+  /** Awaited, because some screens reload the page right after a save and would cut a background request. */
+  async function createAduanaQuote(quoteId: number | string, services: Servicio[], options: OpcionCosto[]) {
+    if (!wantsAduanaQuote(services)) return;
+    await createAduanaQuoteFromPricing(quoteId, calcularTotalFleteVenta({ listCostos: options[0]?.listCostos }));
+  }
   async function registrarQuote({ fullflag = true }: { fullflag?: boolean }): Promise<ApiResponse> {
     const imp = listServices.value.filter((v) => v.code_service == "15" && v.status == true);
     const isFCL = listShipment.value.some(
@@ -1491,6 +1497,7 @@ export const usePricingStore = defineStore("pricing", () => {
       nro_quote.value = response.nro_quote!;
       mensaje.value = response.msg!;
       tiporeporte.value = "";
+      await createAduanaQuote(id.value, listServices.value, opcionCostos.value);
     }
     if (newNoteSaved(response)) datosPrincipales.value.pricing_notes = null;
     return response;
@@ -1591,6 +1598,7 @@ export const usePricingStore = defineStore("pricing", () => {
       nro_quote.value = response.nro_quote!;
       mensaje.value = response.msg!;
       tiporeporte.value = "";
+      await createAduanaQuote(id.value, newData.listServices, newData.opcionCostos);
     }
     return response;
   }
@@ -3414,6 +3422,7 @@ export const usePricingStore = defineStore("pricing", () => {
       icon: response.estadoflag ? "info" : "error",
       text: response.mensaje,
     });
+    if (response.estadoflag) await createAduanaQuote(id.value, listServices.value, opcionCostos.value);
     return response.estadoflag;
   }
   async function eliminarRegistro(id: number | string): Promise<boolean> {

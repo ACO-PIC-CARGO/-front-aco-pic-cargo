@@ -2,7 +2,7 @@ import moment from "moment";
 import { ref } from "vue";
 import { goodsTaxesFor } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
 import type { AduanaQuoteSetup, Amount, CostCandidate, Id, QuoteCargo, QuoteHeader } from "@/types/aduanaQuote";
-import type { EstadoCotizacion } from "@/types/cotizacion";
+import type { EstadoCotizacion, Servicio } from "@/types/cotizacion";
 import { hasFailed, request, rowsOf } from "@/utils/request";
 import { firstOption, servicesFromCandidates } from "./aduanaQuoteLines";
 import { defaultNotes } from "./aduanaQuoteNotes";
@@ -48,8 +48,13 @@ interface SeedQuote {
 export type FromPricingOutcome = "created" | "skipped" | "failed";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
+const ADUANA_IN_DESTINATION = 6;
 const FAILED = "La cotización se guardó, pero no pudimos crear la de aduana. Vuelve a guardarla para intentarlo de nuevo.";
 const url = (path: string) => import.meta.env.VITE_URL_MAIN + path;
+
+/** Only "ADUANA EN DESTINO" asks for an Aduanas quote; Pricing keeps a checked service as true or 1. */
+export const wantsAduanaQuote = (services: Servicio[]) =>
+  services.some((service) => Number(service.code_service) === ADUANA_IN_DESTINATION && Number(service.status) === 1);
 
 /** The last result worth telling the Pricing user; the notice popup shows it. */
 export const aduanaFromPricingResult = ref<{ message: string; failed: boolean } | null>(null);
@@ -117,8 +122,7 @@ const routeCosts = (seed: PricingSeed) =>
         },
       });
 
-/** After a Pricing save: creates the Aduanas quote of a Pricing quote that carries "ADUANA EN DESTINO" and has none yet. */
-export async function createAduanaQuoteFromPricing(pricingQuoteId: Id, freight: number): Promise<FromPricingOutcome> {
+async function createFromSeed(pricingQuoteId: Id, freight: number): Promise<FromPricingOutcome> {
   const seedAnswer = await request<PricingSeed>({ method: "get", url: url(`aduana_quote_pricing_seed/${pricingQuoteId}`), headers: JSON_HEADERS });
   const [seed] = rowsOf(seedAnswer);
   if (!seed) return report(hasFailed(seedAnswer) ? "failed" : "skipped");
@@ -147,3 +151,10 @@ export async function createAduanaQuoteFromPricing(pricingQuoteId: Id, freight: 
   if (answer.estadoflag) return report("created", answer.mensaje);
   return report(hasFailed(answer) ? "failed" : "skipped");
 }
+
+/**
+ * After a Pricing save: creates the Aduanas quote of a Pricing quote that carries "ADUANA EN DESTINO" and has none yet.
+ * It never rejects, so the Pricing save that awaits it always answers.
+ */
+export const createAduanaQuoteFromPricing = (pricingQuoteId: Id, freight: number): Promise<FromPricingOutcome> =>
+  createFromSeed(pricingQuoteId, freight).catch(() => report("failed"));

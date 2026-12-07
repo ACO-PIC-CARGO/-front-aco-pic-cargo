@@ -4,6 +4,7 @@ import {
   aduanaFromPricingResult,
   createAduanaQuoteFromPricing,
   payloadFromPricingSeed,
+  wantsAduanaQuote,
   type PricingSeed,
 } from "@/components/folderAduanaQuote/aduanaQuoteFromPricing";
 import type { AduanaTax } from "@/types/aduanaCatalog";
@@ -52,6 +53,21 @@ const seed = (fields: Partial<PricingSeed> = {}): PricingSeed => ({
 });
 const built = (fields: Partial<Parameters<typeof payloadFromPricingSeed>[0]> = {}) =>
   payloadFromPricingSeed({ seed: seed(), freight: 160, setup, candidates: [candidate()], statuses, today: TODAY, ...fields });
+
+describe("wantsAduanaQuote", () => {
+  test.each([true, 1, "1"])("a quote with ADUANA EN DESTINO checked (%s) gets an Aduanas quote", (status) => {
+    expect(wantsAduanaQuote([{ code_service: 15, status: true }, { code_service: "6", status }])).toBe(true);
+  });
+
+  test.each([
+    ["unchecked", [{ code_service: 6, status: false }]],
+    ["stored as 0", [{ code_service: 6, status: 0 }]],
+    ["absent", [{ code_service: 15, status: true }]],
+    ["only ADUANA EN ORIGEN, ALMACEN ADUANERO or IMPUESTOS", [2, 7, 15].map((code_service) => ({ code_service, status: true }))],
+  ])("a quote with the service %s gets none", (_case, services) => {
+    expect(wantsAduanaQuote(services)).toBe(false);
+  });
+});
 
 describe("payloadFromPricingSeed", () => {
   test("carries the Pricing data with the default status and regime of a new Aduanas quote", () => {
@@ -180,6 +196,13 @@ describe("createAduanaQuoteFromPricing", () => {
   test("a lost connection also asks to save again", async () => {
     serve();
     httpMock.mockRejectedValueOnce(new Error("Network Error"));
+
+    expect(await createAduanaQuoteFromPricing(55, 160)).toBe("failed");
+    expect(aduanaFromPricingResult.value).toEqual({ message: FAILED, failed: true });
+  });
+
+  test("an answer it cannot read asks to save again instead of throwing", async () => {
+    serve({ "aduana_quote_pricing_seed/55": answered([{ ...seed(), containers: null }]) });
 
     expect(await createAduanaQuoteFromPricing(55, 160)).toBe("failed");
     expect(aduanaFromPricingResult.value).toEqual({ message: FAILED, failed: true });

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import Swal from "sweetalert2";
+import { createAduanaQuoteFromPricing } from "@/components/folderAduanaQuote/aduanaQuoteFromPricing";
 import { usePricingStore } from "@/stores/pricing";
 import { CONNECTION_ERROR_MESSAGE } from "@/utils/request";
 import type { Costo, OpcionCosto } from "@/types/cotizacion";
@@ -9,6 +10,10 @@ import { URL_MAIN, accepted, httpMock, rejected, respond } from "./catalogHttp";
 vi.mock("@/api/http", () => ({ default: Object.assign(vi.fn(), { post: vi.fn() }) }));
 vi.mock("@/router", () => ({ default: { push: vi.fn(), currentRoute: { value: { params: {} } } } }));
 vi.mock("sweetalert2", () => ({ default: { fire: vi.fn(), showLoading: vi.fn(), close: vi.fn() } }));
+vi.mock("@/components/folderAduanaQuote/aduanaQuoteFromPricing", async (original) => ({
+  ...(await original<object>()),
+  createAduanaQuoteFromPricing: vi.fn(),
+}));
 
 const saleFreight = (costounitario: number): Costo => ({
   nameservice: "FLETE",
@@ -157,5 +162,95 @@ describe("saving a quote", () => {
 
     expect(answer).toMatchObject({ estadoflag: false, mensaje: message });
     expect([pricing.id, pricing.nro_quote]).toEqual([77, "14779-P"]);
+  });
+});
+
+describe("the Aduanas quote of a saved Pricing quote", () => {
+  const ADUANA = { id: 9, service: "ADUANA EN DESTINO", code_service: 6, status: true };
+  const saved = (fields: object = {}) => ({ ...accepted([]), insertId: 501, nro_quote: "15000-P", msg: "ok", ...fields });
+  const withServices = (...services: object[]) => {
+    const pricing = quote();
+    pricing.listServices = [...pricing.listServices, ...services];
+    return pricing;
+  };
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.clearAllMocks();
+    sessionStorage.clear();
+    sessionStorage.setItem("dataUser", JSON.stringify([{ id_branch: 1 }]));
+  });
+
+  test("a new quote with ADUANA EN DESTINO creates it with the quote's id and option 1's sale freight", async () => {
+    respond({ setQuote: saved() });
+
+    await withServices(ADUANA).registrarQuote({ fullflag: true });
+
+    expect(createAduanaQuoteFromPricing).toHaveBeenCalledWith(501, 100);
+  });
+
+  test("an edited quote that now has the service creates it", async () => {
+    respond({ putQuote: accepted([]) });
+    const pricing = withServices(ADUANA);
+    pricing.id = 77;
+
+    await pricing.updateQuote();
+
+    expect(createAduanaQuoteFromPricing).toHaveBeenCalledWith(77, 100);
+  });
+
+  test("the quote created by an incoterm change creates it from its own services and options", async () => {
+    respond({ setQuote: saved({ insertId: 610 }) });
+
+    await quote().registrarQuotePorCambioIncoterms({ listServices: [ADUANA], opcionCostos: [option(1, 250)] });
+
+    expect(createAduanaQuoteFromPricing).toHaveBeenCalledWith(610, 250);
+  });
+
+  test.each([
+    ["unchecked", [{ ...ADUANA, status: false }]],
+    ["absent", []],
+  ])("a quote with the service %s creates nothing", async (_case, services) => {
+    respond({ setQuote: saved(), putQuote: accepted([]) });
+    const pricing = withServices(...services);
+
+    await pricing.registrarQuote({ fullflag: true });
+    await pricing.updateQuote();
+
+    expect(createAduanaQuoteFromPricing).not.toHaveBeenCalled();
+  });
+
+  test("a save the server refused creates nothing", async () => {
+    respond({ setQuote: rejected("Falta el puerto de destino."), putQuote: rejected("La cotización ya fue aprobada.") });
+    const pricing = withServices(ADUANA);
+
+    await pricing.registrarQuote({ fullflag: true });
+    await pricing.updateQuote();
+    await pricing.registrarQuotePorCambioIncoterms({ listServices: [ADUANA], opcionCostos: [option(1, 250)] });
+
+    expect(createAduanaQuoteFromPricing).not.toHaveBeenCalled();
+  });
+
+  test("the save answers as saved even when the Aduanas quote could not be created", async () => {
+    respond({ setQuote: saved(), putQuote: accepted([]) });
+    vi.mocked(createAduanaQuoteFromPricing).mockResolvedValue("failed");
+    const pricing = withServices(ADUANA);
+
+    expect((await pricing.registrarQuote({ fullflag: true })).estadoflag).toBe(true);
+    expect(await pricing.updateQuote()).toBe(true);
+  });
+
+  test("the Aduanas quote exists before the save answers, so a page reload cannot cut it", async () => {
+    respond({ setQuote: saved() });
+    let created = false;
+    vi.mocked(createAduanaQuoteFromPricing).mockImplementation(async () => {
+      await Promise.resolve();
+      created = true;
+      return "created";
+    });
+
+    await withServices(ADUANA).registrarQuote({ fullflag: true });
+
+    expect(created).toBe(true);
   });
 });

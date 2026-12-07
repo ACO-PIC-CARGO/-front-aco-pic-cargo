@@ -66,4 +66,5 @@ test("a notice shows the shipment with its subtype, as the request dialog does",
   expect(pricingRequestDetails(noticeAsQuoteNotice(notice))).toContainEqual(
     expect.objectContaining({ label: "Tipo de Embarque", value: "LCL INDIVIDUAL" }),
   );
+  expect(noticeAsQuoteNotice({ ...notice, kind: "from_pricing" }).kind).toBe("pricing_request");
 });

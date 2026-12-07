@@ -44,7 +44,8 @@ export interface AduanaReturnPayload {
 /** What the notice popup shows; the socket event carries the same payload. */
 export interface AduanaQuoteNotice {
   notification_id: Id;
-  kind: "pricing_request" | "returned";
+  /** from_pricing: shared with everyone who can see Aduanas quotes, not sent to one person. */
+  kind: "pricing_request" | "returned" | "from_pricing";
   branch_id: number;
   quote_id: Id;
   quote_code: string;
@@ -97,3 +98,6 @@ export const listPendingAduanaQuoteNotices = () =>
 
 export const markAduanaQuoteNoticeSeen = (noticeId: Id) =>
   request({ method: "put", url: url(`aduana_quote_notifications/${noticeId}/seen`), headers: JSON_HEADERS });
+
+export const dismissAduanaQuoteNotice = (noticeId: Id) =>
+  request({ method: "put", url: url(`aduana_quote_notifications/${noticeId}/dismiss`), headers: JSON_HEADERS });

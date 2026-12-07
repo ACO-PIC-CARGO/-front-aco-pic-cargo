@@ -1,9 +1,16 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { rowsOf } from "@/utils/request";
 import { sessionBranchId } from "@/utils/sesion";
-import { listPendingAduanaQuoteNotices, markAduanaQuoteNoticeSeen, type AduanaQuoteNotice } from "./aduanaQuoteFlowApi";
+import {
+  dismissAduanaQuoteNotice,
+  listPendingAduanaQuoteNotices,
+  markAduanaQuoteNoticeSeen,
+  type AduanaQuoteNotice,
+} from "./aduanaQuoteFlowApi";
 
 export const ADUANA_NOTICE_EVENT = "aviso-cotizacion-aduana";
+/** Someone opened a notice shared with the team, so it closes on every screen. */
+export const ADUANA_NOTICE_CLOSED_EVENT = "aviso-cotizacion-aduana-cerrado";
 /** A click landing right after a notice appears was meant for the one before it. */
 export const DISMISS_GUARD_MS = 400;
 
@@ -27,23 +34,40 @@ export function useAduanaQuoteNoticeInbox(socket: NoticeSource) {
     queue.value.push(notice);
   }
 
+  function closeForAll({ notification_id }: Pick<AduanaQuoteNotice, "notification_id">) {
+    const id = String(notification_id);
+    handled.add(id);
+    if (String(queue.value[0]?.notification_id) === id) shownAt = Date.now();
+    queue.value = queue.value.filter((queued) => String(queued.notification_id) !== id);
+  }
+
   onMounted(async () => {
     socket.on(ADUANA_NOTICE_EVENT, enqueue);
+    socket.on(ADUANA_NOTICE_CLOSED_EVENT, closeForAll);
     // A failed load leaves the notices stored; they show again the next time ACO opens.
     rowsOf(await listPendingAduanaQuoteNotices()).forEach(enqueue);
   });
 
-  onBeforeUnmount(() => socket.off(ADUANA_NOTICE_EVENT, enqueue));
+  onBeforeUnmount(() => {
+    socket.off(ADUANA_NOTICE_EVENT, enqueue);
+    socket.off(ADUANA_NOTICE_CLOSED_EVENT, closeForAll);
+  });
 
-  function dismiss(): AduanaQuoteNotice | null {
+  function take(settle: (noticeId: AduanaQuoteNotice["notification_id"]) => unknown): AduanaQuoteNotice | null {
     const [notice] = queue.value;
     if (!notice || Date.now() - shownAt < DISMISS_GUARD_MS) return null;
     handled.add(String(notice.notification_id));
     queue.value = queue.value.slice(1);
     shownAt = Date.now();
-    void markAduanaQuoteNoticeSeen(notice.notification_id);
+    void settle(notice.notification_id);
     return notice;
   }
 
-  return { current: computed(() => queue.value[0] ?? null), dismiss };
+  /** "Ver cotización": the notice is attended, for the whole team when it was shared. */
+  const open = () => take(markAduanaQuoteNoticeSeen);
+  /** "Cancelar": a shared notice stays for the rest of the team; a personal one is attended. */
+  const dismiss = () =>
+    take(queue.value[0]?.kind === "from_pricing" ? dismissAduanaQuoteNotice : markAduanaQuoteNoticeSeen);
+
+  return { current: computed(() => queue.value[0] ?? null), open, dismiss };
 }
