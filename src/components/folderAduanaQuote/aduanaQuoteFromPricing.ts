@@ -23,7 +23,6 @@ export interface PricingSeed {
   volume_m3: Amount;
   containers: { container_id: number; quantity: number }[];
   fob: Amount;
-  insurance: Amount;
   goods_description: string | null;
   dangerous_goods: boolean | null;
   supplier_name: string | null;
@@ -90,7 +89,7 @@ export const payloadFromPricingSeed = ({ seed, freight, setup, candidates, statu
     volume_m3: seed.volume_m3,
     fob: seed.fob,
     freight: freight > 0 ? freight : null,
-    insurance: seed.insurance,
+    insurance: null,
   };
   const services = servicesFromCandidates(candidates, [], []);
   const options = [firstOption(candidates, services, goodsTaxesFor(setup.taxes, seed.modality_id), today)];
@@ -152,9 +151,6 @@ async function createFromSeed(pricingQuoteId: Id, freight: number): Promise<From
   return report(hasFailed(answer) ? "failed" : "skipped");
 }
 
-/**
- * After a Pricing save: creates the Aduanas quote of a Pricing quote that carries "ADUANA EN DESTINO" and has none yet.
- * It never rejects, so the Pricing save that awaits it always answers.
- */
+/** Creates the Aduanas quote a saved Pricing quote still lacks; never rejects, so the Pricing save always answers. */
 export const createAduanaQuoteFromPricing = (pricingQuoteId: Id, freight: number): Promise<FromPricingOutcome> =>
   createFromSeed(pricingQuoteId, freight).catch(() => report("failed"));

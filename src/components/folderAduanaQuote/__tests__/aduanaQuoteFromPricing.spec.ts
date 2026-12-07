@@ -46,7 +46,7 @@ const setup: AduanaQuoteSetup = {
 const statuses = [{ id: 20, defaultstatus: 0 }, { id: 21, defaultstatus: 1 }];
 const seed = (fields: Partial<PricingSeed> = {}): PricingSeed => ({
   client_id: 7, modality_id: 1, shipment_id: 2, shipment_subtype_id: 5, incoterm_id: 6, port_origin_id: 10,
-  port_destination_id: 20, packages: 3, weight_kg: "120.5", volume_m3: "2.25", containers: [], fob: "1000", insurance: "40",
+  port_destination_id: 20, packages: 3, weight_kg: "120.5", volume_m3: "2.25", containers: [], fob: "1000",
   goods_description: "Repuestos", dangerous_goods: false, supplier_name: "ACME", supplier_phone: null, supplier_address: null,
   marketing_id: 1, seller_id: 8, pricing_user_id: 9, priority_id: "2",
   ...fields,
@@ -74,7 +74,7 @@ describe("payloadFromPricingSeed", () => {
     expect(built()).toMatchObject({
       is_complete: true, status_id: 21, regime_id: "9", client_id: 7, modality_id: 1, shipment_id: 2, shipment_subtype_id: 5,
       incoterm_id: 6, port_origin_id: 10, port_destination_id: 20, packages: 3, weight_kg: 120.5, volume_m3: 2.25, fob: 1000,
-      insurance: 40, goods_description: "Repuestos", dangerous_goods: false, supplier_name: "ACME", supplier_phone: null,
+      goods_description: "Repuestos", dangerous_goods: false, supplier_name: "ACME", supplier_phone: null,
       marketing_id: 1, seller_id: 8, pricing_user_id: 9, priority_id: "2",
     });
   });
@@ -89,9 +89,9 @@ describe("payloadFromPricingSeed", () => {
     expect(built().services).toEqual([{ service_id: "1", position: 1, included: true }]);
   });
 
-  test("goods taxes are calculated on the Pricing value, its option 1 freight and its insurance", () => {
+  test("goods taxes are calculated on the Pricing value and its option 1 freight", () => {
     expect(built().freight).toBe(160);
-    expect(built().options[0]!.goods_taxes).toMatchObject([{ tax_id: "1", applied: true, base_amount: 1200, amount: 120 }]);
+    expect(built().options[0]!.goods_taxes).toMatchObject([{ tax_id: "1", applied: true, base_amount: 1160, amount: 116 }]);
   });
 
   test("a Pricing option without freight leaves the freight empty, never 0", () => {

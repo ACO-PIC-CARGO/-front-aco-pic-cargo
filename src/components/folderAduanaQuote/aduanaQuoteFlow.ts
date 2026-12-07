@@ -43,10 +43,7 @@ export const returnPayload = (statuses: AduanaReturnStatus[], statusId: number |
   ...(needsStatusChoice(statuses) && statusId !== null ? { status_id: statusId } : {}),
 });
 
-/**
- * Pricing's notice cards read the shipment from its name and LCL flags; Aduanas sends a subtype instead. A quote that
- * came from Pricing uses the request card.
- */
+/** Pricing's cards read the shipment from its name and LCL flags, not a subtype; a quote from Pricing uses the request card. */
 export const noticeAsQuoteNotice = (notice: AduanaQuoteNotice): QuoteNotice => ({
   ...notice,
   kind: notice.kind === "returned" ? "returned" : "pricing_request",
