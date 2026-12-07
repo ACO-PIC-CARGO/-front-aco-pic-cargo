@@ -4,6 +4,7 @@ import moment from "moment";
 import { useAduanaStore } from "@/stores/aduana";
 import { useEnterprisesStore } from "@/stores/enterprises";
 import { usePricingStore } from "@/stores/pricing";
+import { blockLineDetail } from "@/components/quoteConsolidation/quoteConsolidationBlock";
 import type {
   DatosPrevisualizacion,
   LineaReporte,
@@ -53,6 +54,9 @@ const datosCarga = computed(() =>
 const option = computed<OpcionVistaPrevia | null>(
   () => quote.value?.OpcionesSelecciondas?.[props.index - 1] ?? null,
 );
+const aduanaBlock = computed(() => option.value?.aduanaConsolidada ?? null);
+const aduanaLines = computed(() => aduanaBlock.value?.sections.flatMap((section) => section.lines) ?? []);
+const aduanaHasTaxes = computed(() => Boolean(aduanaBlock.value && (aduanaBlock.value.taxes.length || aduanaBlock.value.concept_taxes)));
 const companyName = computed(
   () => datosEmpresa.value?.trade_name || quote.value?.nameEmpresa || quote.value?.business_name || "",
 );
@@ -443,7 +447,10 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <section class="tax-summary">
+    <section
+      v-if="!aduanaBlock"
+      class="tax-summary"
+    >
       <div class="tax-details">
         <div class="tax-brand">
           <img
@@ -486,6 +493,113 @@ onBeforeUnmount(() => {
       <span>({{ formatPercentage(enterprisesStore.impuesto.impuesto) }}% del subtotal de servicios)</span>
       <strong class="igv-amount">{{ formatCurrency(option.totalImpuestosIGV) }}</strong>
     </section>
+
+    <v-alert
+      v-if="quote.aduanaPendiente"
+      type="info"
+      variant="tonal"
+      density="compact"
+      class="my-2"
+    >
+      Consolidada con Aduanas {{ quote.aduanaCode }}, que aún no está lista: se muestran los costos de aduana de Pricing hasta que Aduanas la complete y marque una opción con «Usar».
+    </v-alert>
+
+    <template v-if="aduanaBlock">
+      <section class="services-card">
+        <div class="section-heading">
+          <h2><v-icon icon="mdi-database" /> Aduana — cotización {{ quote.aduanaCode }}</h2>
+          <strong v-if="quote.tipo === 'TOTAL'">Total del servicio</strong>
+          <strong v-else-if="quote.tipo === 'DETALLE'">Monto</strong>
+        </div>
+        <template v-if="quote.tipo === 'TOTAL'">
+          <div
+            v-for="(section, sectionIndex) in aduanaBlock.sections"
+            :key="sectionIndex"
+            class="total-service-row"
+          >
+            <v-icon
+              icon="mdi-check"
+              class="service-check"
+            />
+            <div class="total-service-description">
+              <strong>{{ section.name }}</strong>
+              <span>{{ section.lines.map((line) => line.concept).join(", ") }}</span>
+            </div>
+            <strong class="service-amount">{{ formatCurrency(section.total) }}</strong>
+          </div>
+        </template>
+        <template v-else>
+          <div
+            v-for="(line, lineIndex) in aduanaLines"
+            :key="lineIndex"
+            class="detail-service-row"
+          >
+            <span>
+              {{ line.concept }}
+              <small v-if="quote.tipo === 'DETALLE'">({{ blockLineDetail(line, formatCurrency) }})</small>
+            </span>
+            <strong v-if="quote.tipo === 'DETALLE'">{{ formatCurrency(line.sale_total) }}</strong>
+          </div>
+        </template>
+        <div class="service-grand-total">
+          <strong>{{ aduanaHasTaxes ? "Total servicios de aduana" : "Total aduana" }}</strong>
+          <strong>{{ formatCurrency(aduanaHasTaxes ? aduanaBlock.sale : aduanaBlock.total) }}</strong>
+        </div>
+      </section>
+
+      <section
+        v-if="aduanaBlock.concept_taxes"
+        class="igv-bar"
+      >
+        <span class="percent-mark">%</span>
+        <strong>Impuestos sobre servicios de aduana</strong>
+        <strong class="igv-amount">{{ formatCurrency(aduanaBlock.concept_taxes) }}</strong>
+      </section>
+
+      <section
+        v-if="aduanaBlock.taxes.length"
+        class="tax-summary"
+      >
+        <div class="tax-details">
+          <div class="tax-brand">
+            <img
+              v-if="String(quote.iso) === '9589'"
+              class="sunat-logo"
+              src="/img/svg/sunat.svg"
+              alt="SUNAT"
+            >
+            <strong v-else>ADUANA</strong>
+            <small>Impuesto a la Aduana</small>
+          </div>
+          <div class="tax-lines">
+            <div
+              v-for="(tax, taxIndex) in aduanaBlock.taxes"
+              :key="taxIndex"
+            >
+              <span>
+                {{ tax.name }}
+                <small v-if="tax.formula">({{ tax.formula }})</small>
+              </span>
+              <strong>{{ formatCurrency(tax.amount) }}</strong>
+            </div>
+          </div>
+        </div>
+        <div class="tax-total">
+          <span>Total Impuestos</span>
+          <strong>{{ formatCurrency(aduanaBlock.goods_taxes) }}</strong>
+        </div>
+      </section>
+
+      <section
+        v-if="aduanaHasTaxes"
+        class="services-card"
+      >
+        <div class="service-grand-total">
+          <strong>Total aduana</strong>
+          <strong>{{ formatCurrency(aduanaBlock.total) }}</strong>
+        </div>
+      </section>
+    </template>
 
     <section class="quotation-total">
       <div class="quotation-total-icon">

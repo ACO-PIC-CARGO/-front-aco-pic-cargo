@@ -1,6 +1,7 @@
 import type { ApiResponse } from "./api";
 import type { ComentarioHouse } from "./operaciones";
 import type { ArchivoComprobante } from "./archivos";
+import type { AduanaBlock } from "@/components/quoteConsolidation/quoteConsolidationApi";
 
 export type Numerico = number | string | null | undefined;
 
@@ -758,6 +759,8 @@ export interface OpcionVistaPrevia {
   totalImpuesto: string;
   totalImpuestosIGV: string;
   total: string;
+  /** The Aduanas quote consolidated with this one, once it is ready; it replaces Aduana and Impuestos. */
+  aduanaConsolidada?: AduanaBlock | null;
   listServices: Servicio[];
   listNotasQuote: Nota[];
 }
@@ -781,6 +784,8 @@ export interface VistaPreviaCotizacion {
   aduana?: EstadoServicioReporte[];
   local?: EstadoServicioReporte[];
   OpcionesSelecciondas: OpcionVistaPrevia[];
+  aduanaCode?: string | null;
+  aduanaPendiente?: boolean;
 }
 
 export interface AprobacionCotizacion {

@@ -1095,6 +1095,7 @@ exports[`pricing store > reports > generarReporte posts the AGRUPADO totals of t
       "name": "IMPUESTOS",
     },
   ],
+  "aduanaConsolidada": null,
   "almacen": [
     {
       "estado": "SI",
@@ -1325,6 +1326,7 @@ exports[`pricing store > reports > generarReporte posts the DETALLE totals of th
       "name": "IMPUESTOS",
     },
   ],
+  "aduanaConsolidada": null,
   "almacen": [
     {
       "estado": "SI",
@@ -1536,6 +1538,7 @@ exports[`pricing store > reports > generarReporte posts the TOTAL totals of the 
       "name": "IMPUESTOS",
     },
   ],
+  "aduanaConsolidada": null,
   "almacen": [
     {
       "estado": "SI",
