@@ -5,6 +5,7 @@ import { useDisplay } from "vuetify";
 import { useRouter } from "vue-router";
 import { abrirArchivo } from "@/composables/useVisorArchivo";
 import { descargarArchivo } from "@/utils/descargarArchivo";
+import { quoteRouteOf } from "@/utils/trafficSend";
 import { useSoportePagoAvisoInbox } from "./useSoportePagoAvisoInbox";
 import { confirmarGestionExpediente, esAvisoExpediente, esAvisoModificada, fechaCorta, montoConMoneda, type SoportePagoAviso } from "./soportePagoAviso";
 import SolicitudModificadaAviso from "./SolicitudModificadaAviso.vue";
@@ -65,10 +66,7 @@ function verInstructivoExpediente() {
   const aviso = postpone();
   const datos = aviso?.datos;
   if (!datos?.id_quote) return;
-  const destino = router.resolve({
-    name: datos.quote_kind === "ADUANA" ? "VerAduana" : "verQuote",
-    params: { id: datos.id_quote, step: 5 },
-  });
+  const destino = router.resolve(quoteRouteOf({ quote_kind: datos.quote_kind ?? "PRICING", id_quote: datos.id_quote }, 5));
   window.open(destino.href, "_blank", "noopener");
 }
 // solo el expediente, sin el correlativo ("2026-01751-0002" -> "2026-01751")

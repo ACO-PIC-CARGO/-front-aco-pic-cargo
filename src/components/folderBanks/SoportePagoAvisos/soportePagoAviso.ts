@@ -1,5 +1,6 @@
 import http from "@/api/http";
 import type { ApiResponse } from "@/types/api";
+import type { QuoteKind } from "@/types/traffic";
 import { instructivoSupportsPath, type InstructivoQuoteKind } from "@/utils/instructivoEndpoints";
 
 // Aviso que llega al subir / eliminar el soporte de pago de una solicitud (Bancos > Solicitudes de Pago)
@@ -28,7 +29,7 @@ export interface AvisoExpedienteDatos {
   sentido?: string;
   embarque?: string;
   subtipo?: string;
-  quote_kind?: "PRICING" | "ADUANA";
+  quote_kind?: QuoteKind;
   id_quote?: number;
 }
 
