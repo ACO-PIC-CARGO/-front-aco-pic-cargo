@@ -1,30 +1,76 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
+import { useRouter } from "vue-router";
+import Swal from "sweetalert2";
 import http from "@/api/http";
 import type { ApiResponse } from "@/types/api";
+import MasterGestionPendienteModal from "./MasterGestionPendienteModal.vue";
+import type { AvisoExpedienteDatos } from "@/components/folderBanks/SoportePagoAvisos/soportePagoAviso";
 
 // Header del master: gestión confirmada ("Ya lo estoy gestionando" del aviso de expediente) con fecha y usuario,
-// o el aviso de que aún nadie la confirmó.
+// o el aviso de que aún nadie la confirmó. Sin gestión: al entrar se pide confirmar "Ya lo estoy gestionando".
 const props = defineProps<{ masterId: number | string }>();
 
-interface GestionMaster { gestion_confirmada: boolean; gestion_fecha: string | null; gestion_usuario: string | null }
+interface GestionMaster {
+  gestion_confirmada: boolean;
+  gestion_fecha: string | null;
+  gestion_usuario: string | null;
+  datos?: AvisoExpedienteDatos | null;
+}
+interface GestionConfirmada extends GestionMaster { yagestionadoflag: boolean }
 
+const router = useRouter();
+const url = () => `${import.meta.env.VITE_URL_MAIN}master_gestion/${props.masterId}`;
 const cargando = ref(true);
 const gestion = ref<GestionMaster | null>(null);
+const avisoAbierto = ref(false);
+const confirmando = ref(false);
 
 async function cargar() {
   cargando.value = true;
+  avisoAbierto.value = false;
   try {
-    const { data } = await http<ApiResponse<GestionMaster[]>>({
-      method: "get",
-      url: `${import.meta.env.VITE_URL_MAIN}master_gestion/${props.masterId}`,
-    });
+    const { data } = await http<ApiResponse<GestionMaster[]>>({ method: "get", url: url() });
     gestion.value = data.estadoflag ? data.data[0] ?? null : null;
   } catch {
     gestion.value = null;
   } finally {
     cargando.value = false;
   }
+  avisoAbierto.value = !!gestion.value && !gestion.value.gestion_confirmada;
+}
+
+async function confirmarGestion() {
+  if (confirmando.value) return;
+  confirmando.value = true;
+  try {
+    const { data } = await http<ApiResponse<GestionConfirmada[]>>({ method: "put", url: url() });
+    const confirmada = data.data?.[0];
+    if (!data.estadoflag || !confirmada) {
+      void Swal.fire({ icon: "warning", title: "No se pudo confirmar", text: data.mensaje || "Intenta de nuevo." });
+      return;
+    }
+    avisoAbierto.value = false;
+    gestion.value = { ...confirmada, datos: null };
+    if (confirmada.yagestionadoflag) {
+      void Swal.fire({ icon: "info", title: "Ya tiene gestión", text: data.mensaje });
+    }
+  } catch {
+    void Swal.fire({ icon: "error", title: "No se pudo confirmar", text: "Revisa tu conexión e intenta de nuevo." });
+  } finally {
+    confirmando.value = false;
+  }
+}
+
+// "Ver instructivo": la cotización en otra pestaña; el aviso sigue abierto hasta que se decida
+function verInstructivo() {
+  const datos = gestion.value?.datos;
+  if (!datos?.id_quote) return;
+  const destino = router.resolve({
+    name: datos.quote_kind === "ADUANA" ? "VerAduana" : "verQuote",
+    params: { id: datos.id_quote, step: 5 },
+  });
+  window.open(destino.href, "_blank", "noopener");
 }
 
 watch(() => props.masterId, () => void cargar(), { immediate: true });
@@ -48,17 +94,18 @@ watch(() => props.masterId, () => void cargar(), { immediate: true });
     class="mgb mgb--ok"
     role="status"
   >
-    <span class="mgb__icono"><v-icon size="30">mdi-check-bold</v-icon></span>
-    <strong class="mgb__titulo">Gestión Confirmada</strong>
-    <span class="mgb__sep" />
-    <span class="mgb__dato">
-      <v-icon size="28">mdi-calendar-month-outline</v-icon>
+    <!-- una sola fila: estado | fecha | usuario (el nombre largo baja de línea dentro de su celda) -->
+    <span class="mgb__estado">
+      <span class="mgb__icono mgb__icono--chico"><v-icon size="24">mdi-check-bold</v-icon></span>
+      <strong class="mgb__titulo mgb__titulo--chico">Gestión<br>Confirmada</strong>
+    </span>
+    <span class="mgb__celda mgb__celda--fecha">
+      <v-icon size="26">mdi-calendar-month-outline</v-icon>
       {{ gestion.gestion_fecha }}
     </span>
-    <span class="mgb__sep" />
-    <span class="mgb__dato">
-      <v-icon size="28">mdi-account-outline</v-icon>
-      {{ gestion.gestion_usuario || "—" }}
+    <span class="mgb__celda">
+      <v-icon size="26">mdi-account-outline</v-icon>
+      <span class="mgb__usuario">{{ gestion.gestion_usuario || "—" }}</span>
     </span>
   </div>
   <div
@@ -68,8 +115,32 @@ watch(() => props.masterId, () => void cargar(), { immediate: true });
   >
     <span class="mgb__icono"><v-icon size="30">mdi-exclamation-thick</v-icon></span>
     <strong class="mgb__titulo">Sin gestión confirmada</strong>
-    <span class="mgb__nota">Se confirma con «Ya lo estoy gestionando» del aviso de expediente nuevo.</span>
+    <span class="mgb__nota">Si tú llevas este expediente, confírmalo para que el equipo sepa quién es el responsable.</span>
+    <v-btn
+      variant="flat"
+      color="error"
+      prepend-icon="mdi-check-circle-outline"
+      class="mgb__btn"
+      @click="avisoAbierto = true"
+    >
+      Confirmar gestión
+    </v-btn>
   </div>
+
+  <!-- al entrar sin gestión confirmada: pide confirmar quién lo gestiona -->
+  <v-dialog
+    v-model="avisoAbierto"
+    persistent
+    max-width="640"
+  >
+    <MasterGestionPendienteModal
+      :datos="gestion?.datos"
+      :confirmando="confirmando"
+      @cerrar="avisoAbierto = false"
+      @instructivo="verInstructivo"
+      @gestionando="confirmarGestion"
+    />
+  </v-dialog>
 </template>
 
 <style scoped>
@@ -89,9 +160,49 @@ watch(() => props.masterId, () => void cargar(), { immediate: true });
   background: #f4f6fa;
 }
 .mgb--ok {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 0;
+  padding: 8px 4px;
   color: #1d7a3a;
   background: #e3f7e6;
   border: 2px solid #9fdcaa;
+}
+.mgb__estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px 0 8px;
+}
+.mgb__icono--chico {
+  width: 38px;
+  height: 38px;
+}
+.mgb__titulo--chico {
+  font-size: 17px;
+  line-height: 1.1;
+}
+.mgb__celda {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 12px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #1f2a44;
+  border-left: 2px solid rgba(29, 122, 58, 0.3);
+}
+.mgb__celda .v-icon {
+  flex: none;
+  color: #12306b;
+}
+.mgb__celda--fecha {
+  white-space: nowrap;
+}
+.mgb__usuario {
+  overflow-wrap: anywhere;
 }
 .mgb--pendiente {
   color: #b3261e;
@@ -137,8 +248,28 @@ watch(() => props.masterId, () => void cargar(), { immediate: true });
   color: #12306b;
 }
 .mgb__nota {
+  flex: 1;
+  min-width: 200px;
   font-size: 14px;
   color: #5b3a38;
+}
+.mgb__btn {
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+/* muy angosto: estado arriba, fecha y usuario debajo */
+@media (max-width: 420px) {
+  .mgb--ok {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 8px;
+  }
+  .mgb__estado {
+    grid-column: 1 / -1;
+  }
+  .mgb__celda--fecha {
+    border-left: 0;
+  }
 }
 @media (max-width: 600px) {
   .mgb__sep {
