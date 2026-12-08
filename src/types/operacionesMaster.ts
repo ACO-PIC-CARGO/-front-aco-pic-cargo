@@ -42,6 +42,10 @@ export interface HouseListadoMaster {
 
 export interface MasterListado {
   id: number;
+  /** "Ya lo estoy gestionando" del aviso de expediente nuevo */
+  gestion_confirmada?: boolean;
+  gestion_fecha?: string | null;
+  gestion_usuario?: string | null;
   list_comentarios: ComentarioListadoMaster[];
   list_houses: HouseListadoMaster[];
   codigo01?: string;

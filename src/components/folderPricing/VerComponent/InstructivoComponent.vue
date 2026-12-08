@@ -256,7 +256,7 @@ const correlativosSecundarios = computed(() => {
 
 onMounted(async () => {
   IdempotencyKey.value = generateIdempotencyKey();
-  quoteTraffic.load();
+  const traficoListo = Promise.resolve(quoteTraffic.load()).catch(() => undefined);
   if (!appStore.itemsPais?.length) void appStore._getPais();
   stepAprobado = route.params.step
     ? parseInt(route.params.step as string)
@@ -264,7 +264,9 @@ onMounted(async () => {
   nextTick(async () => {
     setTimeout(async () => {
       await pricingStore.generaInstructivoparaguardata();
-      if (pricingStore.aprobadoflag && stepAprobado == 5) {
+      await traficoListo;
+      // paso 5: el instructivo para ver (aprobada, o enviada a Tráfico desde el aviso "Nuevo Embarque de Tráfico")
+      if ((pricingStore.aprobadoflag || pendingTrafficFile.value) && stepAprobado == 5) {
         modoVista.value = true;
         verDatosPreview.value = true;
         sendingInstructivo.value = false;

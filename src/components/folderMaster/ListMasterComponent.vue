@@ -67,12 +67,19 @@ const headers = [
   { title: "Fecha ETD", key: "fecha_etd" },
   { title: "Fecha ETA", key: "fecha_eta" },
   { title: "House", key: "cantidad_houses" },
+  { title: "Gestionado por", key: "gestion_usuario" },
   { title: "Acciones", key: "actions", sortable: false },
 ] as const;
 
 const mastersConHouse = computed(() => {
   return (itemsMasterList.value || []) as MasterListado[];
 });
+
+// contadores de gestión (sin contar los anulados); el listado ya viene con los sin gestión primero
+const activos = computed(() => mastersConHouse.value.filter((m) => Number(m.status) !== 0));
+const sinGestion = computed(() => activos.value.filter((m) => !m.gestion_confirmada).length);
+const conGestion = computed(() => activos.value.length - sinGestion.value);
+const dosDigitos = (n: number) => String(n).padStart(2, "0");
 
 async function cerrarDialog() {
   dialogUrl.value = false;
@@ -174,6 +181,9 @@ function abrirModalSeleccionQuote() {
     confirmButtonText: "Escoger una Cotización",
     showDenyButton: true,
     denyButtonText: "Crear un expediente desde cero",
+    showCancelButton: true,
+    cancelButtonText: "Cancelar",
+    showCloseButton: true,
     allowOutsideClick: false,
   }).then((res) => {
     if (res.isDenied) {
@@ -482,7 +492,10 @@ onMounted(async () => {
           </v-form>
         </v-card-text>
         <v-card-actions>
-          <v-btn color="success" @click="redireccionarQuote()">
+          <v-btn
+            color="success"
+            @click="redireccionarQuote()"
+          >
             REDIRECCIONAR
           </v-btn>
           <v-btn
@@ -494,7 +507,10 @@ onMounted(async () => {
         </v-card-actions>
       </v-card>
     </v-dialog>
-    <v-card elevation="0" class="master-list">
+    <v-card
+      elevation="0"
+      class="master-list"
+    >
       <div class="master-list__toolbar">
         <v-text-field
           v-model="search"
@@ -555,6 +571,32 @@ onMounted(async () => {
         </v-row>
       </v-container>-->
 
+      <div class="mg-resumen">
+        <div
+          class="mg-tarjeta mg-tarjeta--sin"
+          role="status"
+        >
+          <span class="mg-tarjeta__icono"><v-icon size="40">mdi-alert</v-icon></span>
+          <span class="mg-tarjeta__sep" />
+          <span class="mg-tarjeta__texto">
+            <strong>¡Embarques sin gestión confirmada!</strong>
+            <small>Requieren atención inmediata</small>
+          </span>
+          <span class="mg-tarjeta__numero">{{ dosDigitos(sinGestion) }}</span>
+        </div>
+        <div
+          class="mg-tarjeta mg-tarjeta--con"
+          role="status"
+        >
+          <span class="mg-tarjeta__icono"><v-icon size="30">mdi-check-bold</v-icon></span>
+          <span class="mg-tarjeta__sep" />
+          <span class="mg-tarjeta__texto">
+            <strong>Embarques con gestión confirmada</strong>
+          </span>
+          <span class="mg-tarjeta__numero">{{ dosDigitos(conGestion) }}</span>
+        </div>
+      </div>
+
       <v-data-table
         :headers="headers"
         :items="mastersConHouse"
@@ -577,7 +619,7 @@ onMounted(async () => {
               v-if="
                 (item.list_comentarios.length > 0 ||
                   item.list_houses.length > 0) &&
-                item.status != 0
+                  item.status != 0
               "
             >
               <v-table v-if="item.list_comentarios.length > 0">
@@ -628,7 +670,9 @@ onMounted(async () => {
                         color="primary"
                         @click="redirectHouseVer(i.id_house)"
                       >
-                        <v-icon class="mx-1"> mdi-eye </v-icon>
+                        <v-icon class="mx-1">
+                          mdi-eye
+                        </v-icon>
                       </v-btn>
                       <v-btn
                         variant="text"
@@ -636,7 +680,9 @@ onMounted(async () => {
                         color="#FFD600"
                         @click="redirectHouse(i.id_house)"
                       >
-                        <v-icon class="mx-1"> mdi-pencil </v-icon>
+                        <v-icon class="mx-1">
+                          mdi-pencil
+                        </v-icon>
                       </v-btn>
                     </td>
                     <td>{{ i.code_house }}</td>
@@ -669,14 +715,43 @@ onMounted(async () => {
           <label
             v-if="item.status == 0"
             style="color: red; font-weight: 700 !important"
-            >{{ item.code_master }}</label
-          >
-          <label v-if="item.status == 1" class="master-list__code">{{
+          >{{ item.code_master }}</label>
+          <label
+            v-if="item.status == 1"
+            class="master-list__code"
+          >{{
             item.code_master
           }}</label>
         </template>
+        <!-- quién confirmó la gestión ("Ya lo estoy gestionando") y cuándo -->
+        <template #[`item.gestion_usuario`]="{ item }">
+          <span
+            v-if="item.gestion_confirmada"
+            class="mg-gestor"
+          >
+            <span class="mg-gestor__nombre">
+              <v-icon
+                size="16"
+                color="success"
+              >mdi-check-circle</v-icon>
+              {{ item.gestion_usuario || "—" }}
+            </span>
+            <small class="mg-gestor__fecha">{{ item.gestion_fecha }}</small>
+          </span>
+          <span
+            v-else
+            class="mg-gestor mg-gestor--sin"
+          >
+            <v-icon size="16">mdi-alert-circle-outline</v-icon>
+            Sin gestión
+          </span>
+        </template>
         <template #[`item.actions`]="{ item }">
-          <v-menu location="top" :persistent="!true" v-if="item.status == 1">
+          <v-menu
+            location="top"
+            :persistent="!true"
+            v-if="item.status == 1"
+          >
             <template #activator="{ props }">
               <v-btn
                 variant="text"
@@ -695,18 +770,37 @@ onMounted(async () => {
                 class="itemMenu"
                 v-if="
                   !isMasterClosed(item) &&
-                  item.status == 1 &&
-                  can('listMaster', 'MODIFICAR')
+                    item.status == 1 &&
+                    can('listMaster', 'MODIFICAR')
                 "
               >
-                <v-list-item-title small @click="editMaster(item.id)" icon>
-                  <v-icon class="mx-1" color="#FFD600"> mdi-pencil </v-icon>
+                <v-list-item-title
+                  small
+                  @click="editMaster(item.id)"
+                  icon
+                >
+                  <v-icon
+                    class="mx-1"
+                    color="#FFD600"
+                  >
+                    mdi-pencil
+                  </v-icon>
                   Editar Master
                 </v-list-item-title>
               </v-list-item>
-              <v-list-item class="itemMenu" v-if="item.status == 1">
-                <v-list-item-title icon small @click="irControlGastos(item.id)">
-                  <v-icon class="mx-1" color="#01579B">
+              <v-list-item
+                class="itemMenu"
+                v-if="item.status == 1"
+              >
+                <v-list-item-title
+                  icon
+                  small
+                  @click="irControlGastos(item.id)"
+                >
+                  <v-icon
+                    class="mx-1"
+                    color="#01579B"
+                  >
                     mdi-truck-cargo-container
                   </v-icon>
                   Ir Control Gastos
@@ -717,13 +811,25 @@ onMounted(async () => {
                   class="itemMenu"
                   v-if="can('listMaster', 'MODIFICAR')"
                 >
-                  <v-list-item-title icon small @click="_lockMaster(item.id)">
-                    <v-icon class="mx-1" color="#E65100"> mdi-lock </v-icon>
+                  <v-list-item-title
+                    icon
+                    small
+                    @click="_lockMaster(item.id)"
+                  >
+                    <v-icon
+                      class="mx-1"
+                      color="#E65100"
+                    >
+                      mdi-lock
+                    </v-icon>
                     Cerrar Expediente Operativo
                   </v-list-item-title>
                 </v-list-item>
               </template>
-              <v-list-item class="itemMenu" v-else>
+              <v-list-item
+                class="itemMenu"
+                v-else
+              >
                 <v-list-item-title
                   icon
                   small
@@ -734,7 +840,10 @@ onMounted(async () => {
                     })
                   "
                 >
-                  <v-icon class="mx-1" color="#E65100">
+                  <v-icon
+                    class="mx-1"
+                    color="#E65100"
+                  >
                     mdi-lock-open-alert
                   </v-icon>
                   Abrir Expediente Operativo
@@ -750,12 +859,19 @@ onMounted(async () => {
                     @click="_lockMasterAdm(item.id)"
                     small
                   >
-                    <v-icon class="mx-1" color="#E65100"> mdi-lock </v-icon
-                    >Cerrar Expediente Administrativo
+                    <v-icon
+                      class="mx-1"
+                      color="#E65100"
+                    >
+                      mdi-lock
+                    </v-icon>Cerrar Expediente Administrativo
                   </v-list-item-title>
                 </v-list-item>
               </template>
-              <v-list-item class="itemMenu" v-else>
+              <v-list-item
+                class="itemMenu"
+                v-else
+              >
                 <v-list-item-title
                   icon
                   @click="
@@ -766,16 +882,30 @@ onMounted(async () => {
                   "
                   small
                 >
-                  <v-icon class="mx-1" color="#E65100">
+                  <v-icon
+                    class="mx-1"
+                    color="#E65100"
+                  >
                     mdi-lock-open-alert
                   </v-icon>
                   Abrir Expediente Administrativo
                 </v-list-item-title>
               </v-list-item>
-              <v-list-item class="itemMenu" v-if="item.status == 1">
-                <v-list-item-title icon small @click="abrirCaperta(item)">
-                  <v-icon class="mx-1" color="#FFD600"> mdi-folder </v-icon
-                  >Abrir Carpeta
+              <v-list-item
+                class="itemMenu"
+                v-if="item.status == 1"
+              >
+                <v-list-item-title
+                  icon
+                  small
+                  @click="abrirCaperta(item)"
+                >
+                  <v-icon
+                    class="mx-1"
+                    color="#FFD600"
+                  >
+                    mdi-folder
+                  </v-icon>Abrir Carpeta
                 </v-list-item-title>
               </v-list-item>
 
@@ -783,8 +913,17 @@ onMounted(async () => {
                 class="itemMenu"
                 v-if="item.status == 1 && can('listMaster', 'ELIMINAR')"
               >
-                <v-list-item-title icon small @click="_nullMaster(item.id)">
-                  <v-icon class="mx-1" color="#D50000"> mdi-cancel </v-icon>
+                <v-list-item-title
+                  icon
+                  small
+                  @click="_nullMaster(item.id)"
+                >
+                  <v-icon
+                    class="mx-1"
+                    color="#D50000"
+                  >
+                    mdi-cancel
+                  </v-icon>
                   Anular
                 </v-list-item-title>
               </v-list-item>
@@ -818,7 +957,9 @@ onMounted(async () => {
               })
             "
           >
-            <v-icon class="mx-1"> mdi-delete-empty </v-icon>Activar
+            <v-icon class="mx-1">
+              mdi-delete-empty
+            </v-icon>Activar
           </v-btn>
           <v-tooltip location="top">
             <template #activator="{ props }">
@@ -826,8 +967,8 @@ onMounted(async () => {
                 variant="text"
                 v-if="
                   !isMasterClosed(item) &&
-                  item.status == 1 &&
-                  can('listMaster', 'MODIFICAR')
+                    item.status == 1 &&
+                    can('listMaster', 'MODIFICAR')
                 "
                 color="#fb8c00"
                 size="small"
@@ -1001,18 +1142,34 @@ onMounted(async () => {
         </template>
       </v-data-table>
     </v-card>
-    <v-dialog v-model="dialog" persistent width="50%">
+    <v-dialog
+      v-model="dialog"
+      persistent
+      width="50%"
+    >
       <v-card>
         <v-card-title class="d-flex align-center flex-wrap">
           Registro de Estado/ Comentario - {{ master.code_master }}
           <v-spacer />
-          <v-btn variant="text" icon color="default" @click="dialog = !dialog">
-            <v-icon class="mx-1"> mdi-close </v-icon>
+          <v-btn
+            variant="text"
+            icon
+            color="default"
+            @click="dialog = !dialog"
+          >
+            <v-icon class="mx-1">
+              mdi-close
+            </v-icon>
           </v-btn>
         </v-card-title>
         <v-card-text>
           <v-form ref="frmComentario">
-            <v-text-field label="Fecha" v-model="fecha" type="date" readonly />
+            <v-text-field
+              label="Fecha"
+              v-model="fecha"
+              type="date"
+              readonly
+            />
             <v-autocomplete
               label="Ejecutivo"
               class="my-1"
@@ -1044,7 +1201,10 @@ onMounted(async () => {
         </v-card-actions>
       </v-card>
     </v-dialog>
-    <v-dialog v-model="dialogFecha" width="45%">
+    <v-dialog
+      v-model="dialogFecha"
+      width="45%"
+    >
       <v-card>
         <v-card-title primary-title>
           {{ exp.code_master }} - Editar Fechas
@@ -1065,7 +1225,10 @@ onMounted(async () => {
               />
             </v-col>
             <v-col cols="5">
-              <v-checkbox label="Salida Confirmada" v-model="exp.salidaflag" />
+              <v-checkbox
+                label="Salida Confirmada"
+                v-model="exp.salidaflag"
+              />
             </v-col>
 
             <v-col cols="7">
@@ -1231,6 +1394,15 @@ onMounted(async () => {
   background: white;
   color: #ffffff;
 }
+/* expediente inactivo (anulado): toda la fila en rojo */
+.master-list__table :deep(tr.rowNull) > td {
+  color: #b71c1c !important;
+  font-weight: 600;
+  background: #ffd9d9 !important;
+}
+.master-list__table :deep(tr.rowNull:hover) > td {
+  background: #ffc9c9 !important;
+}
 
 .rowRedMark {
   background: #b6c8d4;
@@ -1255,5 +1427,113 @@ onMounted(async () => {
 }
 .bg-comentario {
   background: #bbdefb !important;
+}
+
+.mg-gestor {
+  display: inline-flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.mg-gestor__nombre {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+.mg-gestor__fecha {
+  padding-left: 20px;
+  color: #5b6577;
+}
+.mg-gestor--sin {
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  color: #c62828;
+}
+.mg-resumen {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 4px 0 14px;
+}
+.mg-tarjeta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 14px 10px 20px;
+  border-radius: 16px;
+}
+.mg-tarjeta--sin {
+  color: #c62828;
+  background: linear-gradient(100deg, #fff1f1, #fde3e3);
+  border: 2px solid #f3b4ae;
+}
+.mg-tarjeta--con {
+  color: #1d7a3a;
+  background: linear-gradient(100deg, #f1fbf2, #e1f5e4);
+  border: 2px solid #a9dfb3;
+}
+.mg-tarjeta__icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.mg-tarjeta--con .mg-tarjeta__icono {
+  width: 46px;
+  height: 46px;
+  color: #ffffff;
+  background: #2e9e4f;
+  border-radius: 50%;
+}
+.mg-tarjeta__sep {
+  align-self: stretch;
+  width: 2px;
+  background: currentColor;
+  opacity: 0.3;
+}
+.mg-tarjeta__texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.mg-tarjeta__texto strong {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+.mg-tarjeta__texto small {
+  font-size: 14px;
+  color: #1f2a44;
+}
+.mg-tarjeta__numero {
+  min-width: 70px;
+  padding: 4px 12px;
+  font-size: 34px;
+  font-weight: 900;
+  text-align: center;
+  border-radius: 12px;
+}
+.mg-tarjeta--sin .mg-tarjeta__numero {
+  color: #ffffff;
+  background: #d32f2f;
+}
+.mg-tarjeta--con .mg-tarjeta__numero {
+  color: #0f3d1d;
+  background: #c4ecca;
+}
+@media (max-width: 960px) {
+  .mg-resumen {
+    grid-template-columns: 1fr;
+  }
+  .mg-tarjeta__texto strong {
+    font-size: 15px;
+  }
+  .mg-tarjeta__numero {
+    font-size: 26px;
+  }
 }
 </style>

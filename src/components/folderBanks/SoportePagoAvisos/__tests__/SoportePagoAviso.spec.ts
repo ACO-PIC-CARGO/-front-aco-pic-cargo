@@ -29,7 +29,7 @@ function pendientes(lista: SoportePagoAviso[]) {
     ({ data: config.method === "get" ? { estadoflag: true, data: lista } : { estadoflag: true } })) as never);
 }
 const visto = (id: string) =>
-  vi.mocked(http).mock.calls.some(([config]) => (config as { url: string }).url.endsWith(`solicitud_pago_avisos/${id}/visto`));
+  vi.mocked(http).mock.calls.some(([config]) => (config as unknown as { url: string }).url.endsWith(`solicitud_pago_avisos/${id}/visto`));
 
 const listo = () => vi.advanceTimersByTime(DISMISS_GUARD_MS);
 

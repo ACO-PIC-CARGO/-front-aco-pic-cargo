@@ -7,6 +7,10 @@ import router from "@/router";
 import { useHousesStore } from "@/stores/houses";
 import { JSON_HEADERS, URL_MAIN, accepted, flushPromises, httpMock, rejected, respond } from "./catalogHttp";
 
+// con --pool=vmThreads no se puede reemplazar window.location: se simula la recarga
+const { recargarPaginaMock } = vi.hoisted(() => ({ recargarPaginaMock: vi.fn() }));
+vi.mock("@/utils/recargarPagina", () => ({ recargarPagina: recargarPaginaMock }));
+
 vi.mock("@/api/http", () => ({ default: Object.assign(vi.fn(), { put: vi.fn() }) }));
 vi.mock("@/router", () => ({ default: { push: vi.fn(), currentRoute: { value: { name: "somewhere" } } } }));
 vi.mock("sweetalert2", () => ({ default: { fire: vi.fn() } }));
@@ -278,7 +282,7 @@ describe("houses store", () => {
   test("deleteHouse reloads the page after deleting from the master editor", async () => {
     respond({ setHouseDelete: accepted([]) });
     const reload = vi.fn();
-    vi.stubGlobal("location", { reload });
+    recargarPaginaMock.mockImplementation(reload);
     currentRoute.value.name = "controlMasterEditar";
     const houses = useHousesStore();
 

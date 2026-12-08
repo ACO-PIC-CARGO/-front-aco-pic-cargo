@@ -1,69 +1,31 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import {
-  applyUpdate,
-  hardReload,
-  LLEGADA_MS,
-  parsePrecacheManifest,
-  precacheKey,
-  registerServiceWorker,
-  swUpdate,
-} from "@/utils/swUpdate";
+import { hayVersionNueva, navegarAVersionNueva, registerServiceWorker, resetSwUpdate } from "@/utils/swUpdate";
 
-class FakeWorker extends EventTarget {
-  state: ServiceWorkerState = "installing";
-  scriptURL = "https://app.test/service-worker.js";
-  postMessage = vi.fn();
-  goTo(state: ServiceWorkerState) {
-    this.state = state;
-    this.dispatchEvent(new Event("statechange"));
-  }
-}
-
-class FakeRegistration extends EventTarget {
-  scope = "https://app.test/";
-  installing: FakeWorker | null = null;
-  waiting: FakeWorker | null = null;
-  update = vi.fn().mockResolvedValue(undefined);
-}
-
-const MANIFEST =
-  'precacheAndRoute([{url:"index.html",revision:"abc"},{url:"assets/a-1.js",revision:null},{url:"assets/b-2.js",revision:null},{url:"assets/c-3.css",revision:null}],{})';
-let cached: string[] = [];
-let registration: FakeRegistration;
 let hasController = true;
+let onControllerChange: () => void = () => undefined;
+let pathname = "/home/main";
+const recargar = vi.fn();
 
-const setUp = async (prepare?: (registration: FakeRegistration) => void) => {
-  registration = new FakeRegistration();
-  prepare?.(registration);
+const setUp = async () => {
   vi.stubGlobal("navigator", {
     serviceWorker: {
       get controller() {
         return hasController ? {} : null;
       },
-      register: vi.fn().mockResolvedValue(registration),
-      addEventListener: vi.fn(),
+      register: vi.fn().mockResolvedValue({ update: vi.fn().mockResolvedValue(undefined) }),
+      addEventListener: (_: string, listener: () => void) => (onControllerChange = listener),
     },
   });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ text: () => Promise.resolve(MANIFEST) }));
-  vi.stubGlobal("caches", {
-    keys: () => Promise.resolve(["workbox-precache-v2-https://app.test/"]),
-    open: () => Promise.resolve({ keys: () => Promise.resolve(cached.map((url) => ({ url }))) }),
-  });
-  await registerServiceWorker("/service-worker.js");
-};
-
-const foundUpdate = () => {
-  const worker = new FakeWorker();
-  registration.installing = worker;
-  registration.dispatchEvent(new Event("updatefound"));
-  return worker;
+  window.history.replaceState(null, "", pathname);
+  await registerServiceWorker("/service-worker.js", recargar);
 };
 
 beforeEach(() => {
   vi.useFakeTimers();
-  cached = [];
+  resetSwUpdate();
   hasController = true;
-  Object.assign(swUpdate, { fase: "idle", progreso: 0, archivosListos: 0, archivosTotales: 0, oculto: false });
+  pathname = "/home/main";
+  recargar.mockClear();
 });
 
 afterEach(() => {
@@ -71,93 +33,38 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("service worker update notice", () => {
-  test("reads the precache manifest Workbox inlines in the service worker", () => {
-    expect(parsePrecacheManifest(MANIFEST)).toEqual([
-      { url: "index.html", revision: "abc" },
-      { url: "assets/a-1.js", revision: null },
-      { url: "assets/b-2.js", revision: null },
-      { url: "assets/c-3.css", revision: null },
-    ]);
-    expect(precacheKey({ url: "index.html", revision: "abc" }, "https://app.test/")).toBe(
-      "https://app.test/index.html?__WB_REVISION__=abc",
-    );
-  });
-
-  test("shows the download as it happens and the ship reaches the end once installed", async () => {
+describe("actualización silenciosa", () => {
+  test("sin versión nueva las navegaciones siguen siendo normales (SPA)", async () => {
     await setUp();
-    const worker = foundUpdate();
-    expect(swUpdate.fase).toBe("descargando");
-
-    cached = ["https://app.test/index.html?__WB_REVISION__=abc", "https://app.test/assets/a-1.js"];
-    await vi.advanceTimersByTimeAsync(400);
-    expect(swUpdate.archivosTotales).toBe(4);
-    expect(swUpdate.archivosListos).toBe(2);
-    expect(swUpdate.progreso).toBeGreaterThan(0);
-    expect(swUpdate.progreso).toBeLessThan(100);
-
-    worker.goTo("installed");
-    expect(swUpdate.progreso).toBe(100);
-    expect(swUpdate.fase).toBe("descargando");
-    await vi.advanceTimersByTimeAsync(LLEGADA_MS);
-    expect(swUpdate.fase).toBe("lista");
+    const go = vi.fn();
+    expect(navegarAVersionNueva("/home/main", go)).toBe(false);
+    expect(go).not.toHaveBeenCalled();
   });
 
-  test("progress never goes backwards", async () => {
+  test("con versión nueva, el siguiente cambio de pantalla se hace como carga completa y sin avisos", async () => {
     await setUp();
-    foundUpdate();
-    cached = ["https://app.test/assets/a-1.js", "https://app.test/assets/b-2.js"];
-    await vi.advanceTimersByTimeAsync(400);
-    const before = swUpdate.progreso;
-    cached = [];
-    await vi.advanceTimersByTimeAsync(400);
-    expect(swUpdate.progreso).toBe(before);
+    onControllerChange();
+    expect(hayVersionNueva()).toBe(true);
+    // En una pantalla de trabajo no se recarga de golpe: se espera a que el usuario navegue.
+    expect(recargar).not.toHaveBeenCalled();
+
+    const go = vi.fn();
+    expect(navegarAVersionNueva("/home/FolderBanks/bancos", go)).toBe(true);
+    expect(go).toHaveBeenCalledWith("/home/FolderBanks/bancos");
   });
 
-  test("the first install of the app is not announced as an update", async () => {
+  test("en el login la versión nueva se carga de inmediato", async () => {
+    pathname = "/";
+    await setUp();
+    onControllerChange();
+    expect(recargar).toHaveBeenCalledTimes(1);
+  });
+
+  test("la primera instalación del Service Worker no cuenta como versión nueva", async () => {
     hasController = false;
     await setUp();
-    foundUpdate().goTo("installed");
-    expect(swUpdate.fase).toBe("idle");
-  });
-
-  test("a version already waiting when the page opens is offered right away", async () => {
-    await setUp((registration) => {
-      registration.waiting = new FakeWorker();
-      registration.waiting.state = "installed";
-    });
-    expect(swUpdate.fase).toBe("lista");
-  });
-
-  test("updating tells the waiting worker to skip waiting", async () => {
-    await setUp();
-    const worker = foundUpdate();
-    worker.goTo("installed");
-    registration.waiting = worker;
-
-    expect(applyUpdate()).toBe(true);
-    expect(worker.postMessage).toHaveBeenCalledWith({ type: "SKIP_WAITING" });
-    expect(swUpdate.fase).toBe("aplicando");
-  });
-
-  test("without a waiting worker the update falls back to the old reload", async () => {
-    await setUp();
-    expect(applyUpdate()).toBe(false);
-  });
-
-  test("the reload works like Ctrl+F5: clears every cache and enters with ?v=<time>", async () => {
-    const deleted: string[] = [];
-    const replace = vi.fn();
-    vi.stubGlobal("caches", {
-      keys: () => Promise.resolve(["workbox-precache-v2", "aco-assets"]),
-      delete: (name: string) => Promise.resolve(deleted.push(name) > 0),
-    });
-    window.history.replaceState(null, "", "/home/main?tab=2&v=10#x");
-
-    await hardReload(1981, replace);
-
-    expect(deleted).toEqual(["workbox-precache-v2", "aco-assets"]);
-    expect(replace).toHaveBeenCalledWith(`${window.location.origin}/home/main?tab=2&v=1981#x`);
-    expect(localStorage.getItem("actualizando")).toBe("1");
+    onControllerChange();
+    expect(hayVersionNueva()).toBe(false);
+    expect(recargar).not.toHaveBeenCalled();
   });
 });

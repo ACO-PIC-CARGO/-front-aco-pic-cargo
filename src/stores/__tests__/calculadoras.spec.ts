@@ -6,6 +6,10 @@ import { useCalculadorasStore } from "@/stores/calculadoras";
 import { CONNECTION_ERROR_MESSAGE } from "@/utils/request";
 import { JSON_HEADERS, URL_MAIN, accepted, flushPromises, httpMock, rejected, respond } from "./catalogHttp";
 
+// con --pool=vmThreads no se puede reemplazar window.location: se simula la recarga
+const { recargarPaginaMock } = vi.hoisted(() => ({ recargarPaginaMock: vi.fn() }));
+vi.mock("@/utils/recargarPagina", () => ({ recargarPagina: recargarPaginaMock }));
+
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
 vi.mock("@/router", () => ({ default: { push: vi.fn() } }));
 vi.mock("sweetalert2", () => ({ default: { fire: vi.fn() } }));
@@ -249,7 +253,7 @@ describe("calculadoras store", () => {
   test("postGuardarCostos stamps the user but no branch, confirms and reloads the page", async () => {
     respond({ "calc/costos_calc": accepted([{ ok: 1 }]) });
     const reload = vi.fn();
-    vi.stubGlobal("location", { reload });
+    recargarPaginaMock.mockImplementation(reload);
     const datos: Record<string, unknown> = { shipment: "LCL", costos: [] };
 
     expect(await calc().postGuardarCostos!(datos)).toBe(true);
@@ -269,7 +273,7 @@ describe("calculadoras store", () => {
 
   test("postGuardarCostos shows why the batch was refused and does not reload when the message is dismissed", async () => {
     const reload = vi.fn();
-    vi.stubGlobal("location", { reload });
+    recargarPaginaMock.mockImplementation(reload);
     respond({ "calc/costos_calc": rejected("No guardamos ninguna tarifa. Fila 3: falta la moneda.") });
     expect(await calc().postGuardarCostos!({})).toBe(false);
     expect(Swal.fire).toHaveBeenCalledWith({

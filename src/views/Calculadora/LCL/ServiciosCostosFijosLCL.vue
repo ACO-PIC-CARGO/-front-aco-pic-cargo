@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { defineAsyncComponent, onMounted, ref } from "vue";
+import { useRoute } from "vue-router";
 import { useAppStore } from "@/stores/app";
 import { useCalculadorasStore } from "@/stores/calculadoras";
 
@@ -26,7 +27,8 @@ const FleteGrupal = defineAsyncComponent(() =>
 const calculadorasStore = useCalculadorasStore();
 const appStore = useAppStore();
 
-const tab = ref("fletelst");
+// El aviso de vigencia del Main puede abrir directamente la pestaña de Flete Grupal (?tab=fletegrup)
+const tab = ref(useRoute().query.tab === "fletegrup" ? "fletegrup" : "fletelst");
 const id_modality = 1;
 const data = ref({
   shimpent: "LCL",

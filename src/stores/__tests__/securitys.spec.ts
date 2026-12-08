@@ -87,7 +87,8 @@ describe("securitys store", () => {
       method: "post",
       url: URL_MAIN + "singin",
       headers: JSON_HEADERS,
-      data: { user: "ana", password: "secreta", id_sucursal: "" },
+      withCredentials: true,
+      data: { user: "ana", password: "secreta", id_sucursal: "", recordarme: true },
     });
     expect(httpMock).toHaveBeenNthCalledWith(2, {
       method: "get",

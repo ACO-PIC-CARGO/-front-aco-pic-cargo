@@ -3,8 +3,11 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAppStore } from "@/stores/app";
 import { useReportesStore } from "@/stores/reportes";
+import axios from "@/api/http";
+import type { ApiResponse } from "@/types/api";
 import type {
   DetalleExpedienteMes,
+  HouseDetalleMaster,
   TotalesMasterGeneralAgrupadoReporte,
 } from "@/types/reportes";
 import { recentYears } from "@/utils/operationalReports";
@@ -256,6 +259,51 @@ function paginaAnterior(): void {
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 function paginaSiguiente(): void {
   pagina.value++;
+}
+
+// Ver detalle (cliente "Varios"): houses del master en un modal
+const houseHeaders = [
+  { key: "code_house", title: "House" },
+  { key: "cliente", title: "Cliente" },
+  { key: "peso", title: "Peso (kg)", align: "end" },
+  { key: "volumen", title: "Volumen (m³)", align: "end" },
+  { key: "carga", title: "Bultos / Contenedores" },
+  { key: "puerto_origen", title: "Puerto de origen" },
+  { key: "puerto_destino", title: "Puerto de destino" },
+] as const;
+const detalleDialog = ref(false);
+const detalleCargando = ref(false);
+const detalleError = ref("");
+const detalleExpediente = ref<DetalleExpedienteMes | null>(null);
+const detalleHouses = ref<HouseDetalleMaster[]>([]);
+
+async function verDetalle(item: DetalleExpedienteMes): Promise<void> {
+  detalleExpediente.value = item;
+  detalleHouses.value = [];
+  detalleError.value = "";
+  detalleDialog.value = true;
+  detalleCargando.value = true;
+  try {
+    const { data } = await axios.get<ApiResponse<HouseDetalleMaster[]>>("obtener_master_houses_detalle", {
+      params: { id_master: item.id_master },
+    });
+    if (data.estadoflag) detalleHouses.value = data.data;
+    else detalleError.value = data.mensaje || "No se encontraron los houses de este expediente.";
+  } catch (error) {
+    console.error("Ver detalle houses:", error);
+    detalleError.value = "No se pudo cargar el detalle. Inténtalo de nuevo.";
+  } finally {
+    detalleCargando.value = false;
+  }
+}
+
+function cargaHouse(house: HouseDetalleMaster): string {
+  if (house.tipo_embarque === "FCL") return house.contenedores || "Sin contenedores";
+  return `${formatNumber(house.bultos)} bultos`;
+}
+
+function formatNumber(value: unknown): string {
+  return Number(value || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
 
 function formatMoney(value: unknown): string {
@@ -660,6 +708,25 @@ function shipmentClass(tipo: string): string {
           </span>
         </template>
 
+        <template #[`item.cliente`]="{ item }">
+          <div :class="{ 'py-2': item.cantidad_houses > 1 }">
+            <div :class="{ 'font-weight-bold': item.cantidad_houses > 1 }">
+              {{ item.cliente }}
+            </div>
+            <v-btn
+              v-if="item.cantidad_houses > 1"
+              size="small"
+              variant="flat"
+              color="primary"
+              prepend-icon="mdi-eye-outline"
+              class="mt-1"
+              @click="verDetalle(item)"
+            >
+              Ver detalle ({{ item.cantidad_houses }} houses)
+            </v-btn>
+          </div>
+        </template>
+
         <template #[`item.tipo_embarque`]="{ item }">
           <span
             class="shipment-badge"
@@ -681,6 +748,75 @@ function shipmentClass(tipo: string): string {
           </span>
         </template>
       </v-data-table>
+
+      <!-- VER DETALLE: houses del expediente -->
+      <v-dialog
+        v-model="detalleDialog"
+        max-width="1100"
+        scrollable
+      >
+        <v-card>
+          <v-card-title class="d-flex align-center flex-wrap ga-2">
+            Houses del expediente {{ detalleExpediente?.exp_codemaster }}
+            <v-chip
+              v-if="detalleExpediente"
+              size="small"
+              :class="shipmentClass(detalleExpediente.tipo_embarque)"
+            >
+              {{ detalleExpediente.tipo_embarque }}
+            </v-chip>
+            <v-spacer />
+            <v-btn
+              icon="mdi-close"
+              variant="text"
+              aria-label="Cerrar"
+              @click="detalleDialog = false"
+            />
+          </v-card-title>
+          <v-divider />
+          <v-card-text>
+            <v-alert
+              v-if="detalleError"
+              type="info"
+              variant="tonal"
+            >
+              {{ detalleError }}
+            </v-alert>
+            <v-data-table
+              v-else
+              :headers="houseHeaders"
+              :items="detalleHouses"
+              :loading="detalleCargando"
+              loading-text="Cargando houses..."
+              no-data-text="Sin houses"
+              :items-per-page="-1"
+              hide-default-footer
+              density="compact"
+            >
+              <template #[`item.peso`]="{ item }">
+                {{ formatNumber(item.peso) }}
+              </template>
+              <template #[`item.volumen`]="{ item }">
+                {{ formatNumber(item.volumen) }}
+              </template>
+              <template #[`item.carga`]="{ item }">
+                {{ cargaHouse(item) }}
+              </template>
+            </v-data-table>
+          </v-card-text>
+          <v-divider />
+          <v-card-actions>
+            <v-spacer />
+            <v-btn
+              color="primary"
+              variant="text"
+              @click="detalleDialog = false"
+            >
+              Cerrar
+            </v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
 
       <!-- FOOTER TABLA -->
       <div class="table-footer">

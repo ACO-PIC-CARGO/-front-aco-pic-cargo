@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { conditionsFromText, conditionsToText, isVisible, noticeFromResponse, visibilityConditionsToSave } from "../specialRateNotice";
-import type { VisibilityCondition } from "../specialRateNotice";
+import type { SpecialRateNotice, VisibilityCondition } from "../specialRateNotice";
 
 const DEFAULT_VISIBILITY: VisibilityCondition[] = [
   { metric: "weight_per_package", comparison: "greater_than", value: 2500 },
@@ -31,7 +31,7 @@ describe("noticeFromResponse", () => {
 
   test("drops non-string conditions", () => {
     const dirty = { ...row, conditions: ["A", null, 3] };
-    expect(noticeFromResponse({ estadoflag: true, mensaje: "", tipomensaje: "", data: [dirty] })?.conditions).toEqual(["A"]);
+    expect(noticeFromResponse({ estadoflag: true, mensaje: "", tipomensaje: "", data: [dirty as unknown as SpecialRateNotice] })?.conditions).toEqual(["A"]);
   });
 
   test("keeps only well-formed visibility conditions", () => {
@@ -45,7 +45,7 @@ describe("noticeFromResponse", () => {
         null,
       ],
     };
-    expect(noticeFromResponse({ estadoflag: true, mensaje: "", tipomensaje: "", data: [dirty] })?.visibility_conditions).toEqual([
+    expect(noticeFromResponse({ estadoflag: true, mensaje: "", tipomensaje: "", data: [dirty as unknown as SpecialRateNotice] })?.visibility_conditions).toEqual([
       { metric: "total_volume", comparison: "less_than", value: 1.5 },
     ]);
   });

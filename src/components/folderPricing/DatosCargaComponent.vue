@@ -10,7 +10,11 @@ import { useMasterusuariosStore } from "@/stores/masterusuarios";
 import { useCalculadorasStore } from "@/stores/calculadoras";
 import { usePricingStore } from "@/stores/pricing";
 import DangerousGoodsField from "@/components/folderPricing/DangerousGoodsField.vue";
-import { positiveInteger } from "@/components/folderPricing/quoteRules";
+import {
+  NO_CALCULATOR_FREIGHT,
+  missingCalculatorFreight,
+  positiveInteger,
+} from "@/components/folderPricing/quoteRules";
 import SpecialRateNoticeBox from "@/components/folderPricing/SpecialRateNoticeBox.vue";
 import { cargoMeasuresOf, isVisible } from "@/components/folderPricing/specialRateNotice";
 import { useSpecialRateNotice } from "@/components/folderPricing/useSpecialRateNotice";
@@ -622,6 +626,57 @@ async function anadirCarga() {
   }
 }
 async function refreshFreightAndAmounts() {
+  await requestCalculatorFreight();
+  recalculateAmounts();
+}
+function idTipoCargaActual() {
+  const { idtipocarga } = pricingStore.datosPrincipales;
+  return typeof idtipocarga === "object" ? idtipocarga?.id : idtipocarga;
+}
+// Grupal solo sale por NINGBO: si el puerto de salida es otro, se busca NINGBO en el catálogo y se elige.
+type OrigenGrupal = "ya" | "cambiado" | "no_encontrado" | "sin_tipo_carga";
+async function asegurarOrigenNingbo(): Promise<OrigenGrupal> {
+  const esNingbo = (puerto?: Puerto) => String(puerto?.puerto ?? "").trim().toUpperCase() === "NINGBO";
+  const actual = pricingStore.listPortBegin.find(
+    (v) => v.id_port == pricingStore.datosPrincipales.idorigen,
+  );
+  if (esNingbo(actual)) return "ya";
+
+  // Sin tipo de carga todavía no se pueden listar puertos: NINGBO se pedirá al validar con "Continuar".
+  const shipment = pricingStore.listShipment.find((v) => v.id == idTipoCargaActual());
+  if (!shipment?.id_transport) return "sin_tipo_carga";
+  await pricingStore.getPortBegin({ id_transport: shipment.id_transport, search: "NINGBO" });
+  const ningbo = pricingStore.listPortBegin.find(esNingbo);
+  if (!ningbo) return "no_encontrado";
+  pricingStore.datosPrincipales.idorigen = ningbo.id_port;
+  return "cambiado";
+}
+function avisarFleteGrupal(origen: OrigenGrupal) {
+  const shipment = pricingStore.listShipment.find((v) => v.id == idTipoCargaActual());
+  const tieneCostos = pricingStore.opcionCostos.some((opcion) => opcion.listCostos?.length);
+  const sinFlete =
+    tieneCostos && missingCalculatorFreight(calculadorasStore.fletePricing, true, shipment?.code);
+
+  const avisos: string[] = [];
+  if (origen === "cambiado") avisos.push("El puerto de salida se cambió a <b>NINGBO</b>.");
+  if (origen === "no_encontrado") {
+    avisos.push(
+      "No encontramos el puerto <b>NINGBO</b> en tus puertos de origen. Regístralo o elige el puerto de salida a mano.",
+    );
+  }
+  if (sinFlete) {
+    avisos.push(
+      `${NO_CALCULATOR_FREIGHT} Si la ruta es correcta, revisa que el Flete Grupal de la calculadora esté vigente y cubra este peso y volumen.`,
+    );
+  }
+  if (!avisos.length) return;
+  Swal.fire({
+    icon: origen === "no_encontrado" || sinFlete ? "warning" : "info",
+    title: "Cotización Grupal",
+    html: avisos.map((texto) => `<p style="margin-bottom: 8px;">${texto}</p>`).join(""),
+  });
+}
+async function requestCalculatorFreight() {
   const datos = pricingStore.datosPrincipales;
   const idTipoCarga =
     typeof datos.idtipocarga === "object"
@@ -650,7 +705,6 @@ async function refreshFreightAndAmounts() {
       appStore.spiner = false;
     }
   }
-  recalculateAmounts();
 }
 function recalculateAmounts() {
   const { esgrupalflag, esindividualflag } = pricingStore.datosPrincipales;
@@ -1116,6 +1170,10 @@ async function confirmarCambio(tipo: string, nuevoValor: boolean | undefined) {
                 📦 <b>Actualización de costos:</b> Se actualizará la estructura tarifaria según el esquema consolidado.
               </div>
 
+              <div style="background-color: #fff8e1; color: #6d4c00; padding: 12px; border-radius: 6px; font-size: 14px; border: 1px solid #ffe082; margin-bottom: 12px;">
+                ⚓ <b>Puerto de salida:</b> La cotización grupal sale por <b>NINGBO</b>; si tiene otro puerto de origen, se cambiará a NINGBO y se volverá a buscar el flete.
+              </div>
+
               <p style="font-size: 14px; color: #555;">¿Desea continuar con la aplicación de estos cambios?</p>
             </div>
           `,
@@ -1132,9 +1190,17 @@ async function confirmarCambio(tipo: string, nuevoValor: boolean | undefined) {
       pricingStore.datosPrincipales.esgrupalflag = true;
       pricingStore.datosPrincipales.esindividualflag = false;
       desactivarTransporteParaGrupal();
-      setTimeout(() => {
-        cambiarGrupalIndividual();
-      }, 100);
+      appStore.spiner = true;
+      let origen: OrigenGrupal = "no_encontrado";
+      try {
+        origen = await asegurarOrigenNingbo();
+      } finally {
+        appStore.spiner = false;
+      }
+      // Con el puerto ya en NINGBO se pide de nuevo el flete grupal antes de recalcular los costos.
+      await requestCalculatorFreight();
+      cambiarGrupalIndividual();
+      avisarFleteGrupal(origen);
     } else {
       pricingStore.datosPrincipales.esgrupalflag = false;
       pricingStore.datosPrincipales.esindividualflag = true;

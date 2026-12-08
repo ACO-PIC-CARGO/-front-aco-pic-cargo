@@ -124,6 +124,7 @@ function getRowBackground(item: { background: string }): string {
   return `background-color: ${backgroundValue};`;
 }
 
+const generandoPdf = ref(false);
 async function _generatePDF(): Promise<boolean | undefined> {
   if (appStore.itemsReportFileAll.length == 0) {
     Swal.fire({
@@ -133,7 +134,36 @@ async function _generatePDF(): Promise<boolean | undefined> {
     return false;
   }
 
-  await reportesStore.exportReporteFile({ ...filtroAplicado.value });
+  // Versión nueva = diseño del EXPORTAR de Lista de Control de Gastos; detallada = el PDF de siempre.
+  const eleccion = await Swal.fire({
+    icon: "question",
+    title: "¿Qué versión del reporte quieres?",
+    text: "Se usan los mismos expedientes y filtros que ves en pantalla.",
+    showDenyButton: true,
+    showCancelButton: true,
+    confirmButtonText: "Versión nueva",
+    denyButtonText: "Versión detallada",
+    cancelButtonText: "Cancelar",
+    denyButtonColor: "#00897B",
+  });
+  if (eleccion.isDismissed) return;
+
+  generandoPdf.value = true;
+  try {
+    if (eleccion.isConfirmed) {
+      await reportesStore.exportReporteFileNuevo({ ...filtroAplicado.value });
+    } else {
+      await reportesStore.exportReporteFile({ ...filtroAplicado.value });
+    }
+  } catch (error) {
+    console.error("Generar PDF Control de File:", error);
+    Swal.fire({
+      icon: "error",
+      text: "No se pudo generar el PDF. Recarga la página (F5) e inténtalo de nuevo.",
+    });
+  } finally {
+    generandoPdf.value = false;
+  }
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -312,7 +342,8 @@ function getColor(color: string): string {
           rounded
           elevation="0"
           color="success"
-          :loading="loading"
+          prepend-icon="mdi-file-pdf-box"
+          :loading="loading || generandoPdf"
         >
           GENERAR PDF
         </v-btn>

@@ -7,10 +7,7 @@ import App from "@/App.vue";
 import http from "@/api/http";
 import { checkForUpdate } from "@/utils/swUpdate";
 
-vi.mock("@/utils/swUpdate", async () => {
-  const { reactive } = await import("vue");
-  return { swUpdate: reactive({ fase: "idle" }), checkForUpdate: vi.fn(), applyUpdate: vi.fn(() => false) };
-});
+vi.mock("@/utils/swUpdate", () => ({ checkForUpdate: vi.fn() }));
 
 vi.mock("vue-router", () => ({ useRoute: () => ({ name: "Home", params: {} }), useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/router", () => ({ default: { push: vi.fn(), currentRoute: { value: { params: {} } } } }));

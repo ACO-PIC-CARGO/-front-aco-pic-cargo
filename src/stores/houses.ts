@@ -23,6 +23,7 @@ import { showRejectedResponse } from "@/utils/rejectedResponse";
 import { sessionBranchId } from "@/utils/sesion";
 import { hasFailed, request } from "@/utils/request";
 import { emptyHouseFilter, houseListParams } from "@/components/HouseFile/houseListFilters";
+import { recargarPagina } from "@/utils/recargarPagina";
 
 export const useHousesStore = defineStore("houses", () => {
   const listHouse = ref<HouseListado[]>([]);
@@ -140,7 +141,7 @@ export const useHousesStore = defineStore("houses", () => {
             if (resSwal.isConfirmed && res.status == "401") {
               router.push({ name: "Login" });
               setTimeout(() => {
-                window.location.reload();
+                recargarPagina();
               }, 10);
             }
           });
@@ -168,7 +169,7 @@ export const useHousesStore = defineStore("houses", () => {
         if (ruta === "controlHouseEditar" || ruta === "controlHouseVer") {
           router.push({ name: "controlMasterEditar", params: { id: masterId } });
         } else if (ruta === "controlMasterEditar") {
-          window.location.reload();
+          recargarPagina();
         }
       },
     );

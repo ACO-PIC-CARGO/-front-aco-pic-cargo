@@ -24,7 +24,8 @@ Object.defineProperty(window, "visualViewport", {
 const vuetify = createVuetify({ components, directives });
 const info = (fields = {}) => ({
   estadoflag: true, mensaje: "", tipomensaje: "", data: [{
-    quote_code: "15479-P", pricing_name: "ANA PRICING", pricing_notes: "Revisar flete", pending_since: null, can_request: true, blocked_reason: null, already_requested: false, ...fields,
+    quote_code: "15479-P", pricing_name: "ANA PRICING", pricing_notes: "Revisar flete", pending_since: null, can_request: true, blocked_reason: null, already_requested: false,
+    client_name: null, transport_name: null, shipment_label: null, ...fields,
   }],
 });
 

@@ -5,6 +5,10 @@ import router from "@/router";
 import { usePositionStore } from "@/stores/position";
 import { JSON_HEADERS, URL_MAIN, accepted, flushPromises, httpMock, rejected, respond } from "./catalogHttp";
 
+// con --pool=vmThreads no se puede reemplazar window.location: se simula la recarga
+const { recargarPaginaMock } = vi.hoisted(() => ({ recargarPaginaMock: vi.fn() }));
+vi.mock("@/utils/recargarPagina", () => ({ recargarPagina: recargarPaginaMock }));
+
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
 vi.mock("@/router", () => ({ default: { push: vi.fn() } }));
 vi.mock("sweetalert2", () => ({ default: { fire: vi.fn() } }));
@@ -45,7 +49,7 @@ describe("position store", () => {
   test("GetListPosition empties the list and sends a 401 to the login screen", async () => {
     vi.useFakeTimers();
     const reload = vi.fn();
-    vi.stubGlobal("location", { reload });
+    recargarPaginaMock.mockImplementation(reload);
     respond({ listar_posicion: rejected("Sesión vencida", "401") });
     const store = usePositionStore();
     store.lstPosition = [row];

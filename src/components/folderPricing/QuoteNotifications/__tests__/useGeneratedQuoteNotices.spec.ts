@@ -29,7 +29,7 @@ const marcarVisto = vi.mocked(markCotizacionAvisoVisto);
 const guardado = (codigo: string, extra: Partial<CotizacionAvisoPendiente> = {}): CotizacionAvisoPendiente => ({
   codigo, fuente: "bot", id_branch: 1, id_cotizacion: 7, nro_cotizacion: `${codigo}-P`, cliente: "Cliente", telefono: null,
   puerto_origen: null, tipo: "LCL", contenedor: null, cantidad_contenedor: null, volumen: null, peso: null,
-  valor_mercancia: null, tieneindividualflag: true, tienegrupalflag: false, fecha_registro: "2026-11-17 11:21:00", ...extra,
+  valor_mercancia: null, tieneindividualflag: true, tienegrupalflag: false, fecha_registro: "2026-11-17 11:21:00", nombrevendedor_chatwoot: null, ...extra,
 });
 
 type Listener = (payload: GeneratedQuotePayload) => void;

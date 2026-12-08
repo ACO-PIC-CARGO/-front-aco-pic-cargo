@@ -8,31 +8,37 @@ import Swal from "sweetalert2";
 
 // EMPRESA Y USUARIO > Configuración de notificaciones: qué usuarios de Administración y de Operaciones reciben
 // cada alerta de Ingresos y Pagos a proveedores. Se agregan / quitan destinatarios sin tocar el sistema.
-type Area = "ADM" | "OPE";
+// USR: alertas de "Aprobación de cotizaciones", que se configuran por usuario (cualquiera) o por rol
+type Area = "ADM" | "OPE" | "USR";
 interface Destinatario { id_user: number; area: Area; usuario: string; nombre: string }
 interface Notificacion {
   codigo: string;
-  modulo: "INGRESO" | "PAGO_INSTRUCTIVO" | "PAGO_CG";
+  modulo: "INGRESO" | "PAGO_INSTRUCTIVO" | "PAGO_CG" | "EXPEDIENTE";
   fase: number;
   nombre: string;
   descripcion: string | null;
   automatico: string | null;
   orden: number;
   destinatarios: Destinatario[];
+  porrolflag?: boolean;
+  roles?: { id_position: number; nombre: string }[];
 }
+interface RolOpcion { id_position: number; nombre: string; usuarios: number }
 interface UsuarioOpcion { id_user: number; usuario: string; nombre: string; perfiles: string | null; codigos_perfil: string[] | null }
 
 const MODULOS: { codigo: Notificacion["modulo"]; titulo: string; icono: string }[] = [
   { codigo: "INGRESO", titulo: "Ingresos", icono: "mdi-login-variant" },
   { codigo: "PAGO_INSTRUCTIVO", titulo: "Pagos a proveedores del instructivo", icono: "mdi-file-document-check-outline" },
   { codigo: "PAGO_CG", titulo: "Pagos directos desde el Control de Gastos", icono: "mdi-cash-minus" },
+  { codigo: "EXPEDIENTE", titulo: "Aprobación de cotizaciones", icono: "mdi-folder-check-outline" },
 ];
 // cada lista con su gente: códigos de perfil (table_position) que se ofrecen en cada área
-const PERFILES_AREA: Record<Area, string[]> = { ADM: ["04", "01"], OPE: ["03", "E43", "01"] };
+const PERFILES_AREA: Record<Area, string[] | null> = { ADM: ["04", "01"], OPE: ["03", "E43", "01"], USR: null };
 const AREAS: { area: Area; titulo: string; icono: string }[] = [
   { area: "ADM", titulo: "Administración", icono: "mdi-calendar-account-outline" },
   { area: "OPE", titulo: "Operaciones", icono: "mdi-truck-fast-outline" },
 ];
+const areasDe = (n: Notificacion): Area[] => (n.porrolflag ? ["USR"] : ["ADM", "OPE"]);
 
 const appStore = useAppStore();
 const { can } = usePermissions();
@@ -43,6 +49,10 @@ const cargando = ref(false);
 const error = ref("");
 const notificaciones = ref<Notificacion[]>([]);
 const usuarios = ref<UsuarioOpcion[]>([]);
+const roles = ref<RolOpcion[]>([]);
+// roles elegidos en pantalla y guardados (alertas por rol)
+const seleccionRoles = ref<Record<string, number[]>>({});
+const guardadaRoles = ref<Record<string, number[]>>({});
 // selección en pantalla y la guardada (para saber si hay cambios)
 const seleccion = ref<Record<string, Record<Area, number[]>>>({});
 const guardada = ref<Record<string, Record<Area, number[]>>>({});
@@ -58,7 +68,10 @@ const opcion = (u: UsuarioOpcion): Opcion => ({
 });
 function opcionesDe(codigo: string, area: Area): Opcion[] {
   const lista = usuarios.value
-    .filter((u) => (u.codigos_perfil ?? []).some((c) => PERFILES_AREA[area].includes(c)))
+    .filter((u) => {
+      const perfiles = PERFILES_AREA[area];
+      return !perfiles || (u.codigos_perfil ?? []).some((c) => perfiles.includes(c));
+    })
     .map(opcion);
   const ids = new Set(lista.map((o) => o.value));
   const n = notificaciones.value.find((x) => x.codigo === codigo);
@@ -87,46 +100,74 @@ const abierta = ref<string | null>(null);
 const itemProps = (item: { subtitle: string }) => ({ subtitle: item.subtitle });
 const porModulo =(modulo: Notificacion["modulo"]) => notificaciones.value.filter((n) => n.modulo === modulo);
 const ordenados = (ids: number[]) => [...ids].sort((a, b) => a - b).join(",");
+const cambiaronRoles = (codigo: string) =>
+  ordenados(seleccionRoles.value[codigo] ?? []) !== ordenados(guardadaRoles.value[codigo] ?? []);
 const hayCambios = (codigo: string) =>
-  AREAS.some(({ area }) => ordenados(seleccion.value[codigo]?.[area] ?? []) !== ordenados(guardada.value[codigo]?.[area] ?? []));
+  (["ADM", "OPE", "USR"] as Area[]).some((area) =>
+    ordenados(seleccion.value[codigo]?.[area] ?? []) !== ordenados(guardada.value[codigo]?.[area] ?? []))
+  || cambiaronRoles(codigo);
+// roles: nombre con cuántos usuarios de la sucursal lo tienen; también los ya elegidos que no estén en la lista
+const opcionesRoles = (codigo: string): Opcion[] => {
+  const lista: Opcion[] = roles.value.map((r) => ({
+    value: r.id_position,
+    title: r.nombre,
+    subtitle: r.usuarios === 1 ? "1 usuario" : `${r.usuarios} usuarios`,
+  }));
+  const ids = new Set(lista.map((o) => o.value));
+  for (const r of notificaciones.value.find((x) => x.codigo === codigo)?.roles ?? []) {
+    if (!ids.has(r.id_position)) lista.push({ value: r.id_position, title: r.nombre, subtitle: "rol inactivo" });
+  }
+  return lista;
+};
+const nombreRol = (id: number) =>
+  roles.value.find((r) => r.id_position === id)?.nombre
+  ?? notificaciones.value.flatMap((n) => n.roles ?? []).find((r) => r.id_position === id)?.nombre
+  ?? "Rol";
 
 function aplicar(lista: Notificacion[]) {
   notificaciones.value = lista;
   const base: Record<string, Record<Area, number[]>> = {};
+  const baseRoles: Record<string, number[]> = {};
   for (const n of lista) {
     base[n.codigo] = {
       ADM: n.destinatarios.filter((d) => d.area === "ADM").map((d) => d.id_user),
       OPE: n.destinatarios.filter((d) => d.area === "OPE").map((d) => d.id_user),
+      USR: n.destinatarios.filter((d) => d.area === "USR").map((d) => d.id_user),
     };
+    baseRoles[n.codigo] = (n.roles ?? []).map((r) => r.id_position);
   }
   guardada.value = base;
   seleccion.value = JSON.parse(JSON.stringify(base));
+  guardadaRoles.value = baseRoles;
+  seleccionRoles.value = JSON.parse(JSON.stringify(baseRoles));
 }
 
 async function cargar() {
   cargando.value = true;
   error.value = "";
   try {
-    const [config, lista] = await Promise.all([
+    const [config, lista, listaRoles] = await Promise.all([
       request<Notificacion>({ method: "get", url: import.meta.env.VITE_URL_MAIN + "notificacion_config" }),
       request<UsuarioOpcion>({ method: "get", url: import.meta.env.VITE_URL_MAIN + "notificacion_config_usuarios" }),
+      request<RolOpcion>({ method: "get", url: import.meta.env.VITE_URL_MAIN + "notificacion_config_roles" }),
     ]);
     if (!config.estadoflag) {
       error.value = config.mensaje || CONNECTION_ERROR_MESSAGE;
       return;
     }
     usuarios.value = lista.estadoflag ? lista.data : [];
+    roles.value = listaRoles.estadoflag ? listaRoles.data : [];
     aplicar(config.data);
   } finally {
     cargando.value = false;
   }
 }
 
-// guarda las dos áreas de la notificación
+// guarda las áreas de la notificación (y sus roles, si se configura por rol)
 async function guardar(n: Notificacion): Promise<boolean> {
   guardando.value = n.codigo;
   try {
-    for (const { area } of AREAS) {
+    for (const area of areasDe(n)) {
       const usuariosArea = seleccion.value[n.codigo]?.[area] ?? [];
       if (ordenados(usuariosArea) === ordenados(guardada.value[n.codigo]?.[area] ?? [])) continue;
       const r = await request({
@@ -139,6 +180,19 @@ async function guardar(n: Notificacion): Promise<boolean> {
         return false;
       }
       guardada.value = { ...guardada.value, [n.codigo]: { ...guardada.value[n.codigo]!, [area]: [...usuariosArea] } };
+    }
+    if (n.porrolflag && cambiaronRoles(n.codigo)) {
+      const rolesElegidos = seleccionRoles.value[n.codigo] ?? [];
+      const r = await request({
+        method: "put",
+        url: import.meta.env.VITE_URL_MAIN + "notificacion_config_roles",
+        data: { codigo: n.codigo, roles: rolesElegidos },
+      });
+      if (!r.estadoflag) {
+        void Swal.fire({ icon: "warning", text: r.mensaje || CONNECTION_ERROR_MESSAGE });
+        return false;
+      }
+      guardadaRoles.value = { ...guardadaRoles.value, [n.codigo]: [...rolesElegidos] };
     }
     notifySuccess(`Destinatarios de "${n.nombre}" guardados.`);
     return true;
@@ -182,6 +236,7 @@ async function alternarModulo(codigo: string) {
 }
 function deshacer(n: Notificacion) {
   seleccion.value = { ...seleccion.value, [n.codigo]: JSON.parse(JSON.stringify(guardada.value[n.codigo])) };
+  seleccionRoles.value = { ...seleccionRoles.value, [n.codigo]: [...(guardadaRoles.value[n.codigo] ?? [])] };
 }
 
 onMounted(() => {
@@ -201,6 +256,7 @@ onMounted(() => {
       <p class="cfgn__banner-text">
         Elige qué usuarios de <b>Administración</b> y de <b>Operaciones</b> reciben cada alerta. Les llega como aviso en ACO
         (en vivo o al entrar) y, cuando la alerta trae soporte, con <b>"Ver Soporte"</b> y <b>"Descargar"</b>.
+        Las alertas de <b>Aprobación de cotizaciones</b> se envían por <b>usuario</b> o por <b>rol</b>.
       </p>
     </div>
 
@@ -289,7 +345,112 @@ onMounted(() => {
 
               <v-expand-transition>
                 <div v-show="abierta === n.codigo">
-                  <div class="cfgn__areas">
+                  <!-- por rol y por usuario (Aprobación de cotizaciones) -->
+                  <div
+                    v-if="n.porrolflag"
+                    class="cfgn__areas"
+                  >
+                    <div class="cfgn__area">
+                      <div class="cfgn__areahead">
+                        <v-icon size="22">
+                          mdi-badge-account-horizontal-outline
+                        </v-icon>
+                        Por rol
+                      </div>
+                      <v-autocomplete
+                        v-model="seleccionRoles[n.codigo]"
+                        :items="opcionesRoles(n.codigo)"
+                        :item-props="itemProps"
+                        :placeholder="(seleccionRoles[n.codigo]?.length ?? 0) ? '' : 'Busca un rol...'"
+                        prepend-inner-icon="mdi-badge-account-horizontal-outline"
+                        :disabled="!puedeModificar || guardando === n.codigo"
+                        no-data-text="No hay roles con ese nombre"
+                        variant="outlined"
+                        density="comfortable"
+                        multiple
+                        chips
+                        closable-chips
+                        clearable
+                        hide-details
+                        class="cfgn__select"
+                      />
+                      <p
+                        v-if="!(seleccionRoles[n.codigo]?.length ?? 0)"
+                        class="cfgn__vacio"
+                      >
+                        <v-icon size="18">
+                          mdi-information-outline
+                        </v-icon>
+                        Ningún rol recibe la alerta.
+                      </p>
+                      <p
+                        v-else
+                        class="cfgn__lista"
+                      >
+                        La reciben todos los usuarios de la sucursal con: {{ (seleccionRoles[n.codigo] ?? []).map(nombreRol).join(", ") }}
+                      </p>
+                    </div>
+                    <div class="cfgn__area">
+                      <div class="cfgn__areahead">
+                        <v-icon size="22">
+                          mdi-account-outline
+                        </v-icon>
+                        Por usuario
+                      </div>
+                      <v-autocomplete
+                        v-model="seleccion[n.codigo]!.USR"
+                        :items="opcionesDe(n.codigo, 'USR')"
+                        :item-props="itemProps"
+                        :placeholder="(seleccion[n.codigo]?.USR?.length ?? 0) ? '' : 'Busca un usuario...'"
+                        prepend-inner-icon="mdi-account-multiple-outline"
+                        :disabled="!puedeModificar || guardando === n.codigo"
+                        no-data-text="No hay usuarios con ese nombre en la sucursal"
+                        variant="outlined"
+                        density="comfortable"
+                        multiple
+                        clearable
+                        hide-details
+                        class="cfgn__select"
+                      >
+                        <template #selection="{ item, index }">
+                          <span
+                            v-if="index === 0"
+                            class="cfgn__primero"
+                          >
+                            <v-icon size="18">mdi-account</v-icon>
+                            {{ item.title }}
+                          </span>
+                          <span
+                            v-else-if="index === 1"
+                            class="cfgn__mas"
+                            :title="(seleccion[n.codigo]?.USR ?? []).slice(1).map(nombreDe).join(', ')"
+                          >
+                            <v-icon size="16">mdi-account-multiple</v-icon>
+                            +{{ (seleccion[n.codigo]?.USR?.length ?? 1) - 1 }}
+                          </span>
+                        </template>
+                      </v-autocomplete>
+                      <p
+                        v-if="!(seleccion[n.codigo]?.USR?.length ?? 0)"
+                        class="cfgn__vacio"
+                      >
+                        <v-icon size="18">
+                          mdi-information-outline
+                        </v-icon>
+                        Ningún usuario elegido.
+                      </p>
+                      <p
+                        v-else
+                        class="cfgn__lista"
+                      >
+                        {{ (seleccion[n.codigo]?.USR ?? []).map(nombreDe).join(", ") }}
+                      </p>
+                    </div>
+                  </div>
+                  <div
+                    v-else
+                    class="cfgn__areas"
+                  >
                     <div
                       v-for="a in AREAS"
                       :key="a.area"

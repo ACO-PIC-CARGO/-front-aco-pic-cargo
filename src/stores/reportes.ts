@@ -31,6 +31,14 @@ export const useReportesStore = defineStore("reportes", () => {
       "CONTROL_EXPEDIENTES.pdf",
     );
   }
+  // Reporte Control de File > GENERAR PDF > "Versión nueva": mismos filtros del reporte, diseño del EXPORTAR de
+  // Control de Gastos (se genera en segundo plano, igual que exportControlGastos).
+  async function exportReporteFileNuevo(filtros: Record<string, unknown>): Promise<void> {
+    await requestQuoteReport(
+      { method: "post", url: import.meta.env.VITE_URL_MAIN + "export_control_file_nuevo_pdf", data: filtros },
+      "CONTROL_EXPEDIENTES.pdf",
+    );
+  }
   async function getListarBancosgastosDetalles(data: Record<string, unknown>): Promise<void> {
     data.id_branch = sessionBranchId();
 
@@ -165,6 +173,7 @@ export const useReportesStore = defineStore("reportes", () => {
     totalMasterPorMes,
     exportReporteFile,
     exportControlGastos,
+    exportReporteFileNuevo,
     getListarBancosgastosDetalles,
     getTotalesMasterAgrupado,
     printTotalesMasterPorMes,

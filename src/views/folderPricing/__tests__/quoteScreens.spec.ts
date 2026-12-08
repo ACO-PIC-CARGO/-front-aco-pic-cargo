@@ -17,7 +17,10 @@ vi.mock("vue-router", () => ({ useRoute: () => ({ params: { id: "77" }, name: "v
 vi.mock("@/router", () => ({ default: { push, currentRoute: { value: { params: {} } } } }));
 vi.mock("@/api/http", () => ({ default: Object.assign(vi.fn(), { post: vi.fn(), get: vi.fn() }) }));
 vi.mock("sweetalert2", () => ({ default: { fire: vi.fn(), showLoading: vi.fn(), close: vi.fn() } }));
-vi.mock("@/utils/adminCredentials", () => ({ askAdminCredentials: vi.fn() }));
+vi.mock("@/utils/adminCredentials", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/adminCredentials")>()),
+  askAdminCredentials: vi.fn(),
+}));
 
 const QUOTE = {
   id: 77,

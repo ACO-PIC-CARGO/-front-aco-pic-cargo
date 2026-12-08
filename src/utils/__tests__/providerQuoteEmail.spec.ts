@@ -5,6 +5,8 @@ import type { EmailFieldValues } from "@/utils/providerQuoteEmailFields";
 import type { ProviderQuoteEmailTemplate } from "@/types/providerQuoteEmailTemplate";
 
 const spanish: ProviderQuoteEmailTemplate = {
+  id_shipment: 1,
+  shipment_name: "Marítimo",
   language: "es",
   intro_html: "<p>INTRO</p>",
   closing_html: "<p>CIERRE</p>",

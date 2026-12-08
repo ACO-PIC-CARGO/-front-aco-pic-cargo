@@ -10,6 +10,10 @@ import * as directives from "vuetify/directives";
 import ListaTiposTelefonoComponent from "@/components/FolderTypePhone/ListaTiposTelefonoComponent.vue";
 import { accepted, httpMock, rejected, respond, URL_MAIN } from "@/stores/__tests__/catalogHttp";
 
+// con --pool=vmThreads no se puede reemplazar window.location: se simula la recarga
+const { recargarPaginaMock } = vi.hoisted(() => ({ recargarPaginaMock: vi.fn() }));
+vi.mock("@/utils/recargarPagina", () => ({ recargarPagina: recargarPaginaMock }));
+
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
 vi.mock("@/router", () => ({ default: { push: vi.fn() } }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ go: vi.fn() }) }));
@@ -26,7 +30,7 @@ let wrapper: VueWrapper | undefined;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubGlobal("location", { reload });
+  recargarPaginaMock.mockImplementation(reload);
   sessionStorage.setItem("dataUser", JSON.stringify([{ id_branch: 7 }]));
   vi.mocked(Swal.fire).mockResolvedValue({ isConfirmed: true } as never);
   respond({ getListTypePhone: accepted([{ id: 3, code: "MOV", name: "Móvil", status: 1 }]), insertTypePhone: accepted([]) });
