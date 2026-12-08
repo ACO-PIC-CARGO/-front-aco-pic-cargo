@@ -6,6 +6,7 @@ import http from "@/api/http";
 import type { ApiResponse } from "@/types/api";
 import MasterGestionPendienteModal from "./MasterGestionPendienteModal.vue";
 import type { AvisoExpedienteDatos } from "@/components/folderBanks/SoportePagoAvisos/soportePagoAviso";
+import { quoteRouteOf } from "@/utils/trafficSend";
 
 // Header del master: gestión confirmada ("Ya lo estoy gestionando" del aviso de expediente) con fecha y usuario,
 // o el aviso de que aún nadie la confirmó. Sin gestión: al entrar se pide confirmar "Ya lo estoy gestionando".
@@ -66,10 +67,7 @@ async function confirmarGestion() {
 function verInstructivo() {
   const datos = gestion.value?.datos;
   if (!datos?.id_quote) return;
-  const destino = router.resolve({
-    name: datos.quote_kind === "ADUANA" ? "VerAduana" : "verQuote",
-    params: { id: datos.id_quote, step: 5 },
-  });
+  const destino = router.resolve(quoteRouteOf({ quote_kind: datos.quote_kind ?? "PRICING", id_quote: datos.id_quote }, 5));
   window.open(destino.href, "_blank", "noopener");
 }
 
