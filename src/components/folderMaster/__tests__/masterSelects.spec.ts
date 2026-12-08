@@ -39,9 +39,9 @@ const shownSelections = async (section: unknown, shipmentCode: string) => {
   });
   await flushPromises();
   const shown = wrapper
-    .findAll(".v-autocomplete")
-    .filter((input) => input.find(".v-autocomplete__selection-text").exists())
-    .map((input) => `${input.find("label").text()}=${input.find(".v-autocomplete__selection-text").text()}`);
+    .findAll(".master-field")
+    .filter((field) => field.find(".v-autocomplete__selection-text").exists())
+    .map((field) => `${field.find(".master-field__label").text()}=${field.find(".v-autocomplete__selection-text").text()}`);
   wrapper.unmount();
   return shown.filter((pair) => /^(Operador|Agente|Coloader|Naviera|Motonave|Condición)=/.test(pair));
 };

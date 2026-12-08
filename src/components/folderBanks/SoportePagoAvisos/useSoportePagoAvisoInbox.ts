@@ -4,7 +4,7 @@ import {
   SOPORTE_PAGO_AVISO_EVENT,
   listarAvisosSoportePago,
   marcarAvisoSoportePagoVisto,
-  esAvisoModificada,
+  esAvisoIndividual,
   type SoportePagoAviso,
 } from "./soportePagoAviso";
 
@@ -29,9 +29,9 @@ export function useSoportePagoAvisoInbox(socket: AvisoSource) {
     if (handled.has(id) || Number(aviso.branch_id) !== Number(sessionBranchId())) return;
     if (queue.value.some((queued) => String(queued.aviso_id) === id)) return;
     if (!queue.value.length) shownAt = Date.now();
-    // "Solicitud modificada" va primero (se ve sola, nunca en la tabla)
-    if (esAvisoModificada(aviso.tipo)) {
-      const posicion = queue.value.findIndex((queued) => !esAvisoModificada(queued.tipo));
+    // "Solicitud modificada" y los avisos de expediente van primero (se ven solos, nunca en la tabla)
+    if (esAvisoIndividual(aviso.tipo)) {
+      const posicion = queue.value.findIndex((queued) => !esAvisoIndividual(queued.tipo));
       if (posicion === 0) shownAt = Date.now();
       if (posicion >= 0) {
         queue.value.splice(posicion, 0, aviso);
@@ -64,6 +64,16 @@ export function useSoportePagoAvisoInbox(socket: AvisoSource) {
     return aviso;
   }
 
+  // "Ver más tarde": lo quita por ahora sin marcarlo visto (vuelve a salir la próxima vez que se abra ACO)
+  function postpone(): SoportePagoAviso | null {
+    const [aviso] = queue.value;
+    if (!aviso || Date.now() - shownAt < DISMISS_GUARD_MS) return null;
+    handled.add(String(aviso.aviso_id));
+    queue.value = queue.value.slice(1);
+    shownAt = Date.now();
+    return aviso;
+  }
+
   // varios avisos (tabla): "Cerrar" los deja todos vistos
   function dismissAll(): SoportePagoAviso[] {
     if (!queue.value.length || Date.now() - shownAt < DISMISS_GUARD_MS) return [];
@@ -84,5 +94,6 @@ export function useSoportePagoAvisoInbox(socket: AvisoSource) {
     pendientes: computed(() => queue.value.length),
     dismiss,
     dismissAll,
+    postpone,
   };
 }

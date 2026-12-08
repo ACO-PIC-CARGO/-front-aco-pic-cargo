@@ -9,9 +9,27 @@ export const SOPORTE_PAGO_AVISO_EVENT = "aviso-soporte-pago";
 // Los destinatarios salen de EMPRESA Y USUARIO > Configuración de notificaciones.
 export type TipoAvisoSoporte = "SOPORTE_SUBIDO" | "SOPORTE_ELIMINADO" | "PAGO_SOLICITADO" | "COBRO_SOLICITADO" | "COBRO_CONFIRMADO"
   // a quien rechazó: editaron un documento en "Pagos hechos" y la solicitud volvió a Solicitado
-  | "MODIFICADA_CLIENTE" | "MODIFICADA_PAGO" | "MODIFICADA_FACTURA" | "MODIFICADA_BANCOS";
+  | "MODIFICADA_CLIENTE" | "MODIFICADA_PAGO" | "MODIFICADA_FACTURA" | "MODIFICADA_BANCOS"
+  // al aprobar una cotización: expediente creado (directo o de Tráfico a Operaciones) y embarque enviado a Tráfico
+  | "EXP_CREADO" | "EXP_TRAFICO";
 
 export const esAvisoModificada = (tipo: string) => tipo.startsWith("MODIFICADA_");
+export const esAvisoExpediente = (tipo: string) => tipo === "EXP_CREADO" || tipo === "EXP_TRAFICO";
+// se muestran solos (nunca en la tabla de varias alertas)
+export const esAvisoIndividual = (tipo: string) => esAvisoModificada(tipo) || esAvisoExpediente(tipo);
+
+// datos de los avisos de expediente
+export interface AvisoExpedienteDatos {
+  expediente?: string;
+  house?: string;
+  id_house?: number;
+  cliente?: string;
+  sentido?: string;
+  embarque?: string;
+  subtipo?: string;
+  quote_kind?: "PRICING" | "ADUANA";
+  id_quote?: number;
+}
 
 export interface SoportePagoAviso {
   aviso_id: number | string;
@@ -33,6 +51,8 @@ export interface SoportePagoAviso {
   soporte_path?: string | null;
   /** solicitud de cobro (SC-...) en los avisos de Ingresos */
   codigo_cobro?: string | null;
+  /** avisos de expediente: sentido, tipo de embarque, subtipo, cotización */
+  datos?: AvisoExpedienteDatos | null;
 }
 
 // Paso 12 del instructivo: un renglón por solicitud con soporte de pago
@@ -60,6 +80,21 @@ export async function listarAvisosSoportePago(): Promise<SoportePagoAviso[]> {
 
 export async function marcarAvisoSoportePagoVisto(avisoId: number | string): Promise<void> {
   await http({ method: "put", url: url(`solicitud_pago_avisos/${avisoId}/visto`) });
+}
+
+export interface GestionExpediente {
+  yagestionadoflag: boolean;
+  tipo: "EXP_CREADO" | "EXP_TRAFICO";
+  id_master: number | null;
+  id_house: number | null;
+  gestion_fecha: string | null;
+  gestion_usuario: string | null;
+}
+
+// "Ya lo estoy gestionando": guarda fecha y usuario; si otro ya lo tomó, avisa quién (no lo pisa)
+export async function confirmarGestionExpediente(avisoId: number | string): Promise<ApiResponse<GestionExpediente[]>> {
+  const { data } = await http<ApiResponse<GestionExpediente[]>>({ method: "put", url: url(`expediente_avisos/${avisoId}/gestion`) });
+  return data;
 }
 
 export async function listarSoportesPagoProveedor(quoteId: number | string): Promise<SoportePagoProveedor[]> {

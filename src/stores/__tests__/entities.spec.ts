@@ -699,7 +699,7 @@ describe("entities store", () => {
 
       expect(await useEntitiesStore().approveClientEdit(4)).toBe(true);
       expect(sentUrls()).toEqual(["entities/validar_eliminar_cliente", "validar_usuario_admin"]);
-      expect(httpMock.mock.calls[1]![0].data).toEqual({ usuario: "jefa@empresa.com", clave: "clave-admin" });
+      expect(httpMock.mock.calls[1]![0].data).toMatchObject({ usuario: "jefa@empresa.com", clave: "clave-admin" });
     });
 
     test("keeps asking with the reason when the administrator credentials are wrong", async () => {

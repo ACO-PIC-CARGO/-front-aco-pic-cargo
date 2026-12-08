@@ -7,6 +7,7 @@ import type { ApiResponse } from "@/types/api";
 import type { FiltroPosicion, FormPosicion, PosicionListado, UsuarioNoAsignado } from "@/types/seguridad";
 import { showRejectedResponse } from "@/utils/rejectedResponse";
 import { sessionBranchId } from "@/utils/sesion";
+import { recargarPagina } from "@/utils/recargarPagina";
 
 export const usePositionStore = defineStore("position", () => {
   const tipo = ref("filter");
@@ -67,7 +68,7 @@ export const usePositionStore = defineStore("position", () => {
               if (resSwal.isConfirmed && data.estado == "401") {
                 router.push({ name: "Login" });
                 setTimeout(() => {
-                  window.location.reload();
+                  recargarPagina();
                 }, 10);
               }
             });

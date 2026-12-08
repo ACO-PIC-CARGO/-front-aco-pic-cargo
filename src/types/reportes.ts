@@ -112,7 +112,24 @@ export interface DetalleExpedienteMes {
   mes: string;
   mesnumero: Numerico;
   exp_codemaster: string;
+  cliente: string;
   tipo_embarque: string;
   total_pr: Numerico;
   total_op: Numerico;
+  id_master: number;
+  cantidad_houses: number;
+}
+
+// Reporte Ganancia Detallado > Ver detalle: un house del master
+export interface HouseDetalleMaster {
+  id_house: number;
+  code_house: string;
+  cliente: string;
+  tipo_embarque: string | null;
+  peso: Numerico;
+  volumen: Numerico;
+  bultos: Numerico;
+  contenedores: string | null;
+  puerto_origen: string | null;
+  puerto_destino: string | null;
 }

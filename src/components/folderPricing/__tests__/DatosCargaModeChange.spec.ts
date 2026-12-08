@@ -99,3 +99,69 @@ test.each([
     vi.useRealTimers();
   }
 });
+
+const LCL = { id: 3, code: "LCL", id_transport: 1 };
+const SHANGDONG = { id: 25453, id_port: 25453, name: "SHANGDONG", puerto: "SHANGDONG" };
+const NINGBO = { id: 343, id_port: 343, name: "CHINA-NINGBO", puerto: "NINGBO" };
+const CALLAO = { id: 207, id_port: 207, name: "CALLAO", puerto: "CALLAO", id_pais: 1 };
+
+async function openLclQuoteFrom(origin: typeof SHANGDONG, { ningboInCatalog = true, freight = {} as object } = {}) {
+  const opened = await openNewQuote();
+  const { pricing } = opened;
+  pricing.listShipment = [LCL] as never;
+  pricing.listPortBegin = [origin] as never;
+  pricing.listPortEnd = [CALLAO] as never;
+  pricing.opcionCostos = [{ nro_propuesta: 1, listCostos: [{ code_cost: 4 }], listNotasQuote: [], listImpuestos: [] }] as never;
+  pricing.datosPrincipales = { ...pricing.datosPrincipales, idtipocarga: 3, idorigen: origin.id_port, iddestino: 207, volumen: 2, peso: 1000 };
+  vi.mocked(axios).mockImplementation((async (config: { url?: string }) => {
+    if (config.url?.endsWith("getPortBegin")) return { data: { estadoflag: true, data: ningboInCatalog ? [NINGBO] : [] } };
+    if (config.url?.includes("calc/flete/obtener_flete")) return { data: { estadoflag: true, data: [freight] } };
+    return { data: { estadoflag: false, data: [] } };
+  }) as never);
+  return opened;
+}
+const freightRequests = () =>
+  vi.mocked(axios).mock.calls
+    .map(([config]) => config as { url?: string; params?: { puerto_origen?: string } })
+    .filter(({ url }) => url?.includes("calc/flete/obtener_flete"));
+const modalHtml = () => vi.mocked(Swal.fire).mock.calls.map(([options]) => String((options as { html?: string }).html ?? ""));
+
+test("switching to Grupal moves the origin port to NINGBO and asks the calculator for that route", async () => {
+  const { pricing, switchTo } = await openLclQuoteFrom(SHANGDONG, { freight: { monto_flete_grupal: 140 } });
+
+  switchTo("Grupal");
+  await flushPromises();
+
+  expect(pricing.datosPrincipales.idorigen).toBe(343);
+  expect(freightRequests().at(-1)!.params!.puerto_origen).toBe("NINGBO");
+  expect(modalHtml().some((html) => html.includes("se cambió a <b>NINGBO</b>"))).toBe(true);
+});
+
+test("switching to Grupal says when the calculator has no grupal freight, instead of leaving it at 0 silently", async () => {
+  const { switchTo } = await openLclQuoteFrom(SHANGDONG, { freight: { monto_flete: 55, monto_flete_grupal: null } });
+
+  switchTo("Grupal");
+  await flushPromises();
+
+  expect(modalHtml().some((html) => html.includes("No hay flete de la calculadora"))).toBe(true);
+});
+
+test("switching to Grupal says when NINGBO is not among the company origin ports and keeps the origin", async () => {
+  const { pricing, switchTo } = await openLclQuoteFrom(SHANGDONG, { ningboInCatalog: false });
+
+  switchTo("Grupal");
+  await flushPromises();
+
+  expect(pricing.datosPrincipales.idorigen).toBe(25453);
+  expect(modalHtml().some((html) => html.includes("No encontramos el puerto <b>NINGBO</b>"))).toBe(true);
+});
+
+test("a quote that already leaves from NINGBO keeps it and shows no extra notice when there is grupal freight", async () => {
+  const { pricing, switchTo } = await openLclQuoteFrom(NINGBO, { freight: { monto_flete_grupal: 140 } });
+
+  switchTo("Grupal");
+  await flushPromises();
+
+  expect(pricing.datosPrincipales.idorigen).toBe(343);
+  expect(modalTitles()).toEqual([expect.stringContaining("¿Cambiar a modalidad grupal?")]);
+});

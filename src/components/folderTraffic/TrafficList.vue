@@ -16,6 +16,8 @@ import { TRAFFIC_TABLE_FOOTER } from "./trafficTableFooter";
 
 const STATE_OPTIONS = [
   { title: "Todos", value: null },
+  // los PR que aún no se envían a Operaciones
+  { title: "Sin estatus", value: "PENDING" },
   { title: "Enviados a operaciones", value: "SENT" },
 ];
 const headers = [

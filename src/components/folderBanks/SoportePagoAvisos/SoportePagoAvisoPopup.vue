@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
+import Swal from "sweetalert2";
 import { useDisplay } from "vuetify";
 import { useRouter } from "vue-router";
 import { abrirArchivo } from "@/composables/useVisorArchivo";
 import { descargarArchivo } from "@/utils/descargarArchivo";
 import { useSoportePagoAvisoInbox } from "./useSoportePagoAvisoInbox";
-import { esAvisoModificada, fechaCorta, montoConMoneda, type SoportePagoAviso } from "./soportePagoAviso";
+import { confirmarGestionExpediente, esAvisoExpediente, esAvisoModificada, fechaCorta, montoConMoneda, type SoportePagoAviso } from "./soportePagoAviso";
 import SolicitudModificadaAviso from "./SolicitudModificadaAviso.vue";
+import ExpedienteNuevoAviso from "./ExpedienteNuevoAviso.vue";
 
 // Alertas de Pagos a proveedores e Ingresos: solicitud de pago, soporte de pago subido / eliminado, solicitud de
 // confirmación de ingreso e ingreso confirmado. Llegan a los usuarios de "Configuración de notificaciones"
@@ -19,12 +21,56 @@ const props = defineProps<{
 }>();
 
 const router = useRouter();
-const { current, avisos, pendientes, dismiss, dismissAll } = useSoportePagoAvisoInbox(props.socket);
+const { current, avisos, pendientes, dismiss, dismissAll, postpone } = useSoportePagoAvisoInbox(props.socket);
 const { smAndDown } = useDisplay();
 
 // más de una alerta: tabla (Expediente | Proveedor | Monto | Fecha | Soporte) y "Cerrar" las deja vistas
 const modificada = computed(() => !!current.value && esAvisoModificada(current.value.tipo));
-const enTabla = computed(() => pendientes.value > 1 && !modificada.value);
+const expediente = computed(() => !!current.value && esAvisoExpediente(current.value.tipo));
+const enTabla = computed(() => pendientes.value > 1 && !modificada.value && !expediente.value);
+
+// "Ya lo estoy gestionando": guarda fecha y usuario y lleva al expediente (master o expediente de Tráfico).
+// Si otro usuario ya lo tomó (avisos a la vez), no se pisa: se muestra quién y desde cuándo.
+const confirmando = ref(false);
+async function gestionarExpediente() {
+  const aviso = current.value;
+  if (!aviso || confirmando.value) return;
+  confirmando.value = true;
+  try {
+    const respuesta = await confirmarGestionExpediente(aviso.aviso_id);
+    const gestion = respuesta.data?.[0];
+    if (!respuesta.estadoflag || !gestion) {
+      void Swal.fire({ icon: "warning", title: "No se pudo confirmar", text: respuesta.mensaje || "Intenta de nuevo." });
+      return;
+    }
+    dismiss();
+    if (gestion.yagestionadoflag) {
+      await Swal.fire({ icon: "info", title: "Ya tiene gestión", text: respuesta.mensaje, confirmButtonText: "Ver expediente" });
+    }
+    if (gestion.tipo === "EXP_CREADO" && gestion.id_master) {
+      void router.push({ name: "controlMasterEditar", params: { id: gestion.id_master } });
+    } else if (gestion.id_house) {
+      void router.push({ name: "trafficVer", params: { id: gestion.id_house } });
+    }
+  } catch {
+    void Swal.fire({ icon: "error", title: "No se pudo confirmar", text: "Revisa tu conexión e intenta de nuevo." });
+  } finally {
+    confirmando.value = false;
+  }
+}
+
+// aviso de expediente: "Ver instructivo" abre la cotización en su instructivo (otra pestaña) y el aviso vuelve a
+// salir la próxima vez, hasta que se marque "Ya lo estoy gestionando"
+function verInstructivoExpediente() {
+  const aviso = postpone();
+  const datos = aviso?.datos;
+  if (!datos?.id_quote) return;
+  const destino = router.resolve({
+    name: datos.quote_kind === "ADUANA" ? "VerAduana" : "verQuote",
+    params: { id: datos.id_quote, step: 5 },
+  });
+  window.open(destino.href, "_blank", "noopener");
+}
 // solo el expediente, sin el correlativo ("2026-01751-0002" -> "2026-01751")
 const soloExpediente = (valor: string | null | undefined) => (valor ? valor.replace(/-\d{4}$/, "") : "—");
 const TITULO_TABLA: Record<string, string> = {
@@ -110,13 +156,23 @@ function verCotizacion() {
   <v-dialog
     :model-value="!!current"
     persistent
-    :max-width="enTabla ? 980 : modificada ? 680 : 480"
+    :max-width="enTabla ? 980 : modificada ? 680 : expediente ? 720 : 480"
     :fullscreen="enTabla && smAndDown"
     :scrollable="enTabla"
   >
     <!-- a quien rechazó: la solicitud se corrigió y volvió a Solicitado -->
+    <!-- al aprobar una cotización: expediente creado / embarque de Tráfico -->
+    <ExpedienteNuevoAviso
+      v-if="expediente && current"
+      :aviso="current"
+      :pendientes="pendientes"
+      @despues="postpone()"
+      @instructivo="verInstructivoExpediente"
+      :confirmando="confirmando"
+      @gestionando="gestionarExpediente"
+    />
     <SolicitudModificadaAviso
-      v-if="modificada && current"
+      v-else-if="modificada && current"
       :aviso="current"
       :pendientes="pendientes"
       @cerrar="dismiss()"

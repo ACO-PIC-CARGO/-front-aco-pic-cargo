@@ -5,6 +5,10 @@ import router from "@/router";
 import { useTypePhoneStore } from "@/stores/type_phone";
 import { JSON_HEADERS, URL_MAIN, accepted, flushPromises, httpMock, rejected, respond } from "./catalogHttp";
 
+// con --pool=vmThreads no se puede reemplazar window.location: se simula la recarga
+const { recargarPaginaMock } = vi.hoisted(() => ({ recargarPaginaMock: vi.fn() }));
+vi.mock("@/utils/recargarPagina", () => ({ recargarPagina: recargarPaginaMock }));
+
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
 vi.mock("@/router", () => ({ default: { push: vi.fn() } }));
 vi.mock("sweetalert2", () => ({ default: { fire: vi.fn() } }));
@@ -19,7 +23,7 @@ describe("type_phone store", () => {
     sessionStorage.clear();
     sessionStorage.setItem("dataUser", JSON.stringify([{ id_branch: 7 }]));
     vi.mocked(Swal.fire).mockResolvedValue({ isConfirmed: true } as never);
-    vi.stubGlobal("location", { reload });
+    recargarPaginaMock.mockImplementation(reload);
   });
   afterEach(() => {
     vi.useRealTimers();

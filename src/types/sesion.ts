@@ -25,6 +25,9 @@ export interface SucursalSesion {
   status?: number | boolean;
   dias_restantes: number;
   vigencia?: string;
+  tienefletegrupalactivo?: boolean;
+  dias_restantes_grupal?: number | null;
+  vigencia_grupal?: string | null;
   id_pais?: number;
   document?: string;
   address?: string;

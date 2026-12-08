@@ -1,6 +1,7 @@
 import Swal from "sweetalert2";
 import router from "@/router";
 import type { ApiResponse } from "@/types/api";
+import { recargarPagina } from "@/utils/recargarPagina";
 
 export function showRejectedResponse(data: ApiResponse): void {
   Swal.fire({
@@ -13,7 +14,7 @@ export function showRejectedResponse(data: ApiResponse): void {
     if (resSwal.isConfirmed && data.status == "401") {
       router.push({ name: "Login" });
       setTimeout(() => {
-        window.location.reload();
+        recargarPagina();
       }, 10);
     }
   });

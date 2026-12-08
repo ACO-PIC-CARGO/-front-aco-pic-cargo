@@ -41,12 +41,14 @@ describe("Aprobar: destino y opción", () => {
   test("both selects offer the destinations and options and update both models", async () => {
     const w = abrir();
     await w.vm.$nextTick();
-    const [destino, opcion] = w.findAllComponents(VSelect);
-    expect(destino.props("items").map((i: { title: string }) => i.title)).toEqual([
+    const selects = w.findAllComponents(VSelect);
+    const destino = selects[0]!;
+    const opcion = selects[1]!;
+    expect(destino.props("items")!.map((i: { title: string }) => i.title)).toEqual([
       "Enviar a Operaciones",
       "Enviar a Tráfico",
     ]);
-    expect(opcion.props("items")[0].title).toBe("Opción 1 – CARGOTRANS (187)");
+    expect(opcion.props("items")![0].title).toBe("Opción 1 – CARGOTRANS (187)");
     destino.vm.$emit("update:modelValue", "TRAFFIC");
     opcion.vm.$emit("update:modelValue", 1);
     expect(w.emitted("update:target")?.at(-1)).toEqual(["TRAFFIC"]);

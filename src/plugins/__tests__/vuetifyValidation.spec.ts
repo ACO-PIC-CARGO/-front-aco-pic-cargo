@@ -21,7 +21,7 @@ const mountForm = () => {
       setup: () => ({ value, required }),
       template: `<v-form ref="form"><v-text-field v-model="value" label="Nombre" :rules="required" /></v-form>`,
     }),
-    { global: { plugins: [vuetify], directives } },
+    { global: { plugins: [vuetify], directives: directives as never } },
   );
   return { wrapper, value };
 };

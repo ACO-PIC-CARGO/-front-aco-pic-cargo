@@ -6,6 +6,7 @@ import router from "@/router";
 import type { ApiResponse } from "@/types/api";
 import type { FiltroTipoTelefono, FormTipoTelefono, TipoTelefono } from "@/types/catalogos";
 import { sessionBranchId } from "@/utils/sesion";
+import { recargarPagina } from "@/utils/recargarPagina";
 
 export const useTypePhoneStore = defineStore("type_phone", () => {
   const list = ref<TipoTelefono[]>([]);
@@ -41,7 +42,7 @@ export const useTypePhoneStore = defineStore("type_phone", () => {
             if (resSwal.isConfirmed && data.status == "401") {
               router.push({ name: "Login" });
               setTimeout(() => {
-                window.location.reload();
+                recargarPagina();
               }, 10);
             }
           });

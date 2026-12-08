@@ -41,6 +41,7 @@ import type { SucursalSesion, UsuarioSesion } from "@/types/sesion";
 import { sessionBranchId, sessionIsoPais } from "@/utils/sesion";
 import { request } from "@/utils/request";
 import { showRejectedResponse } from "@/utils/rejectedResponse";
+import { recargarPagina } from "@/utils/recargarPagina";
 // import funciones from "./../../mixins/funciones";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
@@ -446,7 +447,7 @@ export const useCalculadorasStore = defineStore("calculadoras", () => {
     }
     Swal.fire(confirmacionSimple("Registro Correcto")).then((res) => {
       if (res.isConfirmed) {
-        window.location.reload();
+        recargarPagina();
       }
     });
     return true;
@@ -831,6 +832,11 @@ export const useCalculadorasStore = defineStore("calculadoras", () => {
     return enviarConAviso("put", "calc/actualizar_fecha_flete", { id_pais_destino: id_pais, vigencia: vigencia });
   }
 
+  function actualizarFechaVigenciaGrupal(vigencia: unknown): Promise<boolean> {
+    const id_pais = sessionBranches()[0]!.id_pais;
+    return enviarConAviso("put", "calc/actualizar_fecha_flete_grupal", { id_pais, vigencia });
+  }
+
   async function EnviarCotizacionCalculadoraAPrincing(data: EnvioCotizacionCalculadora): Promise<void> {
     const response = await axios<ApiResponse<CotizacionCreadaCalculadora[]>>({
       method: "post",
@@ -1011,6 +1017,7 @@ export const useCalculadorasStore = defineStore("calculadoras", () => {
     ActualizarTransporte,
     RegistroTransporte,
     actualizarFechaVigencia,
+    actualizarFechaVigenciaGrupal,
     EnviarCotizacionCalculadoraAPrincing,
     opcionListado,
     opcionActualizar,

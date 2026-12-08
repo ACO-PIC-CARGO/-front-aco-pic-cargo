@@ -50,18 +50,17 @@ test("the leads export asks the session's country and downloads the workbook the
 });
 
 test("the leads list and export send the same applied filters", async () => {
-  const filters = {
-    id_status: 2,
-    id_cliente: 3,
-    id_port_begin: 5,
-    id_port_end: 6,
-  };
+  const body = { id_status: 2, id_cliente: 3, id_port_begin: 5, id_port_end: 6 };
+  // tipo y correlativo viajan en la query (el endpoint los lee de req.query), el correlativo sin espacios
+  const filters = { ...body, tipo: "FCL", correlativo: " 123 " };
+  const query = { tipo: "FCL", correlativo: "123" };
   httpMock.mockResolvedValueOnce({ data: accepted([]) });
   await useCalculadorasStore().getListUserCalc(filters);
   expect(httpMock).toHaveBeenLastCalledWith(expect.objectContaining({
     method: "post",
     url: URL_MAIN + "listar_usuarios_calculadora",
-    data: { iso_pais: 9589, ...filters },
+    params: query,
+    data: { iso_pais: 9589, ...body },
   }));
   spyDownloadLink();
   httpMock.mockResolvedValueOnce({ data: new Blob(["xlsx"], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }) });
@@ -69,7 +68,7 @@ test("the leads list and export send the same applied filters", async () => {
   expect(httpMock).toHaveBeenLastCalledWith(expect.objectContaining({
     method: "get",
     url: URL_MAIN + "export_listar_usuarios_calculadora",
-    params: { id_pais: 9589, ...filters },
+    params: { id_pais: 9589, ...body, ...query },
   }));
 });
 

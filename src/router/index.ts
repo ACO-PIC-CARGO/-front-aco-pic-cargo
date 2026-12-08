@@ -6,6 +6,7 @@ import resetMainTitle from "./resetMainTitle";
 import resumeSessionGuard from "./resumeSessionGuard";
 import signedInGuard from "./signedInGuard";
 import trafficHouseGuard from "./trafficHouseGuard";
+import newVersionGuard from "./newVersionGuard";
 
 const BillingHistory = () => import("../views/BillingHistory/BillingHistory.vue");
 
@@ -1078,6 +1079,7 @@ router.beforeEach(resumeSessionGuard);
 router.beforeEach(resetSessionOnLogin);
 router.beforeEach(planAccessGuard);
 router.beforeEach(trafficHouseGuard);
+router.beforeEach(newVersionGuard);
 router.afterEach(resetMainTitle);
 export default router;
 

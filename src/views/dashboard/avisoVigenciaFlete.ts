@@ -1,6 +1,13 @@
 import Swal from "sweetalert2";
 
-export function mostrarAvisoVigenciaFlete(diasRestantes: number, vigencia?: string) {
+export type TipoFleteAviso = "individual" | "grupal";
+
+export function mostrarAvisoVigenciaFlete(
+  diasRestantes: number,
+  vigencia?: string | null,
+  tipo: TipoFleteAviso = "individual",
+) {
+  const grupal = tipo === "grupal";
   const vencido = diasRestantes < 0;
   const hoy = diasRestantes === 0;
   const dias = Math.abs(diasRestantes);
@@ -19,7 +26,7 @@ export function mostrarAvisoVigenciaFlete(diasRestantes: number, vigencia?: stri
       <circle cx="50" cy="53" r="3.5" fill="white"/>
       <path d="M14 13l-6-7M9 22l-7-3M86 13l6-7M91 22l7-3" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
     </svg>`,
-    titleText: "TARIFA DE FLETE",
+    titleText: grupal ? "TARIFA DE FLETE GRUPAL" : "TARIFA DE FLETE",
     html: `
       <div class="freight-alert-heading">${vencido ? "VENCIDA" : hoy ? "VENCE HOY" : "POR VENCER"}</div>
       <div class="freight-alert-deadline"><span class="freight-alert-deadline-label"></span> <span class="freight-alert-deadline-value"></span></div>
@@ -38,7 +45,7 @@ export function mostrarAvisoVigenciaFlete(diasRestantes: number, vigencia?: stri
     allowEscapeKey: false,
     confirmButtonText: '<i class="mdi mdi-check-circle" aria-hidden="true"></i> ACTUALIZAR AHORA',
     showDenyButton: true,
-    denyButtonText: '<i class="mdi mdi-cog" aria-hidden="true"></i> Configurar flete',
+    denyButtonText: `<i class="mdi mdi-cog" aria-hidden="true"></i> ${grupal ? "Configurar flete grupal" : "Configurar flete"}`,
     showCancelButton: true,
     // Solo "Cancelar" espera la cuenta regresiva; las otras acciones están disponibles de inmediato
     cancelButtonText: `<i class="mdi mdi-close" aria-hidden="true"></i> <span class="freight-alert-cancel-label">CANCELAR EN</span>

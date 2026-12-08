@@ -4,6 +4,10 @@ import Swal from "sweetalert2";
 import { useMasterusuariosStore } from "@/stores/masterusuarios";
 import { JSON_HEADERS, URL_MAIN, accepted, flushPromises, httpMock, rejected, respond } from "./catalogHttp";
 
+// con --pool=vmThreads no se puede reemplazar window.location: se simula la recarga
+const { recargarPaginaMock } = vi.hoisted(() => ({ recargarPaginaMock: vi.fn() }));
+vi.mock("@/utils/recargarPagina", () => ({ recargarPagina: recargarPaginaMock }));
+
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
 vi.mock("@/router", () => ({ default: { push: vi.fn() } }));
 vi.mock("sweetalert2", () => ({ default: { fire: vi.fn() } }));
@@ -110,7 +114,7 @@ describe("masterusuarios store", () => {
   test("a rejected list with a 401 sends the user to the login screen", async () => {
     vi.useFakeTimers();
     const reload = vi.fn();
-    vi.stubGlobal("location", { reload });
+    recargarPaginaMock.mockImplementation(reload);
     const { default: router } = await import("@/router");
     respond({ listar_master_detalle_impuesto: rejected("Sesión vencida", "401") });
     const store = useMasterusuariosStore();

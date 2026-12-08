@@ -101,12 +101,12 @@ test("from a partial client payment (token) the correlativo is preloaded as Abon
   // detalle: abono parcial por el monto del pago del cliente, no por toda la deuda
   expect(fila.findComponent({ name: "VSelect" }).props("modelValue")).toBe(true);
   expect(fila.text()).toContain("Abono Parcial");
-  expect(fila.findAllComponents({ name: "VTextField" }).map((c) => c.props("modelValue"))).toContain("1000.00");
+  expect(fila.findAllComponents({ name: "VTextField" }).map((c: { props: (key: string) => unknown }) => c.props("modelValue"))).toContain("1000.00");
 
   // la fila va fija: ni el check ni el monto se cambian
   expect(fila.findComponent({ name: "VCheckboxBtn" }).props("disabled")).toBe(true);
   expect(wrapper.find("thead").findComponent({ name: "VCheckboxBtn" }).props("disabled")).toBe(true);
-  expect(fila.findAllComponents({ name: "VTextField" }).find((c) => c.props("modelValue") === "1000.00")!.props("readonly")).toBe(true);
+  expect(fila.findAllComponents({ name: "VTextField" }).find((c: { props: (key: string) => unknown }) => c.props("modelValue") === "1000.00")!.props("readonly")).toBe(true);
 
   // lo llenado en la solicitud no se cambia: monto depositado y cliente quedan bloqueados
   const montoDepositado = wrapper.findAllComponents({ name: "VTextField" }).find((c) => c.props("label") === "Monto Depositado en Banco")!;

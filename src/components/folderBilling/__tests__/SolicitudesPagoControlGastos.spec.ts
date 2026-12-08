@@ -166,7 +166,7 @@ test("a rejected request shows who rejected it and why", async () => {
   const fila = w.findAll("tbody tr")[5]!;
   const ver = fila.findAll("button").find((b) => b.text().includes("Ver motivo"))!;
   await ver.trigger("click");
-  const html = String((vi.mocked(Swal.fire).mock.calls.at(-1)![0] as { html: string }).html);
+  const html = String((vi.mocked(Swal.fire).mock.calls.at(-1)![0] as unknown as { html: string }).html);
   expect(html).toContain("Cuenta errada");
   expect(html).toContain("adm.rechazo");
   expect(html).toContain("Administración");

@@ -41,6 +41,9 @@ export interface FiltroExpedientesRaiz {
   limite?: number;
   orden?: string;
   busqueda?: string;
+  /** gestión confirmada: "SIN" / "CON" (null: todas) y quién la confirmó */
+  gestion?: "SIN" | "CON" | null;
+  id_gestion_user?: number | null;
   [campo: string]: unknown;
 }
 

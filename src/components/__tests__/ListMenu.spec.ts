@@ -11,7 +11,12 @@ import * as directives from "vuetify/directives";
 import ListMenu from "@/components/ListMenu.vue";
 import { usePricingStore } from "@/stores/pricing";
 
-vi.mock("@/api/http", () => ({ default: vi.fn().mockResolvedValue({ data: { estadoflag: true, data: [] } }) }));
+// el refresco en segundo plano del menú (menu_session) devuelve el mismo menú guardado en la sesión
+vi.mock("@/api/http", () => ({
+  default: vi.fn(async (config: { url?: string }) => ({
+    data: { estadoflag: true, data: String(config?.url).endsWith("menu_session") ? JSON.parse(sessionStorage.getItem("menu") ?? "[]") : [] },
+  })),
+}));
 vi.mock("@/router", () => ({ default: { push: vi.fn(), currentRoute: { value: {} } } }));
 vi.mock("sweetalert2", () => ({ default: { fire: vi.fn(), isVisible: vi.fn() } }));
 globalThis.ResizeObserver ??= class {

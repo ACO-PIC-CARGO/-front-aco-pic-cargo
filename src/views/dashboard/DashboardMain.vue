@@ -63,6 +63,7 @@ import { useHousesStore } from "@/stores/houses";
 import { useFilesStore } from "@/stores/files";
 import { usePermissions } from "@/composables/usePermissions";
 import { mostrarAvisoVigenciaFlete } from "./avisoVigenciaFlete";
+import type { TipoFleteAviso } from "./avisoVigenciaFlete";
 import { TEMPLATE_NOT_FOUND, useProviderQuoteEmailTemplateStore } from "@/stores/providerQuoteEmailTemplate";
 import { buildProviderQuoteEmail, buildProviderQuoteSubject } from "@/utils/providerQuoteEmail";
 import { quoteEmailFieldValues, quoteShipmentId } from "@/utils/providerQuoteEmailFields";
@@ -97,6 +98,7 @@ onUnmounted(() => socket.disconnect());
 const dialogSeleccionDistrito = ref(false);
 const dialogCambiarFecha = ref(false);
 const fechaVigencia = ref<string | null>("");
+const tipoFleteVigencia = ref<TipoFleteAviso>("individual");
 const snackbar = ref(false);
 const tituloMensaje = ref("");
 const dataMensaje = ref("");
@@ -149,7 +151,7 @@ onMounted(async () => {
     }
   });
 
-  abrirSwalConfigFlete();
+  void abrirSwalConfigFlete();
   nextTick(() => {
     appStore.drawer = false;
   });
@@ -211,11 +213,27 @@ function abrirCarpeta(url?: string) {
 }
 async function guardarNuevaFecha() {
   if ((await formVigencia.value!.validate()).valid) {
-    await calculadorasStore.actualizarFechaVigencia(fechaVigencia.value);
-    dialogCambiarFecha.value = false;
+    const actualizado =
+      tipoFleteVigencia.value === "grupal"
+        ? await calculadorasStore.actualizarFechaVigenciaGrupal(fechaVigencia.value)
+        : await calculadorasStore.actualizarFechaVigencia(fechaVigencia.value);
+    if (actualizado) dialogCambiarFecha.value = false;
   }
 }
-function abrirSwalConfigFlete() {
+// Abre el formulario de fecha y espera a que se cierre, para que el siguiente aviso no lo tape.
+function pedirNuevaFecha(tipo: TipoFleteAviso): Promise<void> {
+  tipoFleteVigencia.value = tipo;
+  fechaVigencia.value = "";
+  dialogCambiarFecha.value = true;
+  return new Promise((resolve) => {
+    const stop = watch(dialogCambiarFecha, (abierto) => {
+      if (abierto) return;
+      stop();
+      resolve();
+    });
+  });
+}
+async function abrirSwalConfigFlete() {
   const routesHome = ["Home", "Main"];
   const positions = ["01", "02"];
   const dataBranch: SucursalSesion | undefined = JSON.parse(
@@ -226,24 +244,36 @@ function abrirSwalConfigFlete() {
   )?.[0];
   const position = dataUser?.position_code?.[0];
   if (!dataBranch || !position) return;
+  if (!routesHome.includes(route.name as string) || !positions.includes(position)) return;
 
-  const { tienefleteactivo, dias_restantes, vigencia } = dataBranch;
-  const routeHome = route.name as string;
-
-  if (
-    !tienefleteactivo &&
-    routesHome.includes(routeHome) &&
-    positions.includes(position)
-  ) {
-    mostrarAvisoVigenciaFlete(dias_restantes, vigencia).then((res) => {
-      if (res.isConfirmed) {
-        dialogCambiarFecha.value = true;
-      } else if (res.isDenied) {
-        router.push({
-          name: "ServiciosCostosFijosLCL",
-        });
-      }
+  const avisos: { tipo: TipoFleteAviso; dias: number; vigencia?: string | null }[] = [];
+  if (!dataBranch.tienefleteactivo) {
+    avisos.push({ tipo: "individual", dias: dataBranch.dias_restantes, vigencia: dataBranch.vigencia });
+  }
+  // false explícito: una sesión iniciada antes de este cambio no trae el dato y no debe avisar
+  if (dataBranch.tienefletegrupalactivo === false) {
+    avisos.push({
+      tipo: "grupal",
+      dias: dataBranch.dias_restantes_grupal ?? 0,
+      vigencia: dataBranch.vigencia_grupal,
     });
+  }
+
+  for (const aviso of avisos) {
+    const res =
+      aviso.tipo === "grupal"
+        ? await mostrarAvisoVigenciaFlete(aviso.dias, aviso.vigencia, "grupal")
+        : await mostrarAvisoVigenciaFlete(aviso.dias, aviso.vigencia);
+    if (res.isConfirmed) {
+      await pedirNuevaFecha(aviso.tipo);
+    } else if (res.isDenied) {
+      router.push(
+        aviso.tipo === "grupal"
+          ? { name: "ServiciosCostosFijosLCL", query: { tab: "fletegrup" } }
+          : { name: "ServiciosCostosFijosLCL" },
+      );
+      return;
+    }
   }
 }
 async function chooseSaveAction(): Promise<SaveChoice | null> {
@@ -1921,12 +1951,19 @@ watch(idRole, async () => {
           class="text-headline-medium bg-primary text-white py-3 px-4 d-flex align-center"
         >
           <v-icon start class="mr-2"> mdi-calendar-clock </v-icon>
-          <span class="font-weight-bold">Actualizar Vigencia de Flete</span>
+          <span class="font-weight-bold">
+            {{ tipoFleteVigencia === "grupal" ? "Actualizar Vigencia de Flete Grupal" : "Actualizar Vigencia de Flete" }}
+          </span>
         </v-card-title>
 
         <!-- Cuerpo del diálogo -->
         <v-card-text class="pt-4 pb-2">
-          <div class="text-body-medium mb-4">
+          <div v-if="tipoFleteVigencia === 'grupal'" class="text-body-medium mb-4">
+            Selecciona la nueva fecha límite de vigencia del flete grupal. Se
+            actualizará la tarifa grupal de compra y de venta que usan las
+            cotizaciones grupales y la calculadora.
+          </div>
+          <div v-else class="text-body-medium mb-4">
             Selecciona la nueva fecha límite de vigencia. Esto actualizará los
             cálculos en las nuevas cotizaciones, calculadora y bot de whatsapp.
           </div>

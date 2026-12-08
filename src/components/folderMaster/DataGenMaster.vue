@@ -3,6 +3,7 @@ import { serverSearchText } from "@/utils/serverSearch";
 import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import MasterField from "./MasterField.vue";
+import MasterGestionBanner from "./MasterGestionBanner.vue";
 import { useAppStore } from "@/stores/app";
 import { useMastersStore } from "@/stores/masters";
 import axios from "@/api/http";
@@ -421,16 +422,15 @@ onMounted(async () => {
 
 <template>
   <div v-if="mostrarflag">
+    <!-- gestión confirmada (en lugar de "Campañas Grupales") -->
+    <MasterGestionBanner
+      v-if="route.params.id"
+      :master-id="route.params.id as string"
+    />
     <v-row
-      v-if="mostrarGrupal"
+      v-if="mostrarGrupal && mastersStore.grupalflag"
       density="compact"
     >
-      <v-col cols="6">
-        <v-checkbox
-          label="Campañas Grupales"
-          v-model="mastersStore.grupalflag"
-        />
-      </v-col>
       <v-col
         cols="6"
         v-if="mastersStore.grupalflag"

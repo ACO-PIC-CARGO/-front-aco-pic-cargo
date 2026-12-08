@@ -19,7 +19,7 @@ const aviso = (codigo: string, extra: Partial<CotizacionAvisoPendiente> = {}): C
   codigo, fuente: "bot", id_branch: 1, id_cotizacion: 7, nro_cotizacion: `${codigo.slice(3)}-P`, cliente: "Cliente",
   telefono: "999", puerto_origen: null, tipo: "LCL", contenedor: null, cantidad_contenedor: null, volumen: "0.54",
   peso: "550", valor_mercancia: "3100", tieneindividualflag: true, tienegrupalflag: false,
-  fecha_registro: "2026-11-17 12:07:00", ...extra,
+  fecha_registro: "2026-11-17 12:07:00", nombrevendedor_chatwoot: null, ...extra,
 });
 
 beforeEach(() => {

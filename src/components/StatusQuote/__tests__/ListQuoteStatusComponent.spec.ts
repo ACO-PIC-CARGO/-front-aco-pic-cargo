@@ -45,7 +45,7 @@ async function mountScreen() {
     { id: 2, code: "02", name: "Cerrado", status: "0" },
   ];
   vi.spyOn(store, "GetListQuoteStatus").mockResolvedValue();
-  vi.spyOn(useMasterusuariosStore(), "cargarTemperaturaLeds").mockImplementation(() => {});
+  vi.spyOn(useMasterusuariosStore(), "cargarTemperaturaLeds").mockResolvedValue();
   wrapper = mount(
     defineComponent({ components: { ListQuoteStatusComponent }, template: "<v-app><ListQuoteStatusComponent /></v-app>" }),
     { global: { plugins: [createVuetify({ components, directives }), pinia] }, attachTo: document.body },
@@ -107,7 +107,7 @@ test("mantiene la búsqueda y las acciones del listado", async () => {
 test("cancelar la eliminación no modifica el estado", async () => {
   const store = await mountScreen();
   vi.mocked(Swal.fire).mockResolvedValue({ isConfirmed: false } as never);
-  const update = vi.spyOn(store, "actualizarQuoteStatus").mockResolvedValue();
+  const update = vi.spyOn(store, "actualizarQuoteStatus").mockResolvedValue(undefined as never);
   document.querySelector<HTMLElement>('button[aria-label="Eliminar estado"]')!.click();
   await flushPromises();
   expect(update).not.toHaveBeenCalled();

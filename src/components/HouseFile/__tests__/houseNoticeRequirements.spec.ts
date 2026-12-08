@@ -10,6 +10,6 @@ test("notification requires supplier, client email and dates, but not amount", (
     fecha_eta: "2026-11-10",
   } as HouseDetalle;
 
-  expect(missingHouseNoticeRequirements({ ...completeHouse, monto: null })).toEqual([]);
+  expect(missingHouseNoticeRequirements({ ...completeHouse, monto: null } as unknown as HouseDetalle)).toEqual([]);
   expect(missingHouseNoticeRequirements({ ...completeHouse, id_proveedor: null }).map(({ field }) => field)).toEqual(["id_proveedor"]);
 });

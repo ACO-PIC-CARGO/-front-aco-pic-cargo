@@ -2445,6 +2445,7 @@ exports[`aduana store > reports > predataAduana resolves the AGRUPADO preview of
       "name": "ALMACEN",
     },
   ],
+  "amount": 5000,
   "business_name": "PIC LOGISTICA",
   "cliente": "ZEVALLOS ALFONSO",
   "code": "########",
@@ -2453,6 +2454,7 @@ exports[`aduana store > reports > predataAduana resolves the AGRUPADO preview of
   "destino": "CALLAO",
   "document": "2060",
   "embarque": "LCL",
+  "esAduana": true,
   "fechafin": undefined,
   "flete": [
     {
@@ -2498,6 +2500,7 @@ exports[`aduana store > reports > predataAduana resolves the AGRUPADO preview of
   "phone": "999",
   "sentido": "IMPORTACION",
   "slogancliente": "",
+  "telefonoCliente": "+51997300697",
   "tiempoTransito": undefined,
   "tipo": "AGRUPADO",
   "volumen": 2.5,
@@ -2699,6 +2702,7 @@ exports[`aduana store > reports > predataAduana resolves the DETALLE preview of 
       "name": "ALMACEN",
     },
   ],
+  "amount": 5000,
   "business_name": "PIC LOGISTICA",
   "cliente": "ZEVALLOS ALFONSO",
   "code": "########",
@@ -2707,6 +2711,7 @@ exports[`aduana store > reports > predataAduana resolves the DETALLE preview of 
   "destino": "CALLAO",
   "document": "2060",
   "embarque": "LCL",
+  "esAduana": true,
   "fechafin": undefined,
   "flete": [
     {
@@ -2752,6 +2757,7 @@ exports[`aduana store > reports > predataAduana resolves the DETALLE preview of 
   "phone": "999",
   "sentido": "IMPORTACION",
   "slogancliente": "",
+  "telefonoCliente": "+51997300697",
   "tiempoTransito": undefined,
   "tipo": "DETALLE",
   "volumen": 2.5,
@@ -2953,6 +2959,7 @@ exports[`aduana store > reports > predataAduana resolves the TOTAL preview of ev
       "name": "ALMACEN",
     },
   ],
+  "amount": 5000,
   "business_name": "PIC LOGISTICA",
   "cliente": "ZEVALLOS ALFONSO",
   "code": "########",
@@ -2961,6 +2968,7 @@ exports[`aduana store > reports > predataAduana resolves the TOTAL preview of ev
   "destino": "CALLAO",
   "document": "2060",
   "embarque": "LCL",
+  "esAduana": true,
   "fechafin": undefined,
   "flete": [
     {
@@ -3006,6 +3014,7 @@ exports[`aduana store > reports > predataAduana resolves the TOTAL preview of ev
   "phone": "999",
   "sentido": "IMPORTACION",
   "slogancliente": "",
+  "telefonoCliente": "+51997300697",
   "tiempoTransito": undefined,
   "tipo": "TOTAL",
   "volumen": 2.5,

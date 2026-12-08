@@ -79,7 +79,7 @@ test("a user who may only look at masters sees only the reopen controls, which a
   await mountList(["VER"]);
 
   expect(controls()).toEqual(ADMIN_AUTHORIZED);
-  expect(document.body.querySelector(".mdi-eye")).not.toBeNull();
+  expect(document.body.querySelector(".mdi-eye-outline")).not.toBeNull();
 });
 
 test("each master action shows only with its own permission", async () => {

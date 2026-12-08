@@ -43,7 +43,7 @@ const mountWith = (setup: () => void, component: unknown, props: Record<string, 
   useAppStore().itemsPais = PAISES;
   setup();
   return mount(component as never, {
-    props,
+    props: props as never,
     global: { plugins: [createVuetify({ components, directives }), pinia], stubs: { VOverlay: true } },
   });
 };

@@ -7,8 +7,7 @@ import axios from "@/api/http";
 import { useEntitiesStore } from "@/stores/entities";
 import type { ApiResponse } from "@/types/api";
 import type { VersionSistema } from "@/types/version";
-import { applyUpdate, checkForUpdate, hardReload } from "@/utils/swUpdate";
-import AvisoActualizacion from "@/components/comun/AvisoActualizacion.vue";
+import { checkForUpdate } from "@/utils/swUpdate";
 import VisorArchivoDialog from "@/components/comun/VisorArchivoDialog.vue";
 
 const ControlServices = defineAsyncComponent(
@@ -40,7 +39,6 @@ socket.on("connect_error", (err) => {
 
 const listAgente = ref(false);
 const dialogWelcome = ref(false);
-const dialogExito = ref(false);
 const dialogPower = ref(false);
 const id = ref<string | string[]>("");
 const newquote = false;
@@ -64,7 +62,7 @@ onMounted(async () => {
       if (data.power == 1) {
         dialogPower.value = false;
       }
-      // Solo se busca la nueva build; el aviso aparece si el Service Worker realmente la descarga.
+      // Se busca la nueva build en silencio; la app se pasa a ella en el siguiente cambio de pantalla.
       if (data.version !== import.meta.env.VITE_VERSION) checkForUpdate();
     }
   });
@@ -78,10 +76,6 @@ onMounted(async () => {
   if (urlPricing.includes(route.name as string)) {
     isPricing.value = true;
   }
-  if (localStorage.getItem("actualizando") === "1") {
-    localStorage.removeItem("actualizando");
-    dialogExito.value = true;
-  }
 });
 onBeforeMount(async () => {
   sessionStorage.removeItem("hasReloaded");
@@ -89,13 +83,6 @@ onBeforeMount(async () => {
   localStorage.setItem("version", import.meta.env.VITE_VERSION);
 });
 
-async function actualizar() {
-  // Con una versión ya descargada por el Service Worker: se activa (skipWaiting) y recarga forzada.
-  if (applyUpdate()) return;
-  // Sin versión en espera: recarga forzada (borra cachés y entra con ?v=<hora>), como Ctrl+F5.
-  localStorage.setItem("actualizando", "1");
-  setTimeout(() => hardReload(), 5000); // espera 5 segundos
-}
 async function guardarClienteModal() {
   appStore.spiner = true;
   try {
@@ -355,31 +342,6 @@ function mostrarBtnGuardar() {
       </v-card>
     </v-dialog>
 
-    <AvisoActualizacion :fallback="actualizar" />
-    <v-dialog
-      v-model="dialogExito"
-      max-width="400"
-    >
-      <v-card class="text-center align-center pa-4">
-        <v-icon
-          color="success"
-          style="font-size: 5em"
-        >
-          mdi-thumb-up
-        </v-icon>
-        <h3 class="my-2">
-          ¡Gracias!
-        </h3>
-        <p>¡Ya tienes la última versión de ACO!</p>
-        <v-btn
-          color="primary"
-          class="mt-4"
-          @click="dialogExito = false"
-        >
-          Aceptar
-        </v-btn>
-      </v-card>
-    </v-dialog>
 
     <v-dialog
       persistent
