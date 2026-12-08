@@ -94,19 +94,21 @@ watch(() => props.masterId, () => void cargar(), { immediate: true });
     class="mgb mgb--ok"
     role="status"
   >
-    <!-- una sola fila: estado | fecha | usuario (el nombre largo baja de línea dentro de su celda) -->
-    <span class="mgb__estado">
-      <span class="mgb__icono mgb__icono--chico"><v-icon size="24">mdi-check-bold</v-icon></span>
-      <strong class="mgb__titulo mgb__titulo--chico">Gestión<br>Confirmada</strong>
-    </span>
-    <span class="mgb__celda mgb__celda--fecha">
-      <v-icon size="26">mdi-calendar-month-outline</v-icon>
-      {{ gestion.gestion_fecha }}
-    </span>
-    <span class="mgb__celda">
-      <v-icon size="26">mdi-account-outline</v-icon>
-      <span class="mgb__usuario">{{ gestion.gestion_usuario || "—" }}</span>
-    </span>
+    <!-- ancho: una fila (estado | fecha | usuario); angosto: estado arriba y fecha | usuario debajo -->
+    <div class="mgb__grid">
+      <span class="mgb__estado">
+        <span class="mgb__icono mgb__icono--chico"><v-icon size="24">mdi-check-bold</v-icon></span>
+        <strong class="mgb__titulo mgb__titulo--chico">Gestión Confirmada</strong>
+      </span>
+      <span class="mgb__celda mgb__celda--fecha">
+        <v-icon size="24">mdi-calendar-month-outline</v-icon>
+        {{ gestion.gestion_fecha }}
+      </span>
+      <span class="mgb__celda mgb__celda--usuario">
+        <v-icon size="24">mdi-account-outline</v-icon>
+        <span class="mgb__usuario">{{ gestion.gestion_usuario || "—" }}</span>
+      </span>
+    </div>
   </div>
   <div
     v-else-if="gestion"
@@ -160,49 +162,74 @@ watch(() => props.masterId, () => void cargar(), { immediate: true });
   background: #f4f6fa;
 }
 .mgb--ok {
-  display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
-  gap: 0;
-  padding: 8px 4px;
+  display: block;
+  container-type: inline-size;
+  padding: 10px 14px;
   color: #1d7a3a;
   background: #e3f7e6;
   border: 2px solid #9fdcaa;
 }
+.mgb__grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  row-gap: 10px;
+}
 .mgb__estado {
   display: inline-flex;
+  grid-column: 1 / -1;
   align-items: center;
   gap: 10px;
-  padding: 0 12px 0 8px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid rgba(29, 122, 58, 0.25);
 }
 .mgb__icono--chico {
   width: 38px;
   height: 38px;
 }
 .mgb__titulo--chico {
-  font-size: 17px;
-  line-height: 1.1;
+  font-size: 19px;
+  line-height: 1.15;
 }
 .mgb__celda {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding: 2px 12px;
-  font-size: 15px;
+  padding: 0 14px;
+  font-size: 16px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.25;
   color: #1f2a44;
-  border-left: 2px solid rgba(29, 122, 58, 0.3);
 }
 .mgb__celda .v-icon {
   flex: none;
   color: #12306b;
 }
 .mgb__celda--fecha {
+  padding-left: 2px;
   white-space: nowrap;
 }
+.mgb__celda--usuario {
+  border-left: 2px solid rgba(29, 122, 58, 0.3);
+}
 .mgb__usuario {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+/* con espacio: todo en una fila */
+@container (min-width: 640px) {
+  .mgb__grid {
+    grid-template-columns: auto auto minmax(160px, 1fr);
+  }
+  .mgb__estado {
+    grid-column: auto;
+    padding: 0 14px 0 0;
+    border-bottom: 0;
+  }
+  .mgb__celda--fecha {
+    padding-left: 14px;
+    border-left: 2px solid rgba(29, 122, 58, 0.3);
+  }
 }
 .mgb--pendiente {
   color: #b3261e;
@@ -257,19 +284,6 @@ watch(() => props.masterId, () => void cargar(), { immediate: true });
   font-weight: 700;
   letter-spacing: 0;
   text-transform: none;
-}
-/* muy angosto: estado arriba, fecha y usuario debajo */
-@media (max-width: 420px) {
-  .mgb--ok {
-    grid-template-columns: auto minmax(0, 1fr);
-    row-gap: 8px;
-  }
-  .mgb__estado {
-    grid-column: 1 / -1;
-  }
-  .mgb__celda--fecha {
-    border-left: 0;
-  }
 }
 @media (max-width: 600px) {
   .mgb__sep {
