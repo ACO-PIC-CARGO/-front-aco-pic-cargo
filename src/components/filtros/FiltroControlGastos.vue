@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, useTemplateRef } from "vue";
-import moment from "moment";
 import { useAppStore } from "@/stores/app";
 import { useMastersStore } from "@/stores/masters";
 import { useMasterusuariosStore } from "@/stores/masterusuarios";
@@ -46,10 +45,6 @@ const activos = computed(() => {
 });
 
 const etiquetaRango = (nombre: string) => nombre.replace("Fecha ", "");
-function avisoRango(desde?: string | null, hasta?: string | null) {
-  if (!desde || !hasta) return "";
-  return moment(hasta).isAfter(moment(desde).add(1, "year")) ? "Más de 1 año: se puede filtrar, pero no exportar." : "";
-}
 
 function cerrar() {
   appStore.cg_filtrarData = false;
@@ -298,16 +293,6 @@ onMounted(() => {
               :min="appStore.controlgastosfiltro[rango.desde] || undefined"
             />
           </div>
-          <p
-            v-if="avisoRango(appStore.controlgastosfiltro[rango.desde], appStore.controlgastosfiltro[rango.hasta])"
-            class="filtro-cg__hint filtro-cg__hint--warn"
-          >
-            <v-icon
-              icon="mdi-alert-outline"
-              size="14"
-            />
-            {{ avisoRango(appStore.controlgastosfiltro[rango.desde], appStore.controlgastosfiltro[rango.hasta]) }}
-          </p>
         </div>
       </section>
 

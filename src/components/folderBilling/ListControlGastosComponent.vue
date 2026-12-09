@@ -7,13 +7,12 @@ import GuardarUrlMaster from "../comun/GuardarUrlMaster.vue";
 import Swal from "sweetalert2";
 import { useMasterusuariosStore } from "@/stores/masterusuarios";
 import { usePricingStore } from "@/stores/pricing";
-import { useReportesStore } from "@/stores/reportes";
 import type { RegistroConUrlCarpeta } from "@/types/archivos";
 import type { MasterListadoControlGasto } from "@/types/billing";
 import { sessionBranchId } from "@/utils/sesion";
 import { usePermissions } from "@/composables/usePermissions";
 import BarraFiltro from "@/components/BarraMostrarFiltro/BarraFiltro.vue";
-import { RANGOS_CONTROL_GASTOS, problemaRangoExportar } from "@/utils/controlGastosFechas";
+import { RANGOS_CONTROL_GASTOS } from "@/utils/controlGastosFechas";
 import type { FiltroBarra } from "@/types/filtros";
 
 defineProps<{ statusReport?: boolean }>();
@@ -23,7 +22,6 @@ const router = useRouter();
 const { can } = usePermissions();
 const pricingStore = usePricingStore();
 const masterusuariosStore = useMasterusuariosStore();
-const reportesStore = useReportesStore();
 
 const dialogUrl = ref(false);
 const url_folderonedrive = ref("");
@@ -63,17 +61,6 @@ const itemsPerPageOptions = [
 
 const itemsDataControlList = computed<MasterListadoControlGasto[]>(() => appStore.itemsDataControlList);
 
-// Mismos registros que muestra la tabla con la búsqueda escrita: es lo que se exporta.
-const SEARCH_KEYS = headers.map((header) => header.key).filter((key) => key !== "actions");
-const itemsVisibles = computed(() => {
-  const text = search.value.trim().toLowerCase();
-  if (!text) return itemsDataControlList.value;
-  return itemsDataControlList.value.filter((item) =>
-    SEARCH_KEYS.some((key) => String(item[key] ?? "").toLowerCase().includes(text)),
-  );
-});
-
-const STATUS_LABELS: Record<string, string> = { "0": "Abiertos", "1": "Cerrados" };
 // Solo las fechas del filtro: la barra "Filtro Por" muestra las que tienen valor.
 const fechasFiltro = computed(() => {
   const filtro = appStore.controlgastosfiltro;
@@ -84,31 +71,6 @@ const fechasFiltro = computed(() => {
     ]),
   ) as FiltroBarra;
 });
-
-const exportando = ref(false);
-async function exportar() {
-  const filtro = appStore.controlgastosfiltro;
-  const problema = problemaRangoExportar(filtro);
-  if (problema) {
-    Swal.fire({ icon: "info", text: problema });
-    return;
-  }
-  const sentido = appStore.itemsModality.find((modality: { id: unknown }) => modality.id == filtro.id_sentido);
-  exportando.value = true;
-  try {
-    await reportesStore.exportControlGastos(
-      itemsVisibles.value.map((item) => item.id),
-      {
-        sentido: sentido?.name ?? null,
-        status_operativo: STATUS_LABELS[String(filtro.status_operativo)] ? filtro.status_operativo : null,
-        status_administrativo: STATUS_LABELS[String(filtro.status_administrativo)] ? filtro.status_administrativo : null,
-        ...fechasFiltro.value,
-      },
-    );
-  } finally {
-    exportando.value = false;
-  }
-}
 
 onMounted(async () => {
   await Promise.all([
@@ -193,17 +155,6 @@ function verControlGasto(master: MasterListadoControlGasto) {
             @click="appStore.cg_filtrarData = true"
           >
             FILTRAR
-          </v-btn>
-          <v-btn
-            v-if="can('listControlGastos', 'EXPORTAR')"
-            color="primary"
-            variant="outlined"
-            prepend-icon="mdi-file-pdf-box"
-            :loading="exportando"
-            :disabled="!appStore.dataGastos || !itemsVisibles.length"
-            @click="exportar"
-          >
-            EXPORTAR
           </v-btn>
           <v-spacer />
           <v-btn

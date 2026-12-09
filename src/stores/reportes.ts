@@ -23,16 +23,8 @@ export const useReportesStore = defineStore("reportes", () => {
       "REPORTE_CONTROL_FILE.pdf",
     );
   }
-  // Lista de Control de Gastos > EXPORTAR: PDF de los masters que se ven en el listado, generado en segundo plano
-  // (igual que el reporte de pricing: se descarga solo cuando está listo).
-  async function exportControlGastos(ids: number[], filtros: Record<string, unknown>): Promise<void> {
-    await requestQuoteReport(
-      { method: "post", url: import.meta.env.VITE_URL_MAIN + "export_control_gastos_pdf", data: { ids, filtros } },
-      "CONTROL_EXPEDIENTES.pdf",
-    );
-  }
   // Reporte Control de File > GENERAR PDF > "Versión nueva": mismos filtros del reporte, diseño del EXPORTAR de
-  // Control de Gastos (se genera en segundo plano, igual que exportControlGastos).
+  // Control de Gastos (se genera en segundo plano y se descarga solo cuando está listo).
   async function exportReporteFileNuevo(filtros: Record<string, unknown>): Promise<void> {
     await requestQuoteReport(
       { method: "post", url: import.meta.env.VITE_URL_MAIN + "export_control_file_nuevo_pdf", data: filtros },
@@ -172,7 +164,6 @@ export const useReportesStore = defineStore("reportes", () => {
     totalMasterAgrupado,
     totalMasterPorMes,
     exportReporteFile,
-    exportControlGastos,
     exportReporteFileNuevo,
     getListarBancosgastosDetalles,
     getTotalesMasterAgrupado,
