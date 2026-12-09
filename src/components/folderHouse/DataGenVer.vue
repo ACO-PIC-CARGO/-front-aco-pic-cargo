@@ -15,6 +15,7 @@ import { usePricingStore } from "@/stores/pricing";
 import type { CotizacionHouse, ServicioCotizadoHouse } from "@/types/cotizacion";
 import type { ServicioHouse } from "@/types/operaciones";
 import { sessionBranchId } from "@/utils/sesion";
+import { quoteRouteOf } from "@/utils/trafficSend";
 import type { BegEndHouseRaiz, TipoEmbarqueRaiz } from "@/types/app";
 
 const appStore = useAppStore();
@@ -70,7 +71,7 @@ const quoteCodeDisplay = computed(() => {
     housesStore.house_cotizacion ||
     housesStore.house.id_cot;
 
-  if (!quoteId) return "";
+  if (!quoteId) return housesStore.house.aduana_quote_code ?? "";
 
   return housesStore.house.quote;
 });
@@ -380,10 +381,11 @@ function verMaster() {
 }
 
 function verCotizacion() {
-  const quoteId = housesStore.house.id_cot;
-  if (quoteId) {
-    window.open(router.resolve(`/home/folderPricing/verQuote/${quoteId}`).href, "_blank", "noopener");
-  }
+  const { id_cot, id_aduana_quote } = housesStore.house;
+  const destino = id_cot
+    ? `/home/folderPricing/verQuote/${id_cot}`
+    : id_aduana_quote && quoteRouteOf({ quote_kind: "ADUANA_QUOTE", id_quote: Number(id_aduana_quote) });
+  if (destino) window.open(router.resolve(destino).href, "_blank", "noopener");
 }
 
 onBeforeUnmount(() => {
