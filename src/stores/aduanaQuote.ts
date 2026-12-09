@@ -308,6 +308,16 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     return null;
   }
 
+  /** Reads the viewed quote again without closing it: its approval and status change when it is sent. */
+  async function refreshSaved() {
+    if (!saved.value) return;
+    const answer = await request<{ quote: SavedQuote }>({ method: "get", url: url(`aduana_quotes/${saved.value.id}`), headers: JSON_HEADERS });
+    const quote = rowsOf(answer)[0]?.quote;
+    if (!quote) return;
+    header.value = stateFromSaved(quote).header;
+    saved.value = quote;
+  }
+
   async function loadPorts(kind: "origin" | "destination", search: string | null) {
     const isLatest = (kind === "origin" ? startPortOrigin : startPortDestination)();
     const target = kind === "origin" ? portsOrigin : portsDestination;
@@ -535,6 +545,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     loadStatuses,
     loadCatalogs,
     openSaved,
+    refreshSaved,
     loadPorts,
     syncRoute,
     startCosts,

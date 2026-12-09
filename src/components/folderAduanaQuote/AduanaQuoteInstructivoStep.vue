@@ -56,7 +56,12 @@ const optionHouse = [
   { id: "2", text: "Sumar los nuevos montos, a los costos ya existentes del house" },
 ];
 
-const quoteTraffic = useQuoteTrafficSend({ quoteKind: "ADUANA_QUOTE", quoteId: () => quoteId.value, approved: () => approved.value });
+const quoteTraffic = useQuoteTrafficSend({
+  quoteKind: "ADUANA_QUOTE",
+  quoteId: () => quoteId.value,
+  approved: () => approved.value,
+  reloadQuote: () => Promise.all([aduanaStore.refreshSaved(), cargarInstructivo()]),
+});
 const pendingTrafficFile = quoteTraffic.pendingFile;
 const seleccionQuoteAprobar = ref(false);
 const sendTarget = quoteTraffic.target;

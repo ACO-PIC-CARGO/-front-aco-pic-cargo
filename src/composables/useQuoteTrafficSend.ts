@@ -12,9 +12,11 @@ interface QuoteTrafficOptions {
   quoteKind: QuoteKind;
   quoteId: () => number | string;
   approved: () => boolean;
+  /** Reloads what the screen shows of the quote; the send approves it. */
+  reloadQuote?: () => Promise<unknown>;
 }
 
-export function useQuoteTrafficSend({ quoteKind, quoteId, approved }: QuoteTrafficOptions) {
+export function useQuoteTrafficSend({ quoteKind, quoteId, approved, reloadQuote }: QuoteTrafficOptions) {
   const trafficStore = useTrafficStore();
   const trafficFile = ref<TrafficFileOfQuote | null>(null);
   const target = shallowRef<SendTarget | null>(null);
@@ -75,7 +77,7 @@ export function useQuoteTrafficSend({ quoteKind, quoteId, approved }: QuoteTraff
       cancelButtonText: "Quedarme en la cotización",
     });
     if (choice.isConfirmed) router.push({ name: "trafficVer", params: { id: id_house } });
-    else await load();
+    else await Promise.all([load(), reloadQuote?.()]);
     return true;
   }
 

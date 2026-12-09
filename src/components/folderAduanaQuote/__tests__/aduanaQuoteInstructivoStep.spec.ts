@@ -2,6 +2,7 @@ import { computed, ref } from "vue";
 import { describe, expect, test, vi } from "vitest";
 import { flushPromises, shallowMount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
+import http from "@/api/http";
 import AduanaQuoteInstructivoStep from "@/components/folderAduanaQuote/AduanaQuoteInstructivoStep.vue";
 import AprobarDestinoDialog from "@/components/comun/AprobarDestinoDialog.vue";
 import FileSequenceInstructivo from "@/components/comun/FileSequenceInstructivo.vue";
@@ -17,17 +18,24 @@ import { savedQuote } from "./savedQuoteFixture";
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
 vi.mock("@/utils/reversarCotizacion", () => ({ reversarCotizacion: vi.fn(async () => false) }));
 vi.mock("sweetalert2", () => ({ default: { fire: vi.fn(async () => ({ isConfirmed: true })) } }));
-const traffic = vi.hoisted(() => ({ sendQuote: vi.fn(async () => true), load: vi.fn(async () => {}) }));
+const traffic = vi.hoisted(() => ({
+  sendQuote: vi.fn(async () => true),
+  load: vi.fn(async () => {}),
+  reloadQuote: undefined as (() => Promise<unknown>) | undefined,
+}));
 vi.mock("@/composables/useQuoteTrafficSend", () => ({
-  useQuoteTrafficSend: () => ({
-    target: ref("TRAFFIC"),
-    targets: computed(() => ["OPERATIONS", "TRAFFIC"]),
-    pendingFile: computed(() => null),
-    goesToTraffic: computed(() => true),
-    trafficFile: ref(null),
-    load: traffic.load,
-    sendQuote: traffic.sendQuote,
-  }),
+  useQuoteTrafficSend: (options: { reloadQuote?: () => Promise<unknown> }) => {
+    traffic.reloadQuote = options.reloadQuote;
+    return {
+      target: ref("TRAFFIC"),
+      targets: computed(() => ["OPERATIONS", "TRAFFIC"]),
+      pendingFile: computed(() => null),
+      goesToTraffic: computed(() => true),
+      trafficFile: ref(null),
+      load: traffic.load,
+      sendQuote: traffic.sendQuote,
+    };
+  },
 }));
 vi.mock("vue-router", async (original) => ({
   ...(await original<object>()),
@@ -91,6 +99,21 @@ describe("step 5 of an Aduanas quote", () => {
 
     expect(Swal.fire).not.toHaveBeenCalledWith(expect.objectContaining({ confirmButtonText: "Enviar a Operaciones." }));
     expect(traffic.sendQuote).toHaveBeenCalled();
+  });
+
+  test("staying in the quote after sending it to Tráfico offers its instructivo and its reversal without reloading the page", async () => {
+    const { wrapper } = await mountStep();
+    expect(wrapper.text()).not.toContain("Ver Instructivo");
+    const approved = savedQuote({ approved_at: "2026-12-08T10:00:00" });
+    vi.mocked(http).mockResolvedValueOnce({ data: { estadoflag: true, mensaje: "", tipomensaje: "", data: [{ quote: approved }] } } as never);
+    const answer = await getAduanaInstructivoData("1");
+    vi.mocked(getAduanaInstructivoData).mockResolvedValueOnce({ ...answer, data: [{ ...answer.data[0]!, code_house: "H-1" }] } as never);
+
+    await traffic.reloadQuote?.();
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Ver Instructivo");
+    expect(wrapper.text()).toContain("Reversar Aprobación");
   });
 
   test("a consolidated quote offers no send and says where it is sent from", async () => {
