@@ -65,7 +65,7 @@ store.reset();
 
 watchEffect(() => {
   appStore.mainTitle = props.quoteId
-    ? `${isReadonly ? "VER" : "EDITAR"} COTIZACIÓN DE ADUANA - ${store.saved?.number ?? ""}`
+    ? `${isReadonly ? "VER" : "EDITAR"} COTIZACIÓN DE ADUANA - ${store.saved ? `${store.saved.number}-A` : ""}`
     : "Nueva Cotización de Aduana";
 });
 
