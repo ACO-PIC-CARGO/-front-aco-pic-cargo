@@ -18,6 +18,7 @@ export interface LoginSessionRow {
   description: string;
   departamento: string;
   usuario: string;
+  email?: string | null;
   trade_name: string;
   id_PaisBrach: number;
   id_state: number;

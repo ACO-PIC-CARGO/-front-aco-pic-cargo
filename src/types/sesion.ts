@@ -8,6 +8,7 @@ export interface UsuarioSesion {
   id_sex?: number;
   position_code?: string[];
   correoemail?: string;
+  email?: string | null;
   user?: string;
   usuario?: string;
   users?: string;

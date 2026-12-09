@@ -4,6 +4,9 @@ import { storeToRefs } from "pinia";
 import { useBancosStore } from "@/stores/bancos";
 import { useHousesStore } from "@/stores/houses";
 import { notifySuccess } from "@/utils/request";
+import Swal from "sweetalert2";
+import { copyHtml, downloadEml, firstValidEmail, mailtoUrl, openMailApp } from "@/utils/emlDraft";
+import { SWAL_CORREO_BASE, swalCasiListo } from "@/utils/swalCorreo";
 import type { CuentaBancariaPic, HouseNotice, HouseNoticePreview } from "@/types/operaciones";
 
 const props = defineProps<{ houseId: number; modality?: string; notice?: HouseNotice | null; fecha?: string | null }>();
@@ -95,6 +98,54 @@ async function showPreview() {
 function backToAccounts() {
   preview.value = null;
   errorMessage.value = "";
+}
+
+// The logged-in operator's email, saved by the login in dataUser; without one, the username when it is an email.
+function operatorEmail() {
+  try {
+    const user = JSON.parse(sessionStorage.getItem("dataUser") ?? "[]")[0] ?? {};
+    return firstValidEmail(user.email, user.user, user.usuario);
+  } catch {
+    return "";
+  }
+}
+
+function downloadDraft(mail: HouseNoticePreview) {
+  downloadEml(
+    { to: mail.email, bcc: operatorEmail(), replyTo: mail.responder_a, subject: mail.asunto, html: mail.html },
+    `Borrador - ${mail.asunto || "Aviso"}`.replace(/[\\/:*?"<>|]/g, "_"),
+  );
+}
+
+// Same flow as the pricing instructivo: the previewed email is copied with its format, then the PC's mail app
+// (Outlook or another) opens with To, Bcc (the operator) and Subject filled in, ready for Ctrl+V. Nothing is sent from here.
+async function saveDraft() {
+  const mail = preview.value;
+  if (!mail) return;
+  const copied = await copyHtml(mail.html);
+  const { isConfirmed } = await Swal.fire(
+    swalCasiListo("Abrir Outlook", copied ? "El aviso ya está copiado." : "No se pudo copiar el aviso; cópialo desde la vista previa."),
+  );
+  if (!isConfirmed) return;
+
+  const opened = await openMailApp(
+    mailtoUrl({ to: mail.email, bcc: operatorEmail(), subject: mail.asunto, body: "(Pega el aviso aquí con Ctrl+V)\n\n" }),
+  );
+  if (opened) return;
+
+  const { isConfirmed: wantsFile } = await Swal.fire({
+    ...SWAL_CORREO_BASE,
+    html: `
+      <span class="swc-icono" aria-hidden="true"><i class="mdi mdi-email-off-outline"></i></span>
+      <h2 class="swc-titulo">No se abrió ningún correo</h2>
+      <p class="swc-texto">No encontramos Outlook ni otra aplicación de correo configurada en esta PC.</p>
+      <p class="swc-texto swc-texto--sub">Puedes descargar el borrador y abrirlo con tu correo, o configurar Outlook como aplicación de correo predeterminada en Windows.</p>
+    `,
+    showCancelButton: true,
+    confirmButtonText: '<i class="mdi mdi-download" aria-hidden="true"></i><span class="swc-btn__sep"></span><span>Descargar borrador</span>',
+    cancelButtonText: "Cerrar",
+  });
+  if (wantsFile) downloadDraft(mail);
 }
 
 async function send() {
@@ -298,6 +349,17 @@ async function send() {
             @click="backToAccounts"
           >
             Volver
+          </v-btn>
+          <v-btn
+            class="notice-dialog__action"
+            variant="outlined"
+            color="#103f7f"
+            size="large"
+            prepend-icon="mdi-email-edit-outline"
+            :disabled="sending"
+            @click="saveDraft"
+          >
+            Guardar Borrador
           </v-btn>
           <v-btn
             class="notice-dialog__action"

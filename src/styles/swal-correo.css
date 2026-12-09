@@ -1,0 +1,221 @@
+/* Avisos del envío de correos (Swal se monta en <body>, por eso son estilos globales).
+   Los usan el instructivo de pricing y el borrador del aviso de salida. */
+.swc-popup {
+  position: relative;
+  overflow: hidden;
+  width: min(560px, 94vw) !important;
+  padding: 28px 28px 24px !important;
+  border-radius: 24px !important;
+  box-shadow: 0 24px 60px rgba(18, 48, 107, 0.3) !important;
+}
+.swc-popup::before {
+  content: "";
+  position: absolute;
+  top: -60px;
+  left: -70px;
+  width: 200px;
+  height: 140px;
+  background: linear-gradient(135deg, #1f73e8, #7cc0ff);
+  border-radius: 0 0 100% 0;
+  transform: rotate(-12deg);
+  opacity: 0.9;
+}
+.swc-cerrar {
+  color: #0f1f3d !important;
+  font-size: 26px !important;
+}
+.swc-html {
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  color: #1f2a44 !important;
+}
+.swc-icono {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 96px;
+  margin-bottom: 8px;
+  font-size: 54px;
+  color: #1f73e8;
+  background: radial-gradient(circle, #ffffff 45%, #dbe9ff 46%);
+  border: 4px solid #1f73e8;
+  border-radius: 50%;
+  box-shadow: 0 0 0 14px #e5effd;
+}
+.swc-icono--correo {
+  border: none;
+  background: #e5effd;
+  box-shadow: 0 0 0 14px #f1f6fe;
+  font-size: 64px;
+}
+.swc-icono__at {
+  position: absolute;
+  top: 22px;
+  font-size: 24px;
+  color: #e53935;
+}
+.swc-titulo {
+  margin: 14px 0 6px;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #0f1f3d;
+}
+.swc-texto {
+  margin: 8px 0 0;
+  font-size: 17px;
+  line-height: 1.5;
+  color: #1f2a44;
+}
+.swc-texto--sub {
+  margin-top: 0;
+  font-size: 14px;
+  color: #5b6577;
+}
+.swc-texto mark {
+  padding: 1px 10px;
+  font-weight: 800;
+  color: #0f1f3d;
+  background: #dbe9ff;
+  border-radius: 999px;
+}
+.swc-obligatorio {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 0;
+}
+.swc-obligatorio .mdi {
+  font-size: 34px;
+  color: #e53935;
+}
+.swc-obligatorio span {
+  padding: 4px 18px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: #ffffff;
+  background: #e53935;
+  border-radius: 999px;
+}
+.swc-pasos {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 18px;
+}
+.swc-paso {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px 10px;
+  background: linear-gradient(180deg, #f7faff, #eef5ff);
+  border: 1px solid #b9d3f5;
+  border-radius: 16px;
+}
+.swc-paso strong {
+  font-size: 15px;
+  color: #0f1f3d;
+}
+.swc-paso small {
+  font-size: 12px;
+  color: #5b6577;
+}
+.swc-paso__outlook {
+  font-size: 48px;
+  line-height: 1;
+  color: #0a64c9;
+}
+.swc-pasos__flecha {
+  align-self: center;
+  font-size: 28px;
+  color: #1f73e8;
+}
+.swc-teclas {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.swc-teclas kbd {
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 800;
+  color: #ffffff;
+  background: linear-gradient(180deg, #1f73e8, #0d4fb0);
+  border-radius: 8px;
+  box-shadow: 0 3px 0 #0a3a82;
+}
+.swc-teclas b {
+  font-size: 18px;
+  color: #0f1f3d;
+}
+.swc-acciones {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: 100%;
+  margin: 22px 0 0 !important;
+}
+.swc-btn {
+  display: inline-flex !important;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 22px;
+  font-size: 16px;
+  font-weight: 700;
+  border-radius: 14px;
+  cursor: pointer;
+}
+.swc-btn .mdi {
+  font-size: 24px;
+}
+.swc-btn--primario {
+  flex-grow: 2;
+  color: #ffffff;
+  background: linear-gradient(180deg, #1f73e8, #0d4fb0);
+  border: none;
+  box-shadow: 0 6px 16px rgba(13, 79, 176, 0.35);
+}
+.swc-btn--primario:hover {
+  background: linear-gradient(180deg, #2b80f5, #0f5ac6);
+}
+.swc-btn--borde {
+  color: #0f1f3d;
+  background: #f1f6fe;
+  border: 2px solid #1f73e8;
+}
+.swc-btn--borde:hover {
+  background: #e5effd;
+}
+.swc-btn__sep {
+  align-self: stretch;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.6);
+}
+@media (max-width: 600px) {
+  .swc-popup {
+    padding: 22px 16px 18px !important;
+  }
+  .swc-titulo {
+    font-size: 24px;
+  }
+  .swc-pasos {
+    flex-direction: column;
+  }
+  .swc-pasos__flecha {
+    transform: rotate(90deg);
+  }
+  .swc-btn {
+    width: 100%;
+  }
+}

@@ -9,6 +9,7 @@ import { useSecuritysStore } from "@/stores/securitys";
 import type { ApiResponse } from "@/types/api";
 import type { LoginSessionRow, ProgrammedPaymentFlag } from "@/types/login";
 import type { SucursalSesion } from "@/types/sesion";
+import { firstValidEmail } from "@/utils/emlDraft";
 
 const router = useRouter();
 const appStore = useAppStore();
@@ -70,6 +71,8 @@ function __getLogin() {
             departamento: row.departamento,
             id_user: row.id,
             usuario: row.usuario,
+            // Without an email on the entity, the username is used when it is an email.
+            email: firstValidEmail(row.email, row.user, row.usuario),
           },
         ];
 
