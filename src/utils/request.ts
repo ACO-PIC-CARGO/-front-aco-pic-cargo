@@ -29,6 +29,10 @@ export const request = async <Row = unknown>(
   }
 };
 
+/** The rows of a catalog answer; legacy endpoints answer `{ statusBol, data }` without estadoflag. */
+export const rowsOf = <Row>(response: ApiResponse<Row[]>): Row[] =>
+  response.estadoflag !== false && Array.isArray(response.data) ? response.data : [];
+
 export const hasFailed = (response: ApiResponse): boolean =>
   !response.estadoflag && response.tipomensaje !== "TMSGINF";
 

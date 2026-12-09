@@ -615,6 +615,28 @@ describe("pricing store", () => {
       expect(store.datosPrincipales.datosinstructivomanual).toBeUndefined();
     });
 
+    test("an Aduanas quote saves its draft through the Aduanas route and never touches the Pricing quote with its id", async () => {
+      respond({ "aduana_quote_instructivo/16793": accepted([]) });
+      const store = openQuote(16793);
+      store.quoteKind = "ADUANA_QUOTE";
+
+      await store.guardarDatosInstructivo({ id: "16793", shippers: [5], datosInstructivoManual: draft });
+
+      expect(sentConfig("aduana_quote_instructivo/16793")).toMatchObject({ method: "put", data: { shippers: [5], datosInstructivoManual: draft } });
+      expect(sentConfig("actualizar_datos_instructivo_manual")).toBeUndefined();
+      expect(store.datosPrincipales.datosinstructivomanual).toEqual(draft);
+    });
+
+    test("opening a Pricing quote sets the kind back to Pricing", async () => {
+      respond({ getQuoteId: rejected("No se encontraron registros") });
+      const store = usePricingStore();
+      store.quoteKind = "ADUANA_QUOTE";
+
+      await store.getQuote({ id: 1 });
+
+      expect(store.quoteKind).toBe("PRICING");
+    });
+
     test("saving another quote's draft leaves the open quote's draft alone", async () => {
       respond({ actualizar_datos_instructivo_manual: accepted([]) });
       const store = openQuote(16793);
@@ -2114,6 +2136,18 @@ describe("pricing store", () => {
       });
     });
 
+    test("an Aduanas quote previews its instructivo through the Aduanas route", async () => {
+      respond({ "aduana_quote_preview_instructivo/77": { path: "files/manual.pdf" } });
+      const pricing = usePricingStore();
+      pricing.quoteKind = "ADUANA_QUOTE";
+      pricing.id = 77;
+
+      await pricing.quotePreviewInstructivoManual({ id: 77, guardarFlag: false });
+
+      expect(sentConfig("aduana_quote_preview_instructivo/77")).toMatchObject({ method: "put", data: { id_quote: 77, guardarFlag: false } });
+      expect(sentConfig("quote_preview_instructivo_manual")).toBeUndefined();
+    });
+
     test.each([
       [false, 1],
       [true, 0],
@@ -2207,6 +2241,18 @@ describe("pricing store", () => {
         await flushPromises();
 
         expect(router.push).toHaveBeenCalledWith({ name: "verQuote", params: { id: "12895", step: 5 } });
+      });
+
+      test("an Aduanas approval goes back to the Aduanas quote on its instructivo step", async () => {
+        vi.mocked(Swal.fire).mockResolvedValue({ isDenied: true } as never);
+        const pricing = usePricingStore();
+        pricing.datosPrincipales = { nombre: "ZEVALLOS" };
+        const returnRoute = { name: "aduanaQuoteView", params: { quoteId: "50" }, query: { step: "5" } };
+
+        pricing.finishApprovalOnMaster({ id_master: 905, code_master: "M-905", mensaje: "ok", nuevoexpediente: true, quoteId: "50", returnRoute });
+        await flushPromises();
+
+        expect(router.push).toHaveBeenCalledWith(returnRoute);
       });
 
       test("aprobarCotizacion only warns when the route has no quote id", async () => {

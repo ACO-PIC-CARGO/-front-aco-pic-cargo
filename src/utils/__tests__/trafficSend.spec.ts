@@ -62,6 +62,15 @@ describe("Cotización de un expediente de tráfico", () => {
     expect(quoteRouteOf({ quote_kind: "PRICING", id_quote: 15376 })).toEqual({ name: "verQuote", params: { id: 15376 } });
   });
 
+  test("an Aduanas quote opens in the Aduanas quote screen, on its instructivo step when asked", () => {
+    expect(quoteRouteOf({ quote_kind: "ADUANA_QUOTE", id_quote: 4908 }, 5)).toEqual({
+      name: "aduanaQuoteView",
+      params: { quoteId: 4908 },
+      query: { step: "5" },
+    });
+    expect(quoteRouteOf({ quote_kind: "ADUANA_QUOTE", id_quote: 4908 })).toEqual({ name: "aduanaQuoteView", params: { quoteId: 4908 }, query: {} });
+  });
+
   test("an aduana quote opens in Aduana", () => {
     expect(quoteRouteOf({ quote_kind: "ADUANA", id_quote: 31 }, 5)).toEqual({ name: "VerAduana", params: { id: 31, step: 5 } });
   });

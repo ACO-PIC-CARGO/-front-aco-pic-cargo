@@ -21,6 +21,8 @@ export interface HouseDetalle {
   id_incoterms?: number | string;
   id_cot?: number | string;
   id_quoteaduana?: number | string;
+  id_aduana_quote?: number | string | null;
+  aduana_quote_code?: string | null;
   id_notify?: number | string;
   id_aerolinea?: number | string;
   id_coloader?: number | string;

@@ -11,6 +11,11 @@ vi.mock("vue-router", () => ({ useRoute: () => ({ params: { id: "77" } }), useRo
 vi.mock("@/router", () => ({ default: { push: vi.fn(() => Promise.resolve()), currentRoute: { value: { params: {} } } } }));
 vi.mock("@/api/http", () => ({ default: Object.assign(vi.fn(), { post: vi.fn(), get: vi.fn() }) }));
 vi.mock("sweetalert2", () => ({ default: { fire: vi.fn(), showLoading: vi.fn(), close: vi.fn() } }));
+vi.mock("@/utils/expedienteChoice", async (original) => ({
+  ...(await original<object>()),
+  askExpedienteKind: vi.fn(async () => "new"),
+  askMasterAvailabilityDate: vi.fn(async () => "2027-01-20"),
+}));
 
 interface InstructivoState {
   nro_propuesta: number;
@@ -21,10 +26,13 @@ interface InstructivoState {
   validarExistePagosHouse(): Promise<void>;
   seleccionQuoteAprobar: boolean;
   continuarAprobarHouses(): Promise<void>;
+  chooseExpediente(): Promise<void>;
   continuarAprobar(): Promise<void>;
   onMasterSelected(master: ExpedienteMaster): void;
   approveQuote(details: AprobacionCotizacion): Promise<void>;
   imprimir(): Promise<void>;
+  abrirSeleccionDeQuoteAAprobar(): Promise<unknown>;
+  abrirModalAprobar(): Promise<unknown>;
 }
 
 const option = (nro_propuesta: number, selected: boolean): OpcionCosto => ({
@@ -100,4 +108,91 @@ test("printing the instructivo prints each chosen option", async () => {
   await screen.imprimir();
 
   expect(print.mock.calls.map(([data]) => data.nro_propuesta)).toEqual([2, 3]);
+});
+
+const SEND_STOP = "La cotización de Aduanas 45-A está en borrador. Pide a Aduanas que la complete o deshaz la consolidación para enviar.";
+const pairStoppedBy = (send_stop: string | null) => ({
+  pricing_quote_id: 77, pricing_code: "14779", aduana_quote_id: "40", aduana_code: "45-A", sent: false, send_stop, block: null,
+});
+
+test("a consolidated quote whose Aduanas quote is not ready says why and does not open the send", async () => {
+  const { pricing, screen } = await mountInstructivo();
+  pricing.opcionCostos = [option(1, true)];
+  vi.spyOn(pricing, "loadQuotePair").mockImplementation(async () => {
+    pricing.quotePair = pairStoppedBy(SEND_STOP);
+    return true;
+  });
+
+  await screen.abrirSeleccionDeQuoteAAprobar();
+
+  expect(Swal.fire).toHaveBeenCalledWith({ icon: "warning", title: "Advertencia", text: SEND_STOP });
+  expect(screen.seleccionQuoteAprobar).toBe(false);
+});
+
+test("the Aduanas quote is read again when the option is confirmed, before the lists to send are built", async () => {
+  const { pricing, screen } = await mountInstructivo();
+  pricing.opcionCostos = [option(1, true)];
+  vi.spyOn(pricing, "loadQuotePair").mockImplementation(async () => {
+    pricing.quotePair = pairStoppedBy(SEND_STOP);
+    return true;
+  });
+
+  await screen.abrirModalAprobar();
+
+  expect(Swal.fire).toHaveBeenCalledWith({ icon: "warning", title: "Advertencia", text: SEND_STOP });
+  expect(pricing.generaInstructivoparaguardata).not.toHaveBeenCalled();
+});
+
+test("a consolidated quote whose Aduanas quote is ready builds its lists after reading the pair", async () => {
+  const { pricing, screen } = await mountInstructivo();
+  const order: string[] = [];
+  vi.spyOn(pricing, "loadQuotePair").mockImplementation(async () => {
+    order.push("pair");
+    pricing.quotePair = pairStoppedBy(null);
+    return true;
+  });
+  vi.mocked(pricing.generaInstructivoparaguardata).mockImplementation(async () => {
+    order.push("lists");
+  });
+
+  await screen.abrirModalAprobar();
+
+  expect(order).toEqual(["pair", "lists"]);
+});
+
+test("a pair that cannot be read stops the send instead of sending the quote as a lone one", async () => {
+  const { pricing, screen } = await mountInstructivo();
+  pricing.opcionCostos = [option(1, true)];
+  vi.spyOn(pricing, "loadQuotePair").mockResolvedValue(false);
+
+  await screen.abrirSeleccionDeQuoteAAprobar();
+
+  expect(Swal.fire).toHaveBeenCalledWith({
+    icon: "warning",
+    title: "Advertencia",
+    text: "No pudimos comprobar si esta cotización está consolidada con una de Aduanas. Revisa tu conexión e inténtalo de nuevo.",
+  });
+  expect(screen.seleccionQuoteAprobar).toBe(false);
+});
+
+test.each<[string, (screen: InstructivoState) => Promise<unknown>]>([
+  ["an existing expediente", (screen) => screen.continuarAprobarHouses()],
+  ["a new expediente", (screen) => screen.chooseExpediente()],
+])("the pair is read again right before %s is approved, and a stop cancels the approval", async (_case, approve) => {
+  const { pricing, screen } = await mountInstructivo();
+  pricing.listIngresosInstructivoAprobar = [
+    { nro_propuesta: 1, dataIngresos: [{ descripcion: "TOTAL", igv: 18, valor: 118 }], dataCostos: [], dataVentas: [], totalIngresos: 0, totalCostos: 0 },
+  ];
+  screen.nro_propuesta = 1;
+  screen.id_exp = 5;
+  vi.spyOn(pricing, "loadQuotePair").mockImplementation(async () => {
+    pricing.quotePair = pairStoppedBy(SEND_STOP);
+    return true;
+  });
+  const sent = vi.spyOn(pricing, "aprobarCotizacion").mockResolvedValue(true);
+
+  await approve(screen);
+
+  expect(Swal.fire).toHaveBeenCalledWith({ icon: "warning", title: "Advertencia", text: SEND_STOP });
+  expect(sent).not.toHaveBeenCalled();
 });

@@ -1,4 +1,5 @@
-export type QuoteKind = "PRICING" | "ADUANA";
+/** ADUANA is the old Aduana module (table_aduana); ADUANA_QUOTE is the Aduanas quote (aduana_quote). */
+export type QuoteKind = "PRICING" | "ADUANA" | "ADUANA_QUOTE";
 export type TrafficState = "PENDING" | "SENT";
 
 export interface TrafficFile {

@@ -39,10 +39,13 @@ export const monthsToRange = (months: string[]): { desde: string | null; hasta: 
   return { desde: `${sorted[0]}-01`, hasta: lastDayOf(sorted[sorted.length - 1]!) };
 };
 
-export const quoteRouteOf = ({ quote_kind, id_quote }: { quote_kind: QuoteKind; id_quote: number }, step?: number) => ({
-  name: quote_kind === "ADUANA" ? "VerAduana" : "verQuote",
-  params: step ? { id: id_quote, step } : { id: id_quote },
-});
+export const quoteRouteOf = ({ quote_kind, id_quote }: { quote_kind: QuoteKind; id_quote: number }, step?: number) =>
+  quote_kind === "ADUANA_QUOTE"
+    ? { name: "aduanaQuoteView", params: { quoteId: id_quote }, query: step ? { step: String(step) } : {} }
+    : {
+        name: quote_kind === "ADUANA" ? "VerAduana" : "verQuote",
+        params: step ? { id: id_quote, step } : { id: id_quote },
+      };
 
 export interface MasterChoice {
   isNew: boolean;

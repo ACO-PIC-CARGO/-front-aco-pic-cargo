@@ -6,6 +6,7 @@ import { useEnterprisesStore } from "@/stores/enterprises";
 import { calcularImpuestos, currencyFormat } from "@/utils/cotizacion";
 import { useCotizacionCalculos } from "@/composables/useCotizacionCalculos";
 import type { LineaInstructivo } from "@/types/cotizacion";
+import { blockIncomeRows, blockTaxRows } from "@/components/quoteConsolidation/quoteConsolidationBlock";
 
 // Instructivo de embarque · 04 Resumen financiero: totales de ingresos, costos e impuestos de la opción que se ve,
 // con su detalle en un modal ("Ver detalles").
@@ -38,11 +39,12 @@ const aprobacion = computed(() =>
 const esConcepto = (linea: LineaInstructivo, campo: "descripcion" | "proveedor") =>
   !!linea.service && !["SubTotal", "TOTAL"].includes(String(linea[campo] ?? ""));
 
-const ingresos = computed(() =>
-  (aprobacion.value?.dataIngresos ?? [])
+const ingresos = computed(() => [
+  ...(aprobacion.value?.dataIngresos ?? [])
     .filter((linea) => esConcepto(linea, "descripcion"))
     .map((linea) => ({ concepto: String(linea.service), monto: numero(linea.valor), igv: numero(linea.igv), total: numero(linea.total) })),
-);
+  ...blockIncomeRows(pricingStore.aduanaBlock),
+]);
 const totalIngresos = computed(() => ({
   monto: ingresos.value.reduce((suma, l) => suma + l.monto, 0),
   igv: ingresos.value.reduce((suma, l) => suma + l.igv, 0),
@@ -73,10 +75,14 @@ const totalCostos = computed(() => {
 });
 
 // Impuestos de aduana: FOB, flete, seguro y CIF son la base del cálculo; el total suma del 05 en adelante.
+const aduanaTaxes = computed(() => blockTaxRows(pricingStore.aduanaBlock));
 const conImpuestos = computed(() =>
-  pricingStore.listServices.some((servicio) => String(servicio.code_service) === "15" && (servicio.status === true || servicio.status === 1)),
+  pricingStore.aduanaBlock
+    ? aduanaTaxes.value.length > 0
+    : pricingStore.listServices.some((servicio) => String(servicio.code_service) === "15" && (servicio.status === true || servicio.status === 1)),
 );
 const impuestos = computed(() => {
+  if (pricingStore.aduanaBlock) return aduanaTaxes.value;
   const opcion = pricingStore.opcionCostos.find((item) => String(item.nro_propuesta) === String(props.nroPropuesta));
   if (!conImpuestos.value || !opcion) return [];
   const totalFlete = calcularTotalFleteVentaPorOpcion({ listCostos: opcion.listCostos });

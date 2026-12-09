@@ -11,9 +11,10 @@ import { useHouseEditStore } from "@/stores/houseEdit";
 vi.mock("@/api/http", () => ({ default: vi.fn().mockResolvedValue({ data: { data: [] } }) }));
 vi.mock("@/router", () => ({ default: { push: vi.fn() } }));
 const routerPush = vi.fn();
+const routerResolve = vi.fn((to: unknown) => ({ href: typeof to === "string" ? `/#${to}` : "/#resolved-route" }));
 vi.mock("vue-router", () => ({
   useRoute: () => ({ params: { id: "2892" } }),
-  useRouter: () => ({ push: routerPush, resolve: (path: string) => ({ href: `/#${path}` }) }),
+  useRouter: () => ({ push: routerPush, resolve: routerResolve }),
 }));
 vi.mock("sweetalert2", () => ({ default: { fire: vi.fn() } }));
 globalThis.ResizeObserver ??= class {
@@ -102,6 +103,27 @@ test("the linked quote opens in another tab, from the loaded house", async () =>
   await wrapper.findAll(".v-text-field").find((field) => field.text().includes("Cot Nro"))!.find("input").trigger("click");
   expect(open).toHaveBeenCalledWith("/#/home/folderPricing/verQuote/9", "_blank", "noopener");
   expect(routerPush).not.toHaveBeenCalled();
+  wrapper.unmount();
+  open.mockRestore();
+});
+
+test("a house born from an Aduanas quote shows that quote's code and opens it in another tab", async () => {
+  const open = vi.spyOn(window, "open").mockReturnValue(null);
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  sessionStorage.setItem("dataUser", JSON.stringify([{ id_branch: 22 }]));
+  useHousesStore().house = { shipment: "LCL", id_aduana_quote: "4908", aduana_quote_code: "12-A" } as never;
+  const wrapper = mount(DataGenVer, {
+    props: { editing: false },
+    global: { plugins: [createVuetify({ components, directives }), pinia] },
+  });
+  await flushPromises();
+  const quote = wrapper.findAll(".v-text-field").find((field) => field.text().includes("Cot Nro"))!.find("input");
+
+  expect(quote.element.value).toBe("12-A");
+  await quote.trigger("click");
+  expect(routerResolve).toHaveBeenCalledWith({ name: "aduanaQuoteView", params: { quoteId: 4908 }, query: {} });
+  expect(open).toHaveBeenCalledWith("/#resolved-route", "_blank", "noopener");
   wrapper.unmount();
   open.mockRestore();
 });

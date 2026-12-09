@@ -484,7 +484,12 @@ async function imprimir() {
     });
 }
 async function reversar() {
-  const reversada = await reversarCotizacion(route.params.id as string, pricingStore.listInstructivo[0]?.expediente);
+  const reversada = await reversarCotizacion(
+    route.params.id as string,
+    pricingStore.listInstructivo[0]?.expediente,
+    undefined,
+    pricingStore.quotePair?.aduana_code,
+  );
   if (reversada) window.location.reload();
 }
 async function approveQuote(details: AprobacionCotizacion) {
@@ -514,7 +519,23 @@ async function guardarNota() {
 // Los masters del cliente se cargan en segundo plano al abrir "Aprobar" (el diálogo abre al instante);
 // solo se esperan cuando hay que elegir expediente.
 let mastersListos: Promise<unknown> = Promise.resolve();
+const PAIR_NOT_READ =
+  "No pudimos comprobar si esta cotización está consolidada con una de Aduanas. Revisa tu conexión e inténtalo de nuevo.";
+/** A consolidated quote waits for its Aduanas quote; the server says what is missing. */
+async function consolidationStopsSend(): Promise<boolean> {
+  const pairRead = await pricingStore.loadQuotePair();
+  const stop = pairRead ? pricingStore.quotePair?.send_stop : PAIR_NOT_READ;
+  if (stop) await Swal.fire({ icon: "warning", title: "Advertencia", text: stop });
+  return Boolean(stop);
+}
+/** The lists to send follow the pair as it is now, not as it was when the send was opened. */
+async function sendListsAreCurrent(): Promise<boolean> {
+  if (await consolidationStopsSend()) return false;
+  await pricingStore.generaInstructivoparaguardata();
+  return true;
+}
 async function abrirSeleccionDeQuoteAAprobar() {
+  if (await consolidationStopsSend()) return;
   const opcionCostos = pricingStore.opcionCostos.filter(
     (v) => !!v.selected,
   );
@@ -587,7 +608,7 @@ function abrirSeleccionCorreo() {
 async function abrirModalAprobar() {
   dialogFiles.value = false;
   dialogSequenceInstructivo.value = false;
-  await pricingStore.generaInstructivoparaguardata();
+  if (!(await sendListsAreCurrent())) return false;
   await nextTick();
   const formulario = frmSeleccionQuote.value;
   if (!formulario) {
@@ -651,6 +672,7 @@ async function chooseExpediente() {
   const fecha = await askMasterAvailabilityDate();
   if (!fecha) return;
   fecha_validez.value = fecha;
+  if (!(await sendListsAreCurrent())) return;
   const opcion = pricingStore.listIngresosInstructivoAprobar.filter(
     (v) => v.nro_propuesta == nro_propuesta.value,
   )[0]!;
@@ -786,7 +808,7 @@ async function aprobar() {
 }
 async function continuarAprobarHouses() {
   dialogCorrelativos.value = false;
-  await pricingStore.generaInstructivoparaguardata();
+  if (!(await sendListsAreCurrent())) return;
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const sum = pricingStore.listIngresosInstructivoAprobar.filter(

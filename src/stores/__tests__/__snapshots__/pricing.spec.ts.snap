@@ -1095,6 +1095,7 @@ exports[`pricing store > reports > generarReporte posts the AGRUPADO totals of t
       "name": "IMPUESTOS",
     },
   ],
+  "aduanaConsolidada": null,
   "almacen": [
     {
       "estado": "SI",
@@ -1325,6 +1326,7 @@ exports[`pricing store > reports > generarReporte posts the DETALLE totals of th
       "name": "IMPUESTOS",
     },
   ],
+  "aduanaConsolidada": null,
   "almacen": [
     {
       "estado": "SI",
@@ -1536,6 +1538,7 @@ exports[`pricing store > reports > generarReporte posts the TOTAL totals of the 
       "name": "IMPUESTOS",
     },
   ],
+  "aduanaConsolidada": null,
   "almacen": [
     {
       "estado": "SI",
@@ -1712,6 +1715,7 @@ exports[`pricing store > reports > predata resolves the AGRUPADO preview of ever
 {
   "OpcionesSelecciondas": [
     {
+      "aduanaConsolidada": null,
       "conceptos": [
         {
           "name": "FLETE INTERNACIONAL",
@@ -1918,6 +1922,8 @@ exports[`pricing store > reports > predata resolves the AGRUPADO preview of ever
       "name": "IMPUESTOS",
     },
   ],
+  "aduanaCode": null,
+  "aduanaPendiente": false,
   "almacen": [
     {
       "estado": "SI",
@@ -1989,6 +1995,7 @@ exports[`pricing store > reports > predata resolves the TOTAL preview of every s
 {
   "OpcionesSelecciondas": [
     {
+      "aduanaConsolidada": null,
       "conceptos": [],
       "date_end": "2026-12-31",
       "datosAduanas": [
@@ -2176,6 +2183,8 @@ exports[`pricing store > reports > predata resolves the TOTAL preview of every s
       "name": "IMPUESTOS",
     },
   ],
+  "aduanaCode": null,
+  "aduanaPendiente": false,
   "almacen": [
     {
       "estado": "SI",
@@ -2247,6 +2256,7 @@ exports[`pricing store > reports > predata resolves the preview of every selecte
 {
   "OpcionesSelecciondas": [
     {
+      "aduanaConsolidada": null,
       "conceptos": [],
       "date_end": "2026-12-31",
       "datosAduanas": [
@@ -2434,6 +2444,8 @@ exports[`pricing store > reports > predata resolves the preview of every selecte
       "name": "IMPUESTOS",
     },
   ],
+  "aduanaCode": null,
+  "aduanaPendiente": false,
   "almacen": [
     {
       "estado": "SI",

@@ -16,6 +16,7 @@ import moment from "moment";
 import { io } from "socket.io-client";
 import axios from "@/api/http";
 import QuoteNotificationPopup from "@/components/folderPricing/QuoteNotifications/QuoteNotificationPopup.vue";
+import AduanaQuoteNoticePopup from "@/components/folderAduanaQuote/AduanaQuoteNoticePopup.vue";
 import SoportePagoAvisoPopup from "@/components/folderBanks/SoportePagoAvisos/SoportePagoAvisoPopup.vue";
 import GeneratedQuoteDialog from "@/components/folderPricing/QuoteNotifications/GeneratedQuoteDialog.vue";
 import PricingRequestButton from "@/components/folderPricing/PricingRequest/PricingRequestButton.vue";
@@ -59,6 +60,8 @@ import type {
 } from "@/types/entidades";
 import type { SucursalSesion, UsuarioSesion } from "@/types/sesion";
 import { useAduanaStore } from "@/stores/aduana";
+import { QUOTE_FORM_ROUTES } from "@/components/folderAduanaQuote/aduanaQuoteRoutes";
+import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import { useHousesStore } from "@/stores/houses";
 import { useFilesStore } from "@/stores/files";
 import { usePermissions } from "@/composables/usePermissions";
@@ -76,6 +79,7 @@ const appStore = useAppStore();
 const filesStore = useFilesStore();
 const housesStore = useHousesStore();
 const aduanaStore = useAduanaStore();
+const aduanaQuoteStore = useAduanaQuoteStore();
 const pricingStore = usePricingStore();
 const townStore = useTownStore();
 const calculadorasStore = useCalculadorasStore();
@@ -841,6 +845,9 @@ function colorBar() {
   if (Url.includes(getNameUrl())) {
     color = obtenerTipoAlert();
   }
+  if (QUOTE_FORM_ROUTES.includes(getNameUrl())) {
+    color = aduanaQuoteStore.barColor;
+  }
   return color;
 }
 function ira(ruta: string, id: string | string[] | undefined) {
@@ -1517,6 +1524,8 @@ watch(idRole, async () => {
       <!-- QUOTE -->
       <v-spacer />
 
+      <div id="quote-bar-slot" style="display: contents" />
+
       <!-- nuevo -->
       <label class="monto monto--profit" v-if="getNameUrl() == 'newQuote'">
         Profit / Ganancia
@@ -2033,6 +2042,7 @@ watch(idRole, async () => {
       </v-card>
     </v-dialog>
     <QuoteNotificationPopup :socket="socket" />
+    <AduanaQuoteNoticePopup :socket="socket" />
     <SoportePagoAvisoPopup :socket="socket" />
     <GeneratedQuoteDialog :socket="socket" />
     <QuoteSaveChoiceDialog ref="saveChoiceDialog" />

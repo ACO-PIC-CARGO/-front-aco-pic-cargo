@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory } from "vue-router";
+import { createRouter, createWebHistory, type RouteLocationNormalized } from "vue-router";
 import permissionGuard from "./permissionGuard";
 import planAccessGuard from "./planAccessGuard";
 import resetSessionOnLogin from "./resetSessionOnLogin";
@@ -982,6 +982,50 @@ const routes = [
         name: "RegistroProfitPricing",
         component: () =>
           import("../views/PricingProfit/RegistroProfitPricing.vue"),
+      },
+      {
+        path: "configuracion/aduanas/costos_predefinidos",
+        name: "aduanaPredefinedCosts",
+        component: () => import("../views/Configuracion/Aduanas/AduanaPredefinedCosts.vue"),
+      },
+      {
+        path: "configuracion/aduanas/servicios",
+        name: "aduanaServices",
+        component: () => import("../views/Configuracion/Aduanas/AduanaServices.vue"),
+      },
+      {
+        path: "configuracion/aduanas/impuestos",
+        name: "aduanaTaxes",
+        component: () => import("../views/Configuracion/Aduanas/AduanaTaxes.vue"),
+      },
+      {
+        path: "configuracion/aduanas/notas",
+        name: "aduanaNotes",
+        component: () => import("../views/Configuracion/Aduanas/AduanaNotes.vue"),
+      },
+      {
+        path: "aduana/cotizar",
+        name: "aduanaQuoteNew",
+        component: () => import("../views/AduanaQuote/AduanaQuoteForm.vue"),
+      },
+      {
+        path: "aduana/cotizaciones",
+        name: "aduanaQuoteList",
+        component: () => import("../views/AduanaQuote/AduanaQuoteList.vue"),
+      },
+      {
+        path: "aduana/cotizaciones/:quoteId",
+        name: "aduanaQuoteView",
+        meta: { menuRoute: "aduanaQuoteList" },
+        props: ({ params }: RouteLocationNormalized) => ({ quoteId: params.quoteId, readonly: true }),
+        component: () => import("../views/AduanaQuote/AduanaQuoteForm.vue"),
+      },
+      {
+        path: "aduana/cotizaciones/:quoteId/editar",
+        name: "aduanaQuoteEdit",
+        meta: { menuRoute: "aduanaQuoteList" },
+        props: true,
+        component: () => import("../views/AduanaQuote/AduanaQuoteForm.vue"),
       },
       {
         path: "configuracion/sub_tipo_embarque",

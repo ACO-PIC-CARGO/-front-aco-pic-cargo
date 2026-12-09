@@ -88,6 +88,30 @@ describe("useQuoteTrafficSend", () => {
     expect(router.push).toHaveBeenCalledWith({ name: "trafficVer", params: { id: 90 } });
   });
 
+  describe("a screen that reloads its quote, because the send approves it", () => {
+    const sendAndAnswer = async (choice: { isConfirmed: boolean }) => {
+      respond({
+        traffic_correlative: accepted([automatic]),
+        traffic_send: accepted([{ id_traffic: 4, code_traffic: "TR-00004", id_house: 90 }]),
+        traffic_by_quote: accepted([pendingFile]),
+      });
+      vi.mocked(Swal.fire).mockResolvedValueOnce({} as never).mockResolvedValueOnce(choice as never);
+      const reloadQuote = vi.fn(async () => {});
+
+      await useQuoteTrafficSend({ quoteKind: "ADUANA_QUOTE", quoteId: () => 4908, approved: () => false, reloadQuote }).sendQuote(amounts);
+      return reloadQuote;
+    };
+
+    test("staying in the quote reloads it", async () => {
+      expect(await sendAndAnswer({ isConfirmed: false })).toHaveBeenCalledTimes(1);
+      expect(router.push).not.toHaveBeenCalled();
+    });
+
+    test("leaving for the Tráfico file reloads nothing", async () => {
+      expect(await sendAndAnswer({ isConfirmed: true })).not.toHaveBeenCalled();
+    });
+  });
+
   test("with manual numbering the typed number goes with the quote", async () => {
     respond({ traffic_correlative: accepted([manual]), traffic_send: accepted([{ id_traffic: 9, code_traffic: "TR-00057", id_house: 91 }]) });
     vi.mocked(Swal.fire).mockResolvedValueOnce({ isConfirmed: true, value: "57" } as never);

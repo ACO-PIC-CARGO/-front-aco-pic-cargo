@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, shallowRef } from "vue";
+import { onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
 import { useRouter } from "vue-router";
 import Swal from "sweetalert2";
 import FileSequenceInstructivo from "@/components/comun/FileSequenceInstructivo.vue";
@@ -12,6 +12,7 @@ import type { QuoteKind, TrafficMasterOption, TrafficToOperationsPayload } from 
 import { askExpedienteKind, askMasterAvailabilityDate } from "@/utils/expedienteChoice";
 import { generateIdempotencyKey } from "@/utils/idempotencia";
 import { masterChoiceProblem } from "@/utils/trafficSend";
+import { loadAduanaQuoteIntoPricingStore } from "@/components/folderAduanaQuote/aduanaQuoteInstructivoAdapter";
 
 interface TrafficFileToSend {
   id_traffic: number;
@@ -29,7 +30,7 @@ const appStore = useAppStore();
 const pricingStore = usePricingStore();
 const trafficStore = useTrafficStore();
 const step = shallowRef<"loading" | "instructivo" | "expediente" | "master">(
-  props.file.quote_kind === "PRICING" ? "loading" : "master",
+  props.file.quote_kind === "PRICING" || props.file.quote_kind === "ADUANA_QUOTE" ? "loading" : "master",
 );
 const choosingQuoteMaster = shallowRef(false);
 const isNew = shallowRef(true);
@@ -45,7 +46,9 @@ const today = () => new Date().toLocaleDateString("en-CA");
 async function openInstructivo() {
   // FileSequenceInstructivo reads these catalogs once on mount, as the quote screen leaves them loaded.
   const [failure] = await Promise.all([
-    pricingStore.getQuote({ id: String(props.file.id_quote) }),
+    props.file.quote_kind === "ADUANA_QUOTE"
+      ? loadAduanaQuoteIntoPricingStore(pricingStore, props.file.id_quote!)
+      : pricingStore.getQuote({ id: String(props.file.id_quote) }),
     pricingStore.getShipment(),
     pricingStore.getModality(),
     pricingStore.getIncoterms(),
@@ -81,6 +84,10 @@ async function sendPricingFile(payload: TrafficToOperationsPayload, url_folderon
     nuevoexpediente: payload.nuevoexpediente,
     url_folderonedrive,
     quoteId: props.file.id_quote,
+    returnRoute:
+      props.file.quote_kind === "ADUANA_QUOTE"
+        ? { name: "aduanaQuoteView", params: { quoteId: props.file.id_quote! }, query: { step: "5" } }
+        : undefined,
   });
 }
 
@@ -132,6 +139,11 @@ async function send() {
   problem.value = answer.estadoflag ? "" : answer.mensaje;
   if (answer.estadoflag) await offerSentHouse(answer.mensaje);
 }
+
+// Control de Gastos also saves instructivo documents through the Pricing store, so it must not keep the Aduanas kind.
+onBeforeUnmount(() => {
+  if (props.file.quote_kind === "ADUANA_QUOTE") pricingStore.quoteKind = "PRICING";
+});
 
 onMounted(async () => {
   if (step.value === "loading") return openInstructivo();

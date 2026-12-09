@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useDisplay } from "vuetify";
-import { computed, onMounted, ref, useTemplateRef } from "vue";
+import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useAppStore } from "@/stores/app";
 import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
@@ -25,6 +25,8 @@ import LastCommentPill from "@/components/folderPricing/LastCommentPill.vue";
 import { viewDateFilterBy } from "@/components/folderPricing/quoteListViewDates";
 import type { MessageDirection } from "@/components/folderPricing/InternalCommunication/messageLabel";
 import { usePermissions } from "@/composables/usePermissions";
+import QuoteConsolidationChip from "@/components/quoteConsolidation/QuoteConsolidationChip.vue";
+import { useQuoteConsolidationPairs } from "@/components/quoteConsolidation/useQuoteConsolidation";
 import { sessionBranchId, sessionUser, sessionUserIdOrEmpty } from "@/utils/sesion";
 import QuotePriorityChip from "@/components/folderPricing/QuotePriorityChip.vue";
 import PricingRequestButton from "@/components/folderPricing/PricingRequest/PricingRequestButton.vue";
@@ -53,6 +55,12 @@ const router = useRouter();
 const appStore = useAppStore();
 const pricingStore = usePricingStore();
 const { can } = usePermissions();
+const consolidationPairs = useQuoteConsolidationPairs("pricing");
+watch(
+  () => pricingStore.listQuotes,
+  (quotes) => void consolidationPairs.load(quotes.flatMap((quote) => (quote.id ? [quote.id] : []))),
+  { immediate: true },
+);
 const itemsPerPageOptions = [10, 15, 20, 50, 100];
 const pageCount = computed(() => Math.max(1, Math.ceil(pricingStore.totalregistro / pricingStore.limit)));
 const quoteRange = computed(() => {
@@ -1425,6 +1433,17 @@ onMounted(async () => {
             data-label="N° cotización"
           >
             {{ item.codigo }}
+            <span
+              v-if="item.id && consolidationPairs.pairOf(item.id)"
+              class="d-block"
+              @click.stop
+            >
+              <QuoteConsolidationChip
+                side="pricing"
+                :pair="consolidationPairs.pairOf(item.id)!"
+                compact
+              />
+            </span>
           </td>
           <td
             @click="toggleRowDetail(item, cellDetail)"

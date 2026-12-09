@@ -479,7 +479,7 @@ export const useEntitiesStore = defineStore("entities", () => {
         if (data.status == "401") {
           showRejectedResponse(data);
         } else {
-          const quote = ["newQuote", "verQuote", "editQuote"];
+          const quote = ["newQuote", "verQuote", "editQuote", "aduanaQuoteNew", "aduanaQuoteEdit"];
           console.log(router.currentRoute.value.name);
           if (!quote.includes(router.currentRoute.value.name as string)) {
             Swal.fire({

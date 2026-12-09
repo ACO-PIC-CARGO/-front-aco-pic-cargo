@@ -4,7 +4,7 @@ import router from "@/router";
 export const QUOTE_NOT_FOUND_MESSAGE = "No encontramos esta cotización. Vuelve al listado e inténtalo de nuevo.";
 export const COPY_FAILED_MESSAGE = "No pudimos copiar la cotización. Intenta de nuevo.";
 
-export async function returnToQuoteList(message: string): Promise<void> {
+export async function returnToQuoteList(message: string, listRoute = "lstQuote"): Promise<void> {
   await Swal.fire({
     icon: "info",
     text: message,
@@ -12,5 +12,5 @@ export async function returnToQuoteList(message: string): Promise<void> {
     allowOutsideClick: false,
     allowEscapeKey: false,
   });
-  await router.push({ name: "lstQuote" });
+  await router.push({ name: listRoute });
 }

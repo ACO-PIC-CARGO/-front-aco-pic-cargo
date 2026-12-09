@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import moment from "moment";
 import Swal from "sweetalert2";
 import axios from "@/api/http";
@@ -81,12 +81,16 @@ import {
 import { callFilterDatesAtAppLoad, quoteFilterDatesAtAppLoad } from "@/utils/appLoad";
 import { currentMonthToDate } from "@/utils/dates";
 import { filledParams } from "@/utils/queryParams";
+import { instructivoPreviewPath, instructivoSavePath, type InstructivoQuoteKind } from "@/utils/instructivoEndpoints";
 import { latestRequestTracker } from "@/utils/latestRequest";
 import { downloadExcel, downloadPdf } from "@/utils/pdfDownload";
 import { requestQuoteReport } from "@/utils/quoteReportSocket";
-import { CONNECTION_ERROR_MESSAGE, hasFailed, notifySuccess, request } from "@/utils/request";
+import { CONNECTION_ERROR_MESSAGE, hasFailed, notifySuccess, request, rowsOf } from "@/utils/request";
+import { getQuotePair, type QuotePair } from "@/components/quoteConsolidation/quoteConsolidationApi";
+import { blockForPdf, blockTotal, withoutOwnAduana } from "@/components/quoteConsolidation/quoteConsolidationBlock";
 import { APPROVE_FAILED_MESSAGE } from "@/utils/quoteApproval";
 import { COPY_FAILED_MESSAGE, QUOTE_NOT_FOUND_MESSAGE } from "@/utils/quoteScreen";
+import { createAduanaQuoteFromPricing, wantsAduanaQuote } from "@/components/folderAduanaQuote/aduanaQuoteFromPricing";
 import { newNoteSaved, newNoteToSend } from "@/components/folderPricing/InternalCommunication/newNote";
 import { defaultViewDates } from "@/components/folderPricing/quoteListViewDates";
 import { sessionBranchId, sessionIsoPais, sessionSucursal, sessionUser, sessionUserIdOrEmpty } from "@/utils/sesion";
@@ -139,6 +143,9 @@ export const usePricingStore = defineStore("pricing", () => {
   const bloquearBtnImprimir = ref(true);
   const vendedor = ref("");
   const aprobadoflag = ref(false);
+  const quoteKind = ref<InstructivoQuoteKind>("PRICING");
+  const quotePair = ref<QuotePair | null>(null);
+  const aduanaBlock = computed(() => quotePair.value?.block ?? null);
   const totalIngresos = ref(0);
   const totalCostos = ref(0);
   const totalIngresosAprobar = ref<unknown[]>([]);
@@ -330,6 +337,7 @@ export const usePricingStore = defineStore("pricing", () => {
     // };
     ventaflag.value = false;
     dataQuote.value = null;
+    quotePair.value = null;
     listadoFilesDrive.value = [];
     filtrarQuoteFlag.value = false;
     // eslint-disable-next-line @typescript-eslint/no-unused-expressions
@@ -625,7 +633,7 @@ export const usePricingStore = defineStore("pricing", () => {
   async function quotePreviewInstructivoManual(datos: DatosInstructivoManual): Promise<void> {
     const config = {
       method: "put",
-      url: `${import.meta.env.VITE_URL_MAIN}quote_preview_instructivo_manual`,
+      url: `${import.meta.env.VITE_URL_MAIN}${instructivoPreviewPath(quoteKind.value, id.value)}`,
       data: { id_quote: id.value, ...datos },
       headers: {
         "Content-Type": "application/json",
@@ -644,7 +652,7 @@ export const usePricingStore = defineStore("pricing", () => {
   async function guardarDatosInstructivo(datos: DatosInstructivoManual): Promise<void> {
     const config = {
       method: "put",
-      url: `${import.meta.env.VITE_URL_MAIN}actualizar_datos_instructivo_manual`,
+      url: `${import.meta.env.VITE_URL_MAIN}${instructivoSavePath(quoteKind.value, datos.id as number | string)}`,
       data: datos,
       headers: {
         "Content-Type": "application/json",
@@ -1409,6 +1417,11 @@ export const usePricingStore = defineStore("pricing", () => {
       }
     });
   }
+  /** Awaited, because some screens reload the page right after a save and would cut a background request. */
+  async function createAduanaQuote(quoteId: number | string, services: Servicio[], options: OpcionCosto[]) {
+    if (!wantsAduanaQuote(services)) return;
+    await createAduanaQuoteFromPricing(quoteId, calcularTotalFleteVenta({ listCostos: options[0]?.listCostos }));
+  }
   async function registrarQuote({ fullflag = true }: { fullflag?: boolean }): Promise<ApiResponse> {
     const imp = listServices.value.filter((v) => v.code_service == "15" && v.status == true);
     const isFCL = listShipment.value.some(
@@ -1489,6 +1502,7 @@ export const usePricingStore = defineStore("pricing", () => {
       nro_quote.value = response.nro_quote!;
       mensaje.value = response.msg!;
       tiporeporte.value = "";
+      await createAduanaQuote(id.value, listServices.value, opcionCostos.value);
     }
     if (newNoteSaved(response)) datosPrincipales.value.pricing_notes = null;
     return response;
@@ -1589,6 +1603,7 @@ export const usePricingStore = defineStore("pricing", () => {
       nro_quote.value = response.nro_quote!;
       mensaje.value = response.msg!;
       tiporeporte.value = "";
+      await createAduanaQuote(id.value, newData.listServices, newData.opcionCostos);
     }
     return response;
   }
@@ -1679,7 +1694,23 @@ export const usePricingStore = defineStore("pricing", () => {
       datosPrincipales.value.advalorem = vacio;
     }
   }
+  /** False when the pair could not be read: the caller must not take the quote for a lone one. */
+  async function loadQuotePair(): Promise<boolean> {
+    const quoteId = id.value;
+    if (quoteKind.value !== "PRICING" || !quoteId) {
+      quotePair.value = null;
+      return true;
+    }
+    const answer = await getQuotePair("pricing", quoteId);
+    if (!hasFailed(answer)) {
+      quotePair.value = rowsOf(answer)[0] ?? null;
+      return true;
+    }
+    if (String(quotePair.value?.pricing_quote_id) !== String(quoteId)) quotePair.value = null;
+    return false;
+  }
   async function getQuote({ id: idQuote }: { id: number | string }): Promise<string | null> {
+    quoteKind.value = "PRICING";
     const response = await request<CotizacionDetalle>({
       method: "get",
       url: import.meta.env.VITE_URL_MAIN + `getQuoteId?id=${idQuote}`,
@@ -1741,6 +1772,7 @@ export const usePricingStore = defineStore("pricing", () => {
           .join(","),
       }),
     ]);
+    await loadQuotePair();
     return null;
   }
   async function getCotzacionCalculadora(data: Record<string, unknown>): Promise<void> {
@@ -1870,6 +1902,7 @@ export const usePricingStore = defineStore("pricing", () => {
     nombrePdfEnviarCliente = "",
   }: OpcionesReporte): Promise<void> {
     console.log("sssssssssssssssss");
+    await loadQuotePair();
     const opcion = opcionCostos.value.filter((v) => v.nro_propuesta == nro_propuesta)[0]!;
 
     let totalFleteVentas = 0;
@@ -1913,7 +1946,7 @@ export const usePricingStore = defineStore("pricing", () => {
     const isOrigen = opcion.listCostos.some((v) => v.esorigenflag == 1 && v.status == true && v.esventaflag == 1);
 
     const isLocal = opcion.listCostos.some((v) => v.eslocalflag == 1 && v.status == true && v.esventaflag == 1);
-    const isAduana = opcion.listCostos.some((v) => v.esaduanaflag == 1 && v.status == true && v.esventaflag == 1);
+    const isAduana = !aduanaBlock.value && opcion.listCostos.some((v) => v.esaduanaflag == 1 && v.status == true && v.esventaflag == 1);
     const isAlmacen = opcion.listCostos.some((v) => v.esalmacenflag == 1 && v.status == true && v.esventaflag == 1);
     const isGastosTercero = opcion.listCostos.some(
       (v) => v.esgastostercerosflag == 1 && v.status == true && v.esventaflag == 1
@@ -2002,7 +2035,7 @@ export const usePricingStore = defineStore("pricing", () => {
     totalFleteVentas = await calcularTotalFleteVentaPorOpcion(opcion.listCostos);
 
     /* IMPUESTOS */
-    if (listServices.value.some((v) => v.code_service == 15 && v.status == 1)) {
+    if (!aduanaBlock.value && listServices.value.some((v) => v.code_service == 15 && v.status == 1)) {
       const codeCalc = ["05", "06", "07", "08", "09", "10", "11", "12"];
       opcion.listImpuestos
         .filter((v) => codeCalc.includes(v.codigo as string))
@@ -3088,7 +3121,10 @@ export const usePricingStore = defineStore("pricing", () => {
       totalGastosTercero: isGastosTercero == true ? currencyFormat(totalGastosTercero) : currencyFormat(0),
       totalServicios: currencyFormat(totalServicios),
 
-      total: currencyFormat(parseFloat(String(totalServicios)) + parseFloat(String(totalImpuesto)) + parseFloat(String(totalImpuestosIGV))),
+      total: currencyFormat(
+        parseFloat(String(totalServicios)) + parseFloat(String(totalImpuesto)) + parseFloat(String(totalImpuestosIGV)) + blockTotal(aduanaBlock.value),
+      ),
+      aduanaConsolidada: blockForPdf(aduanaBlock.value, quotePair.value?.aduana_code ?? "", currencyFormat),
     };
 
     const headers = {
@@ -3411,6 +3447,7 @@ export const usePricingStore = defineStore("pricing", () => {
       icon: response.estadoflag ? "info" : "error",
       text: response.mensaje,
     });
+    if (response.estadoflag) await createAduanaQuote(id.value, listServices.value, opcionCostos.value);
     return response.estadoflag;
   }
   async function eliminarRegistro(id: number | string): Promise<boolean> {
@@ -3420,6 +3457,7 @@ export const usePricingStore = defineStore("pricing", () => {
   async function predata({ tipo = "" }: { tipo?: string }): Promise<DatosPrevisualizacion> {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     return new Promise(async (resolve, reject) => {
+      await loadQuotePair();
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const iso = datosEmpresa.value[0]?.pais || datosEmpresa.value[0]?.iso_pais || sessionIsoPais();
       const TipoCostos = namesection.value.map((v) => ({
@@ -3544,7 +3582,7 @@ export const usePricingStore = defineStore("pricing", () => {
                 importante.push({ name: element.descripcion });
               });
             // impuestos
-            if (listServices.value.some((v) => v.code_service == 15 && v.status == 1)) {
+            if (!aduanaBlock.value && listServices.value.some((v) => v.code_service == 15 && v.status == 1)) {
               const codeCalc = ["05", "06", "07", "08", "09", "10", "11", "12"];
               opcionCosto.listImpuestos
                 .filter((v) => codeCalc.includes(v.codigo as string))
@@ -3584,7 +3622,7 @@ export const usePricingStore = defineStore("pricing", () => {
             const isLocal = opcionCosto.listCostos.some(
               (v) => v.eslocalflag == 1 && v.status == true && v.esventaflag == 1
             );
-            const isAduana = opcionCosto.listCostos.some(
+            const isAduana = !aduanaBlock.value && opcionCosto.listCostos.some(
               (v) => v.esaduanaflag == 1 && v.status == true && v.esventaflag == 1
             );
             const isAlmacen = opcionCosto.listCostos.some(
@@ -4521,7 +4559,7 @@ export const usePricingStore = defineStore("pricing", () => {
             }
 
             const total = currencyFormat(
-              parseFloat(String(totalServicios)) + parseFloat(String(totalImpuesto)) + parseFloat(String(totalImpuestosIGV))
+              parseFloat(String(totalServicios)) + parseFloat(String(totalImpuesto)) + parseFloat(String(totalImpuestosIGV)) + blockTotal(aduanaBlock.value)
             );
 
             OpcionesSelecciondas.push({
@@ -4549,6 +4587,7 @@ export const usePricingStore = defineStore("pricing", () => {
               totalServicios: currencyFormat(totalServicios),
               listServices: listServices.value,
               listNotasQuote: opcionCosto.listNotasQuote,
+              aduanaConsolidada: aduanaBlock.value,
             });
           }),
         );
@@ -4615,6 +4654,8 @@ export const usePricingStore = defineStore("pricing", () => {
         icoterm: listIncoterms.value.filter((v) => v.id == datosPrincipales.value.idincoterms)[0]!.name,
 
         OpcionesSelecciondas: OpcionesSelecciondas,
+        aduanaCode: quotePair.value?.aduana_code ?? null,
+        aduanaPendiente: Boolean(quotePair.value && !aduanaBlock.value),
       };
       await Promise.allSettled(opcionesCalculadas);
       resolve(data);
@@ -4693,6 +4734,7 @@ export const usePricingStore = defineStore("pricing", () => {
     nuevoexpediente,
     url_folderonedrive,
     quoteId,
+    returnRoute,
   }: ApprovalOnMaster): void {
     const name = code_master + " - " + datosPrincipales.value.nombre;
     const id_branch = sessionBranchId();
@@ -4755,7 +4797,11 @@ export const usePricingStore = defineStore("pricing", () => {
         });
       }
       if (res.isDenied) {
-        if (quoteId) {
+        if (returnRoute) {
+          void router.push(returnRoute).then(() => {
+            if (router.currentRoute.value.name === returnRoute.name) window.location.reload();
+          });
+        } else if (quoteId) {
           // Recargar recién cuando la URL ya es la de la cotización: desde Tráfico la pantalla tarda en cargar
           // y un reload a ciegas recargaba Tráfico en vez de abrir el paso de correos.
           void router
@@ -4839,7 +4885,8 @@ export const usePricingStore = defineStore("pricing", () => {
       let dataIngresos: LineaInstructivo[] = [];
       let dataCostos: LineaInstructivo[] = [];
       totalFleteVentas = await calcularTotalFleteVentaPorOpcion(opcion.listCostos);
-      opcion.listCostos
+      const costosEnviados = withoutOwnAduana(opcion.listCostos, aduanaBlock.value);
+      costosEnviados
         .filter((v) => v.esventaflag == 1 && v.status == 1)
         .forEach((element) => {
           const excluirIgv = [5, 15].includes(Number(element.code_cost));
@@ -4981,7 +5028,7 @@ export const usePricingStore = defineStore("pricing", () => {
           totalIngresos += parseFloat(String(montoDetails));
         });
 
-      opcion.listCostos
+      costosEnviados
         .filter((v) => v.esopcionflag == 1 && v.status == 1)
         .forEach((element) => {
           const excluirIgv = [5, 15].includes(Number(element.code_cost));
@@ -5554,7 +5601,8 @@ export const usePricingStore = defineStore("pricing", () => {
     const isImport = listModality.value.some((v) => v.id == datosPrincipales.value.idsentido && v.code == "I");
     opcionCostos.value
       .filter((v) => !!v.selected)
-      .forEach(async (opcion) => {
+      .forEach(async (opcionCompleta) => {
+        const opcion = { ...opcionCompleta, listCostos: withoutOwnAduana(opcionCompleta.listCostos, aduanaBlock.value) };
         let totalFleteVentas = 0;
         const isFlete = opcion.listCostos.some((v) => v.esfleteflag == 1 && v.status == true);
         const isOrigen = opcion.listCostos.some((v) => v.esorigenflag == 1 && v.status == true);
@@ -6715,6 +6763,24 @@ export const usePricingStore = defineStore("pricing", () => {
             });
           }
         }
+        const aduanaConsolidada = aduanaBlock.value;
+        if (aduanaConsolidada) {
+          if (tipo != "AGRUPADO") {
+            DatosFinalesIngresos.push({ descripcion: `ADUANA ${quotePair.value?.aduana_code ?? ""}`, service: "", total: "" });
+          }
+          aduanaConsolidada.sections
+            .flatMap((section) => section.lines)
+            .forEach((line) => {
+              DatosFinalesIngresos.push({
+                descripcion: "",
+                service: line.concept,
+                total: tipo == "AGRUPADO" ? "" : currencyFormat(line.sale_total),
+              });
+            });
+          if (tipo != "AGRUPADO") {
+            DatosFinalesIngresos.push({ descripcion: "", service: "SubTotal", total: currencyFormat(aduanaConsolidada.sale) });
+          }
+        }
         // ------------------------------------------------
         if (datosFlete.length > 0 && !isImport) {
           if (tipo != "AGRUPADO") {
@@ -6794,7 +6860,8 @@ export const usePricingStore = defineStore("pricing", () => {
           parseFloat(String(totalLocales)) +
           parseFloat(String(totalAduanas)) +
           parseFloat(String(totalGastosTercero)) +
-          parseFloat(String(totalAlmacenes));
+          parseFloat(String(totalAlmacenes)) +
+          (aduanaConsolidada?.sale ?? 0);
 
         let igv = 0;
 
@@ -6840,7 +6907,7 @@ export const usePricingStore = defineStore("pricing", () => {
       .forEach(async (opcion) => {
         const dataCostos: LineaInstructivo[] = [];
         const totalFleteVentas = await calcularTotalFleteVentaPorOpcion(opcion.listCostos);
-        opcion.listCostos
+        withoutOwnAduana(opcion.listCostos, aduanaBlock.value)
           .filter((v) => v.esopcionflag == 1 && v.status == 1)
           .forEach((element) => {
             let factor = calcularFac(
@@ -6951,7 +7018,7 @@ export const usePricingStore = defineStore("pricing", () => {
 
   function GenerarImpInstructivo() {
     let totalFleteVentas = 0;
-    const impuestoflag = listServices.value.some((v) => v.code_service == 15 && v.status == 1);
+    const impuestoflag = !aduanaBlock.value && listServices.value.some((v) => v.code_service == 15 && v.status == 1);
     if (impuestoflag) {
       let totalImpuesto = 0;
       const codeCalc = ["05", "06", "07", "08", "09", "10", "11", "12"];
@@ -7040,6 +7107,7 @@ export const usePricingStore = defineStore("pricing", () => {
     bloquearBtnImprimir,
     vendedor,
     aprobadoflag,
+    quoteKind,
     totalIngresos,
     totalCostos,
     totalIngresosAprobar,
@@ -7163,6 +7231,9 @@ export const usePricingStore = defineStore("pricing", () => {
     crearCarpetaOneDrive,
     actualizarURLEnElQuote,
     getQuote,
+    quotePair,
+    aduanaBlock,
+    loadQuotePair,
     getCotzacionCalculadora,
     getInstructivoId,
     obtenerDatosEmpresa,
