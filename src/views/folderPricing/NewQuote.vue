@@ -734,7 +734,8 @@ function obtenerTransporteIndividual(item: Costo) {
   return monto;
 }
 async function guardar(choice: SaveChoice = "save_only") {
-  if (blockedQuoteSave(pricingStore, { adValorem: true })) return;
+  // Nueva cotización: guarda sin exigir el Ad Valorem; se exige al editar (NotasComponent) o en el instructivo
+  if (blockedQuoteSave(pricingStore)) return;
   appStore.spiner = true;
   pricingStore.opcionCostos[0]!.selected = true;
   let respuesta;

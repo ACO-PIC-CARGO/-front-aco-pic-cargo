@@ -1069,6 +1069,21 @@ const routes = [
           import("../views/folderReports/ReporteGananciaDetallado.vue"),
       },
       {
+        path: "reporte/top_clientes",
+        name: "TopClientes",
+        component: () => import("../views/folderReports/TopClientes.vue"),
+      },
+      {
+        path: "reporte/historico_cliente",
+        name: "clientAccountHistory",
+        component: () => import("../views/folderReports/HistoricoCliente.vue"),
+      },
+      {
+        path: "reporte/historico_proveedor",
+        name: "providerAccountHistory",
+        component: () => import("../views/folderReports/HistoricoProveedor.vue"),
+      },
+      {
         path: "calculadora/ver_cotizacion",
         name: "VerCotizacionCalculadora",
         meta: { menuRoute: "listUserCalc" },
