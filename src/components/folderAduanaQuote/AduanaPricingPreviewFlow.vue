@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { defineAsyncComponent, onBeforeUnmount, shallowRef, useTemplateRef, watch } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, shallowRef, useTemplateRef, watch } from "vue";
 import Swal from "sweetalert2";
 import { usePricingQuoteHold } from "@/components/quoteConsolidation/usePricingQuoteHold";
 import { useAppStore } from "@/stores/app";
@@ -19,6 +19,8 @@ const appStore = useAppStore();
 const quoteHold = usePricingQuoteHold();
 const active = shallowRef(false);
 const flow = useTemplateRef<PricingPreviewFlow>("flow");
+const flowOpen = computed(() => Boolean(flow.value?.previewOpen));
+let flowStarted = false;
 
 async function open() {
   if (active.value) return;
@@ -34,15 +36,19 @@ async function open() {
 
 function finish() {
   active.value = false;
+  flowStarted = false;
   quoteHold.release();
 }
 
 watch(flow, (component) => component?.abrirModalTipoReportePreview());
-// The spinner covers the gap between the report type dialog closing and the preview opening.
+watch(flowOpen, (isOpen) => {
+  if (isOpen) flowStarted = true;
+});
+// Ends once Pricing's dialogs, after opening, are all closed; the spinner covers the gap while the preview is built.
 watch(
-  () => Boolean(flow.value?.previewOpen) || appStore.spiner,
-  (busy, wasBusy) => {
-    if (active.value && wasBusy && !busy) finish();
+  () => flowOpen.value || appStore.spiner,
+  (busy) => {
+    if (active.value && flowStarted && !busy) finish();
   },
 );
 onBeforeUnmount(() => {
