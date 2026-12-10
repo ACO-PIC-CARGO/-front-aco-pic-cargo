@@ -110,7 +110,7 @@ test("printing the instructivo prints each chosen option", async () => {
   expect(print.mock.calls.map(([data]) => data.nro_propuesta)).toEqual([2, 3]);
 });
 
-const SEND_STOP = "La cotización de Aduanas 45-A está en borrador. Pide a Aduanas que la complete o deshaz la consolidación para enviar.";
+const SEND_STOP = "La cotización de Aduanas 45-A está en borrador. Pide a Aduanas que la complete o deshaz la unificación para enviar.";
 const pairStoppedBy = (send_stop: string | null) => ({
   pricing_quote_id: 77, pricing_code: "14779", aduana_quote_id: "40", aduana_code: "45-A", sent: false, send_stop, block: null,
 });
@@ -170,7 +170,7 @@ test("a pair that cannot be read stops the send instead of sending the quote as 
   expect(Swal.fire).toHaveBeenCalledWith({
     icon: "warning",
     title: "Advertencia",
-    text: "No pudimos comprobar si esta cotización está consolidada con una de Aduanas. Revisa tu conexión e inténtalo de nuevo.",
+    text: "No pudimos comprobar si esta cotización está unificada con una de Aduanas. Revisa tu conexión e inténtalo de nuevo.",
   });
   expect(screen.seleccionQuoteAprobar).toBe(false);
 });

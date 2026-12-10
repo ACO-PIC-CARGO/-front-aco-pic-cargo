@@ -438,7 +438,7 @@ async function reversar() {
   if (props.consolidatedWith) {
     Swal.fire({
       icon: "warning",
-      text: `Esta cotización está consolidada con la de Pricing ${props.consolidatedWith}. Se reversa desde ahí.`,
+      text: `Esta cotización está unificada con la de Pricing ${props.consolidatedWith}. Se reversa desde ahí.`,
     });
     return;
   }
@@ -578,7 +578,7 @@ onMounted(async () => {
         density="compact"
         class="mb-2"
       >
-        Esta cotización está consolidada con la de Pricing {{ consolidatedWith }}. Se envía desde ahí.
+        Esta cotización está unificada con la de Pricing {{ consolidatedWith }}. Se envía desde ahí.
       </v-alert>
       <section class="ie-sec">
         <div class="ie-sec__head">

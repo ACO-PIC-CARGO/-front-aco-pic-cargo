@@ -175,7 +175,7 @@ async function authorizeApprovedEdit() {
 async function openApprovedForEdit(quoteId: string) {
   const sentPair = rowsOf(await getQuotePair("aduana", quoteId)).find((pair) => pair.sent);
   if (!sentPair) return authorizeApprovedEdit();
-  await warn(`Esta cotización ya se envió consolidada con la de Pricing ${sentPair.pricing_code}. Revérsala desde Pricing para editarla.`);
+  await warn(`Esta cotización ya se envió unificada con la de Pricing ${sentPair.pricing_code}. Revérsala desde Pricing para editarla.`);
   await router.push({ name: "aduanaQuoteView", params: { quoteId } });
 }
 

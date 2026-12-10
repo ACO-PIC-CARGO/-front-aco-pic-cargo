@@ -501,7 +501,7 @@ onBeforeUnmount(() => {
       density="compact"
       class="my-2"
     >
-      Consolidada con Aduanas {{ quote.aduanaCode }}, que aún no está lista: se muestran los costos de aduana de Pricing hasta que Aduanas la complete y marque una opción con «Usar».
+      Unificada con Aduanas {{ quote.aduanaCode }}, que aún no está lista: se muestran los costos de aduana de Pricing hasta que Aduanas la complete y marque una opción con «Usar».
     </v-alert>
 
     <template v-if="aduanaBlock">

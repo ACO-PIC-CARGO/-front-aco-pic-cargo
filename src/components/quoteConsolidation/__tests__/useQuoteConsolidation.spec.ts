@@ -5,9 +5,9 @@ import { consolidationActions, isDraftCandidate, useQuoteConsolidation, useQuote
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
 
 const PAIR = { pricing_quote_id: 7, pricing_code: "123", aduana_quote_id: "40", aduana_code: "45-A", sent: false, send_stop: null, block: null };
-const CONSOLIDATED = "Consolidamos la cotización de Pricing 123 con la de Aduanas 45-A.";
-const UNDONE = "Deshicimos la consolidación. Las dos cotizaciones siguen por separado.";
-const REFUSAL = "La cotización 123 ya está consolidada con la 45-A. Recarga y elige otra.";
+const CONSOLIDATED = "Unificamos la cotización de Pricing 123 con la de Aduanas 45-A.";
+const UNDONE = "Deshicimos la unificación. Las dos cotizaciones siguen por separado.";
+const REFUSAL = "La cotización 123 ya está unificada con la 45-A. Recarga y elige otra.";
 const refused = (mensaje: string) => ({ estadoflag: false, mensaje, tipomensaje: "TMSGADV", data: [] });
 const requests = () => httpMock.mock.calls.map(([config]) => `${config.method} ${config.url.slice(URL_MAIN.length)}`);
 

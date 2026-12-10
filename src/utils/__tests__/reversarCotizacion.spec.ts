@@ -32,7 +32,7 @@ describe("reversing an approved quote", () => {
     await reversarCotizacion(15376, "15376-P", undefined, "12-A");
 
     expect(vi.mocked(Swal.fire).mock.calls[0]![0]).toMatchObject({
-      html: expect.stringContaining("La cotización de Aduanas <b>12-A</b>, consolidada con ella, también quedará sin aprobar."),
+      html: expect.stringContaining("La cotización de Aduanas <b>12-A</b>, unificada con ella, también quedará sin aprobar."),
     });
   });
 

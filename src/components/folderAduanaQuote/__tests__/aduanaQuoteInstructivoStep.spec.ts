@@ -121,7 +121,7 @@ describe("step 5 of an Aduanas quote", () => {
 
     expect(wrapper.findComponent(AprobarDestinoDialog).props("targets")).toEqual([]);
     expect(wrapper.text()).not.toContain("Enviar a Operaciones / Tráfico");
-    expect(wrapper.text()).toContain("Esta cotización está consolidada con la de Pricing 45. Se envía desde ahí.");
+    expect(wrapper.text()).toContain("Esta cotización está unificada con la de Pricing 45. Se envía desde ahí.");
   });
 
   test("a sent consolidated quote says it is reversed from Pricing instead of reversing", async () => {
@@ -133,7 +133,7 @@ describe("step 5 of an Aduanas quote", () => {
 
     expect(reversarCotizacion).not.toHaveBeenCalled();
     expect(Swal.fire).toHaveBeenCalledWith(
-      expect.objectContaining({ text: "Esta cotización está consolidada con la de Pricing 45. Se reversa desde ahí." }),
+      expect.objectContaining({ text: "Esta cotización está unificada con la de Pricing 45. Se reversa desde ahí." }),
     );
   });
 

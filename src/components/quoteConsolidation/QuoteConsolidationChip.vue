@@ -22,7 +22,7 @@ const other = computed(() =>
       },
 );
 const link = computed(() => (canOpen(other.value.list) ? other.value.to : undefined));
-const fullLabel = computed(() => `Consolidada con ${other.value.team} ${other.value.code}`);
+const fullLabel = computed(() => `Unificada con ${other.value.team} ${other.value.code}`);
 </script>
 
 <template>

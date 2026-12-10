@@ -58,10 +58,10 @@ async function confirmUndo() {
   if (!pair.value) return;
   const { isConfirmed } = await Swal.fire({
     icon: "question",
-    titleText: "¿Deshacer la consolidación?",
+    titleText: "¿Deshacer la unificación?",
     text: "La cotización de Pricing volverá a mostrar sus propios costos e impuestos de aduana.",
     showCancelButton: true,
-    confirmButtonText: "Deshacer consolidación",
+    confirmButtonText: "Deshacer unificación",
     cancelButtonText: "Cancelar",
   });
   if (!isConfirmed) return;
@@ -104,7 +104,7 @@ watch(
       prepend-icon="mdi-link-variant-off"
       @click="confirmUndo"
     >
-      Deshacer consolidación
+      Deshacer unificación
     </v-btn>
     <v-btn
       v-if="actions.canConsolidate"
@@ -115,17 +115,17 @@ watch(
       prepend-icon="mdi-link-variant-plus"
       @click="openCandidates"
     >
-      Consolidar
+      Unificar
     </v-btn>
     <v-dialog
       v-model="dialogOpen"
       max-width="520"
     >
       <v-card>
-        <v-card-title>Consolidar con una cotización de {{ OTHER_TEAM[side] }}</v-card-title>
+        <v-card-title>Unificar con una cotización de {{ OTHER_TEAM[side] }}</v-card-title>
         <v-card-text>
           <p class="text-medium-emphasis mb-2">
-            Elige una cotización del mismo cliente, sentido y tipo de embarque. Solo puede consolidarse con una.
+            Elige una cotización del mismo cliente, sentido y tipo de embarque. Solo puede unificarse con una.
           </p>
           <v-progress-linear
             v-if="loadingCandidates"

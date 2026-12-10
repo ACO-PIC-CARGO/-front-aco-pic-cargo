@@ -255,7 +255,7 @@ describe("editing", () => {
     await open(editable({ approved_at: "2026-12-07T10:00:00" }));
 
     expect(Swal.fire).toHaveBeenCalledWith(
-      expect.objectContaining({ text: "Esta cotización ya se envió consolidada con la de Pricing 14779. Revérsala desde Pricing para editarla." }),
+      expect.objectContaining({ text: "Esta cotización ya se envió unificada con la de Pricing 14779. Revérsala desde Pricing para editarla." }),
     );
     expect(askAdminCredentials).not.toHaveBeenCalled();
     expect(push).toHaveBeenCalledWith({ name: "aduanaQuoteView", params: { quoteId: "50" } });

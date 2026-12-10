@@ -520,7 +520,7 @@ async function guardarNota() {
 // solo se esperan cuando hay que elegir expediente.
 let mastersListos: Promise<unknown> = Promise.resolve();
 const PAIR_NOT_READ =
-  "No pudimos comprobar si esta cotización está consolidada con una de Aduanas. Revisa tu conexión e inténtalo de nuevo.";
+  "No pudimos comprobar si esta cotización está unificada con una de Aduanas. Revisa tu conexión e inténtalo de nuevo.";
 /** A consolidated quote waits for its Aduanas quote; the server says what is missing. */
 async function consolidationStopsSend(): Promise<boolean> {
   const pairRead = await pricingStore.loadQuotePair();
