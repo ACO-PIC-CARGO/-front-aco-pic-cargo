@@ -6,6 +6,7 @@ import {
   HISTORY_LABELS,
   LINK_TARGETS,
   displayDate,
+  docLines,
   documentTotals,
   money,
   pageOf,
@@ -123,7 +124,13 @@ const amountOrDash = (value: number) => (Number(value) ? money(value) : "—");
               <td v-else>
                 <div class="with-eye">
                   <div>
-                    {{ movement.concept }}
+                    <div
+                      v-for="(line, position) in docLines(movement.concept)"
+                      :key="position"
+                      :class="{ 'doc-line': position }"
+                    >
+                      {{ line }}
+                    </div>
                     <div
                       v-if="movement.detail"
                       class="muted"
@@ -166,17 +173,14 @@ const amountOrDash = (value: number) => (Number(value) ? money(value) : "—");
             >
               <td />
               <td colspan="4">
-                ↳ <b>Aplicación:</b>
-                <template
+                <div>↳ <b>Aplicación:</b></div>
+                <div
                   v-for="(application, position) in movement.applications"
                   :key="position"
+                  class="application-line"
                 >
-                  <span
-                    v-if="position"
-                    class="sep"
-                  >|</span>
-                  {{ application.code }}: {{ money(application.amount) }}
-                </template>
+                  {{ application.code }}: <b>{{ money(application.amount) }}</b>
+                </div>
               </td>
             </tr>
           </template>
@@ -236,7 +240,15 @@ const amountOrDash = (value: number) => (Number(value) ? money(value) : "—");
           >
             <td>
               <div class="with-eye">
-                <b>{{ doc.code }}</b>
+                <div>
+                  <div
+                    v-for="(line, position) in docLines(doc.code)"
+                    :key="position"
+                    :class="position ? 'doc-line' : 'font-weight-bold'"
+                  >
+                    {{ line }}
+                  </div>
+                </div>
                 <v-btn
                   v-if="canFollow(doc.link)"
                   icon="mdi-eye-outline"
@@ -368,9 +380,13 @@ const amountOrDash = (value: number) => (Number(value) ? money(value) : "—");
 .applications td {
   font-size: 0.82rem;
 }
-.sep {
-  margin: 0 10px;
-  color: #94a3b8;
+.doc-line {
+  padding-left: 12px;
+  color: #475569;
+  font-size: 0.85rem;
+}
+.application-line {
+  padding-left: 18px;
 }
 .strong {
   font-weight: 700;

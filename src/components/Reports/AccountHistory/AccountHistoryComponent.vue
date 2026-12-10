@@ -16,6 +16,7 @@ import {
   linkRoute,
   money,
   periodText,
+  totalsSplit,
 } from "./accountHistory";
 import type { HistoryKind, HistoryLink, HistoryParty, HistoryPeriod, HistoryReport } from "./accountHistory";
 
@@ -98,6 +99,17 @@ async function generate() {
 
 // Embarques llegados / no llegados; cada parte pagina sus propias tablas.
 const sections = computed(() => (report.value ? historySections(report.value) : []));
+
+// Tarjetas de totales, cada una con su desglose llegados / no llegados.
+const cards = computed(() => {
+  const current = report.value;
+  if (!current) return [];
+  return [
+    { field: "charged" as const, icon: "mdi-file-document-outline", label: labels.value.charged, total: current.total_charged },
+    { field: "paid" as const, icon: "mdi-database-outline", label: labels.value.paid, total: current.total_paid },
+    { field: "balance" as const, icon: "mdi-scale-balance", label: labels.value.balance, total: current.balance },
+  ].map((card) => ({ ...card, split: totalsSplit(current, card.field) }));
+});
 
 const exportName = (extension: string) =>
   `${labels.value.title} - ${report.value?.party_name ?? ""}`.replace(/[\\/:*?"<>|]+/g, " ").trim() + `.${extension}`;
@@ -275,6 +287,8 @@ const exportExcel = () => downloadExcel(exportConfig("excel"), exportName("xlsx"
 
         <v-row class="my-2">
           <v-col
+            v-for="card in cards"
+            :key="card.field"
             cols="12"
             md="4"
           >
@@ -283,50 +297,19 @@ const exportExcel = () => downloadExcel(exportConfig("excel"), exportName("xlsx"
                 size="38"
                 color="blue-grey-darken-2"
               >
-                mdi-file-document-outline
+                {{ card.icon }}
               </v-icon>
-              <div>
-                <div>{{ labels.charged }}</div>
-                <div class="summary-value">
-                  USD {{ money(report.total_charged) }}
+              <div class="flex-grow-1">
+                <div>{{ card.label }}</div>
+                <div
+                  class="summary-value"
+                  :class="{ pending: card.field === 'balance' }"
+                >
+                  USD {{ money(card.total) }}
                 </div>
-              </div>
-            </div>
-          </v-col>
-          <v-col
-            cols="12"
-            md="4"
-          >
-            <div class="summary-card">
-              <v-icon
-                size="38"
-                color="blue-grey-darken-2"
-              >
-                mdi-database-outline
-              </v-icon>
-              <div>
-                <div>{{ labels.paid }}</div>
-                <div class="summary-value">
-                  USD {{ money(report.total_paid) }}
-                </div>
-              </div>
-            </div>
-          </v-col>
-          <v-col
-            cols="12"
-            md="4"
-          >
-            <div class="summary-card">
-              <v-icon
-                size="38"
-                color="blue-grey-darken-2"
-              >
-                mdi-scale-balance
-              </v-icon>
-              <div>
-                <div>{{ labels.balance }}</div>
-                <div class="summary-value pending">
-                  USD {{ money(report.balance) }}
+                <div class="summary-split">
+                  <div>Embarques llegados: <b>USD {{ money(card.split.arrived) }}</b></div>
+                  <div>Embarques no llegados: <b>USD {{ money(card.split.notArrived) }}</b></div>
                 </div>
               </div>
             </div>
@@ -414,6 +397,16 @@ const exportExcel = () => downloadExcel(exportConfig("excel"), exportName("xlsx"
   font-size: 1.4rem;
   font-weight: 800;
   color: #1e3a8a;
+}
+.summary-split {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #e2e8f0;
+  font-size: 0.82rem;
+  color: #475569;
+}
+.summary-split b {
+  color: #1e293b;
 }
 .pending {
   color: #b91c1c !important;

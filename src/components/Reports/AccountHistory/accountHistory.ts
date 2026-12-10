@@ -133,6 +133,18 @@ export const documentTotals = (documents: HistoryDocument[]) =>
     { amount: 0, applied: 0, pending: 0 },
   );
 
+// "2022MBL00601 - Factura: F005-1, F005-2 · Proforma: 41209" -> una línea por master y por tipo de documento.
+export const docLines = (code: string): string[] => {
+  const cut = code.indexOf(" - ");
+  return cut < 0 ? [code] : [code.slice(0, cut), ...code.slice(cut + 3).split(" · ")];
+};
+
+// Desglose de una tarjeta de totales: cuánto es de embarques llegados y cuánto de no llegados.
+export const totalsSplit = (report: HistoryReport, field: "charged" | "paid" | "balance") => {
+  const of = (arrived: boolean) => Number(report.sections?.find((section) => section.arrived === arrived)?.[field] ?? 0);
+  return { arrived: of(true), notArrived: of(false) };
+};
+
 // Parte el reporte en "Embarques llegados" y "Embarques no llegados"; una parte sin filas no se muestra.
 export const historySections = (report: HistoryReport): HistorySection[] =>
   (report.sections ?? [])

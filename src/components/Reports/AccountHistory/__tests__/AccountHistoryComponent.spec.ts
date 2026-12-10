@@ -103,7 +103,8 @@ test("generating paints the statement with the payment applied to each invoice",
   expect(text).toContain("Cliente: Comercial ABC S.A.C.");
   expect(text).toContain("Total Facturado");
   expect(text).toContain("USD 1,200.00");
-  expect(text).toContain("F001-101: 1,000.00");
+  expect(text).toContain("F001-101:");
+  expect(text).toContain("1,000.00");
   expect(text).toContain("Resumen por Factura");
   expect(text).toContain("Parcial");
   expect(text).toContain("Exportar PDF");
@@ -160,7 +161,7 @@ const manyCharges = (count: number): HistoryReport => ({
     kind: "CHARGE" as const,
     link: null,
     date: "2026-12-01",
-    concept: `Cargo ${index + 1}`,
+    concept: `Cargo ${index + 1} del mes`,
     detail: null,
     charge: 1,
     payment: 0,
@@ -176,15 +177,15 @@ test("the statement shows 10 movements per page by default and all of them with 
 
   await generateFor(view);
 
-  expect(view.text()).toContain("Cargo 10");
-  expect(view.text()).not.toContain("Cargo 11");
+  expect(view.text()).toContain("Cargo 10 del mes");
+  expect(view.text()).not.toContain("Cargo 11 del mes");
   expect(view.text()).toContain("1–10 de 23");
 
   const pager = view.findAllComponents({ name: "HistoryPager" })[0]!;
   pager.vm.$emit("update:size", -1);
   await flushPromises();
 
-  expect(view.text()).toContain("Cargo 23");
+  expect(view.text()).toContain("Cargo 23 del mes");
 });
 
 test("the eye of a payment opens it in Bancos", async () => {
@@ -224,11 +225,17 @@ test("the statement is split into arrived and not arrived shipments, each with i
 
   await generateFor(view);
 
+  const cards = view.findAll(".summary-card");
+  expect(cards[0]!.text()).toContain("Embarques llegados: USD 3,000.00");
+  expect(cards[0]!.text()).toContain("Embarques no llegados: USD 500.00");
+  expect(cards[2]!.text()).toContain("Embarques no llegados: USD 500.00");
+
   const parts = view.findAll(".history-section");
   expect(parts).toHaveLength(2);
   expect(parts[0]!.text()).toContain("Embarques llegados");
   expect(parts[0]!.text()).not.toContain("2026MBL01729");
   expect(parts[1]!.text()).toContain("Embarques no llegados");
-  expect(parts[1]!.text()).toContain("2026MBL01729 - Sin factura");
+  expect(parts[1]!.text()).toContain("2026MBL01729");
+  expect(parts[1]!.text()).toContain("Sin factura");
   expect(parts[1]!.text()).toContain("Saldo Pendiente: USD 500.00");
 });
