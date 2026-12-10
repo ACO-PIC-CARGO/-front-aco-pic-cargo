@@ -42,7 +42,6 @@ async function show(tipo: string | null) {
     <v-radio-group
       v-model="reportType"
       label="Tipo de reporte"
-      inline
       hide-details
       :disabled="loading"
       @update:model-value="show"
