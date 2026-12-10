@@ -10,7 +10,13 @@ import { useFilesStore } from "@/stores/files";
 import { usePricingStore } from "@/stores/pricing";
 import { abrirArchivo } from "@/composables/useVisorArchivo";
 import { archivoDe } from "@/composables/usePagoProveedorInstructivo";
-import { CODIGO_METODO_PAGO, CODIGOS_ALIBABA, CODIGOS_MADE_IN_CHINA } from "@/composables/useMetodosPagoProveedor";
+import {
+  CODIGO_METODO_PAGO,
+  CODIGOS_ALIBABA,
+  CODIGOS_MADE_IN_CHINA,
+  nombreMetodoPago,
+  useMetodosPagoProveedor,
+} from "@/composables/useMetodosPagoProveedor";
 import ComprobantePagoCliente from "@/components/comun/ComprobantePagoCliente.vue";
 import FormatFecha from "@/components/comun/FormatFecha.vue";
 import type { ArchivoComprobante } from "@/types/archivos";
@@ -107,6 +113,10 @@ function pagoDelInstructivo(id: number): Datos {
 }
 function prellenarPago(id: number) {
   const datos = pagoDelInstructivo(id);
+  if (!datos.metodoPagoCodigo && codigoMetodoAntiguo()) {
+    datos.metodoPagoCodigo = codigoMetodoAntiguo();
+    datos.metodoPagoNombre = nombresMetodo[codigoMetodoAntiguo()] ?? "";
+  }
   // lo único que no viene: el monto a transferir de este pago
   datos.monto = "";
   datos.montoCNY = "";
@@ -123,6 +133,30 @@ function prellenarPago(id: number) {
   confirmaBancos.value = false;
 }
 
+// Cotizaciones sin shippers guardados en el instructivo: el shipper es el de "Datos de la carga" (como en el instructivo).
+async function shipperDeDatosCarga(): Promise<Shipper[]> {
+  const id = Number(pricingStore.datosPrincipales.id_proveedor) || 0;
+  if (!id) return [];
+  if (!appStore.itemsProveedorRolShipper?.length) await appStore._getProveedorRolShipper();
+  const opcion = (appStore.itemsProveedorRolShipper as unknown as Shipper[]).find((o) => Number(o.id) === id);
+  return [{ id, namelong: opcion?.namelong || String(pricingStore.datosPrincipales.proveedor || "") || `Proveedor N° ${id}` }];
+}
+// Instructivos guardados antes del catálogo de métodos: 1 = Alibaba, 2 = Transferencia internacional, 3 = Otros.
+const METODO_ANTIGUO: Record<string, string> = {
+  1: CODIGO_METODO_PAGO.ALIBABA_TARJETA,
+  2: CODIGO_METODO_PAGO.TRANSFERENCIA_INTERNACIONAL,
+  3: CODIGO_METODO_PAGO.OTROS,
+};
+const codigoMetodoAntiguo = () => METODO_ANTIGUO[String(instructivo.value.metodoPagarProveedor ?? "")] ?? "";
+// nombre del método para los instructivos antiguos (solo guardaban el número)
+let nombresMetodo: Record<string, string> = {};
+async function nombrarMetodoPago() {
+  if (instructivo.value.metodoPagoCodigo || !codigoMetodoAntiguo() || Object.keys(nombresMetodo).length) return;
+  const catalogo = useMetodosPagoProveedor();
+  await catalogo.listar();
+  nombresMetodo = Object.fromEntries(catalogo.metodos.value.map((m) => [m.codigo, nombreMetodoPago(m)]));
+}
+
 async function iniciar() {
   cargando.value = true;
   paso.value = 1;
@@ -137,6 +171,8 @@ async function iniciar() {
       })
       .catch(() => ({ data: { estadoflag: false, data: [] as Shipper[] } }));
     shippers.value = data.estadoflag ? (data.data ?? []).filter((s) => s.id) : [];
+    if (!shippers.value.length) shippers.value = await shipperDeDatosCarga();
+    await nombrarMetodoPago();
     if (cargarBorrador()) return;
     cliente.value = copia(Object.fromEntries(CAMPOS_CLIENTE.map((c) => [c, instructivo.value[c] ?? null])));
     if (!cliente.value.monedaRecibido) cliente.value.monedaRecibido = "USD";
