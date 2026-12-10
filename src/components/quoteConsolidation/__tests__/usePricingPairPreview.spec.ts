@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import type { AduanaBlock, QuotePair } from "@/components/quoteConsolidation/quoteConsolidationApi";
+import { useEnterprisesStore } from "@/stores/enterprises";
 import { usePricingStore } from "@/stores/pricing";
 import { accepted, rejected, respond } from "@/stores/__tests__/catalogHttp";
 import type { DatosPrevisualizacion, OpcionVistaPrevia } from "@/types/cotizacion";
@@ -86,11 +87,19 @@ function storeHoldingTheAduanasQuote() {
   return pricing;
 }
 
-async function openPreview(tipo = "DETALLE") {
-  const pairPreview = usePricingPairPreview();
-  const pending = pairPreview.open(PRICING_ID, tipo);
+/** The Pricing store as Pricing's own quote screen leaves it. */
+async function storeHoldingThePricingQuote() {
+  const pricing = usePricingStore();
+  await pricing.getQuote({ id: PRICING_ID });
+  await Promise.all([pricing.getShipment(), pricing.getModality(), pricing.getIncoterms(), pricing.getMultiplicador(), pricing.getTipoCostos()]);
+  await useEnterprisesStore().obtenerImpuestoXEmpresa();
+  return pricing;
+}
+
+async function buildPreview(tipo = "DETALLE") {
+  const pending = usePricingPairPreview().build(PRICING_ID, tipo);
   await vi.advanceTimersByTimeAsync(1100);
-  return { pairPreview, result: await pending };
+  return pending;
 }
 
 beforeEach(() => {
@@ -108,7 +117,7 @@ afterEach(() => {
 test("the preview is the one of the paired Pricing quote, with the Aduanas quote added to its total", async () => {
   respond(pricingAnswers());
 
-  const { result } = await openPreview();
+  const result = await buildPreview();
 
   const preview = (result as { preview: DatosPrevisualizacion }).preview;
   const option = (preview.OpcionesSelecciondas as OpcionVistaPrevia[])[0]!;
@@ -116,22 +125,33 @@ test("the preview is the one of the paired Pricing quote, with the Aduanas quote
   expect(option).toMatchObject({ aduanaConsolidada: BLOCK, datosAduanas: [], total: currencyFormat(200 + 36 + 410) });
 });
 
-test("while the preview is open the Pricing store holds the Pricing quote, and closing gives it back the Aduanas one", async () => {
+test("the preview carries the Pricing quote's own number and cargo, and the store gets the Aduanas quote back at once", async () => {
   respond(pricingAnswers());
   const pricing = storeHoldingTheAduanasQuote();
 
-  const { pairPreview } = await openPreview();
-  expect([pricing.id, pricing.nro_quote]).toEqual([PRICING_ID, "14779"]);
-  pairPreview.close();
+  const preview = ((await buildPreview()) as { preview: DatosPrevisualizacion }).preview;
 
+  expect([preview.nro_quote, (preview.datosCarga as { nombre: string }).nombre, preview.esFCL]).toEqual(["14779", "CLIENTE ACME", false]);
   expect([pricing.quoteKind, pricing.id, pricing.datosPrincipales.nombre, pricing.quotePair]).toEqual(["ADUANA_QUOTE", 40, "ADUANAS DEMO", null]);
+});
+
+test("the Pricing quote open on its own screen is previewed as it stands, without reloading it", async () => {
+  respond(pricingAnswers());
+  const pricing = await storeHoldingThePricingQuote();
+  pricing.datosPrincipales = { ...pricing.datosPrincipales, nombre: "CLIENTE EDITADO" };
+  respond(pricingAnswers({ getQuoteId: new Error("the open quote must not be reloaded") }));
+
+  const result = await buildPreview();
+
+  expect((result as { preview: DatosPrevisualizacion }).preview.cliente).toBe("CLIENTE EDITADO");
+  expect(pricing.datosPrincipales.nombre).toBe("CLIENTE EDITADO");
 });
 
 test("a Pricing quote that cannot be read says why and leaves the Aduanas quote in the store", async () => {
   respond(pricingAnswers({ getQuoteId: rejected() }));
   const pricing = storeHoldingTheAduanasQuote();
 
-  const { result } = await openPreview();
+  const result = await buildPreview();
 
   expect(result).toEqual({ problem: QUOTE_NOT_FOUND_MESSAGE });
   expect([pricing.quoteKind, pricing.id, pricing.datosPrincipales.nombre]).toEqual(["ADUANA_QUOTE", 40, "ADUANAS DEMO"]);
@@ -141,7 +161,7 @@ test("a preview that cannot be built says what to do and leaves the Aduanas quot
   respond(pricingAnswers({ getModality: new Error("Network Error") }));
   const pricing = storeHoldingTheAduanasQuote();
 
-  const { result } = await openPreview();
+  const result = await buildPreview();
 
   expect(result).toEqual({ problem: PAIR_PREVIEW_FAILED });
   expect([pricing.quoteKind, pricing.id, pricing.datosPrincipales.nombre]).toEqual(["ADUANA_QUOTE", 40, "ADUANAS DEMO"]);

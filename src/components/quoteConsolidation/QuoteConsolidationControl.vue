@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from "vue";
 import Swal from "sweetalert2";
+import { usePermissions } from "@/composables/usePermissions";
 import type { Id } from "@/types/aduanaQuote";
 import { hasFailed, notifySuccess, rowsOf } from "@/utils/request";
-import QuoteConsolidationChip from "./QuoteConsolidationChip.vue";
+import QuotePairPreview from "./QuotePairPreview.vue";
 import {
   listConsolidationCandidates,
   type ConsolidationCandidate,
   type QuotePair,
   type QuoteSide,
 } from "./quoteConsolidationApi";
-import { consolidationActions, isDraftCandidate, useQuoteConsolidation } from "./useQuoteConsolidation";
+import { consolidationActions, isDraftCandidate, otherQuoteOf, useQuoteConsolidation } from "./useQuoteConsolidation";
 
 const props = defineProps<{ side: QuoteSide; quoteId: Id; sent: boolean; canChange: boolean }>();
 const emit = defineEmits<{ changed: [pair: QuotePair | null] }>();
@@ -18,14 +19,18 @@ const emit = defineEmits<{ changed: [pair: QuotePair | null] }>();
 const OTHER_TEAM = { pricing: "Aduanas", aduana: "Pricing" } as const;
 
 const { pair, load, consolidate, undo } = useQuoteConsolidation(props.side, () => props.quoteId);
+const { canOpen } = usePermissions();
 const ready = shallowRef(false);
 const dialogOpen = shallowRef(false);
 const candidates = shallowRef<ConsolidationCandidate[]>([]);
 const loadingCandidates = shallowRef(false);
 const consolidating = shallowRef(false);
 const notice = shallowRef<{ type: "info" | "warning" | "error"; text: string } | null>(null);
+const previewShown = shallowRef(false);
 
 const actions = computed(() => consolidationActions(pair.value, { sent: props.sent, canChange: props.canChange }));
+const other = computed(() => (pair.value ? otherQuoteOf(props.side, pair.value) : null));
+const otherLink = computed(() => (other.value && canOpen(other.value.list) ? other.value.to : undefined));
 
 async function loadCandidates() {
   loadingCandidates.value = true;
@@ -74,7 +79,10 @@ async function confirmUndo() {
   void load();
 }
 
-watch(pair, (current) => emit("changed", current));
+watch(pair, (current, previous) => {
+  if (current?.pricing_quote_id !== previous?.pricing_quote_id) previewShown.value = false;
+  emit("changed", current);
+});
 watch(
   () => props.quoteId,
   async () => {
@@ -86,37 +94,79 @@ watch(
 </script>
 
 <template>
-  <span
+  <div
     v-if="ready"
-    class="d-inline-flex align-center ga-2"
+    class="flex-grow-1"
   >
-    <QuoteConsolidationChip
-      v-if="pair"
-      :side="side"
-      :pair="pair"
-    />
-    <v-btn
-      v-if="actions.canUndo"
-      class="text-none"
-      size="small"
-      variant="text"
-      color="error"
-      prepend-icon="mdi-link-variant-off"
-      @click="confirmUndo"
+    <v-sheet
+      v-if="pair && other"
+      class="pa-3"
+      color="indigo-lighten-5"
+      border
+      rounded
     >
-      Deshacer unificación
-    </v-btn>
-    <v-btn
-      v-if="actions.canConsolidate"
-      class="text-none"
-      size="small"
-      variant="tonal"
-      color="indigo"
-      prepend-icon="mdi-link-variant-plus"
-      @click="openCandidates"
+      <div class="d-flex align-center flex-wrap ga-2">
+        <v-icon
+          icon="mdi-link-variant"
+          color="indigo"
+        />
+        <span class="text-title-medium">
+          Unificada con la cotización de {{ other.team }} <strong>{{ other.code }}</strong>
+        </span>
+        <v-spacer />
+        <v-btn
+          color="#3363A2"
+          size="small"
+          :prepend-icon="previewShown ? 'mdi-eye-off' : 'mdi-eye'"
+          @click="previewShown = !previewShown"
+        >
+          {{ previewShown ? "OCULTAR PREVIEW" : "PREVIEW COTIZACIÓN" }}
+        </v-btn>
+        <v-btn
+          v-if="otherLink"
+          class="text-none"
+          size="small"
+          variant="text"
+          color="indigo"
+          prepend-icon="mdi-open-in-new"
+          :to="otherLink"
+          target="_blank"
+        >
+          Ver cotización {{ other.code }}
+        </v-btn>
+        <v-btn
+          v-if="actions.canUndo"
+          class="text-none"
+          size="small"
+          variant="text"
+          color="error"
+          prepend-icon="mdi-link-variant-off"
+          @click="confirmUndo"
+        >
+          Deshacer unificación
+        </v-btn>
+      </div>
+      <QuotePairPreview
+        v-if="previewShown"
+        class="mt-3"
+        :pricing-quote-id="pair.pricing_quote_id"
+      />
+    </v-sheet>
+    <div
+      v-else-if="actions.canConsolidate"
+      class="d-flex justify-end"
     >
-      Unificar
-    </v-btn>
+      <v-btn
+        class="text-none"
+        size="small"
+        variant="tonal"
+        color="indigo"
+        prepend-icon="mdi-link-variant-plus"
+        @click="openCandidates"
+      >
+        Unificar
+      </v-btn>
+    </div>
     <v-dialog
       v-model="dialogOpen"
       max-width="520"
@@ -176,5 +226,5 @@ watch(
         </v-card-actions>
       </v-card>
     </v-dialog>
-  </span>
+  </div>
 </template>

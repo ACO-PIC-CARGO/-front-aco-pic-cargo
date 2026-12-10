@@ -7,6 +7,7 @@ import { usePricingStore } from "@/stores/pricing";
 import { blockLineDetail } from "@/components/quoteConsolidation/quoteConsolidationBlock";
 import type {
   DatosPrevisualizacion,
+  DatosPrincipales,
   LineaReporte,
   OpcionVistaPrevia,
   Servicio,
@@ -20,11 +21,15 @@ interface DatosCotizacionVistaPrevia extends VistaPreviaCotizacion {
   business_name?: string;
   code?: string;
   contenedor?: { name?: string; valor?: number | string }[];
+  /** A preview built away from Pricing's screen brings its own quote; otherwise it is the one in the store. */
+  datosCarga?: DatosPrincipales;
   document?: string;
   esAduana?: boolean;
+  esFCL?: boolean;
   fechafin?: string | null;
   monto?: number | string | null;
   nameEmpresa?: string;
+  nro_quote?: string;
   phone?: string;
   telefono?: string;
   telefonoCliente?: string;
@@ -47,9 +52,10 @@ const quote = computed(
   () => props.data as unknown as DatosCotizacionVistaPrevia | null,
 );
 const datosCarga = computed(() =>
-  quote.value?.esAduana
+  quote.value?.datosCarga ??
+  (quote.value?.esAduana
     ? aduanaStore.datosPrincipales
-    : pricingStore.datosPrincipales,
+    : pricingStore.datosPrincipales),
 );
 const option = computed<OpcionVistaPrevia | null>(
   () => quote.value?.OpcionesSelecciondas?.[props.index - 1] ?? null,
@@ -64,7 +70,7 @@ const quoteNumber = computed(() => {
   if (quote.value?.esAduana) {
     return aduanaStore.nro_quote || quote.value.code || "#####";
   }
-  return pricingStore.nro_quote || aduanaStore.nro_quote || quote.value?.code || "#####";
+  return quote.value?.nro_quote || pricingStore.nro_quote || aduanaStore.nro_quote || quote.value?.code || "#####";
 });
 const validityDate = computed(
   () => option.value?.date_end || quote.value?.fechafin || "",
@@ -94,6 +100,7 @@ const volumeDisplay = computed(() =>
   withUnit(quote.value?.volumen ?? datosCarga.value.volumen, "m³") || "—",
 );
 const isFCL = computed(() => {
+  if (quote.value?.esFCL !== undefined) return quote.value.esFCL;
   const tipoCarga = datosCarga.value.idtipocarga;
   const id = typeof tipoCarga === "object" && tipoCarga !== null
     ? tipoCarga.id

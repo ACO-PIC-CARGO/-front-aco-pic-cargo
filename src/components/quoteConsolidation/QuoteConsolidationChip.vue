@@ -2,25 +2,12 @@
 import { computed } from "vue";
 import { usePermissions } from "@/composables/usePermissions";
 import type { QuotePair, QuoteSide } from "./quoteConsolidationApi";
+import { otherQuoteOf } from "./useQuoteConsolidation";
 
 const props = defineProps<{ side: QuoteSide; pair: QuotePair; compact?: boolean }>();
 const { canOpen } = usePermissions();
 
-const other = computed(() =>
-  props.side === "pricing"
-    ? {
-        team: "Aduanas",
-        code: props.pair.aduana_code,
-        list: "aduanaQuoteList",
-        to: { name: "aduanaQuoteView", params: { quoteId: props.pair.aduana_quote_id } },
-      }
-    : {
-        team: "Pricing",
-        code: props.pair.pricing_code,
-        list: "lstQuote",
-        to: { name: "verQuote", params: { id: props.pair.pricing_quote_id } },
-      },
-);
+const other = computed(() => otherQuoteOf(props.side, props.pair));
 const link = computed(() => (canOpen(other.value.list) ? other.value.to : undefined));
 const fullLabel = computed(() => `Unificada con ${other.value.team} ${other.value.code}`);
 </script>

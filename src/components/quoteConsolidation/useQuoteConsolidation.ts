@@ -31,6 +31,22 @@ export const consolidationActions = (pair: QuotePair | null, access: { sent: boo
 
 export const isDraftCandidate = (candidate: ConsolidationCandidate) => candidate.is_complete === false;
 
+/** The other quote of the pair, as seen from `side`: its team, code, list screen and route. */
+export const otherQuoteOf = (side: QuoteSide, pair: QuotePair) =>
+  side === "pricing"
+    ? {
+        team: "Aduanas",
+        code: pair.aduana_code,
+        list: "aduanaQuoteList",
+        to: { name: "aduanaQuoteView", params: { quoteId: pair.aduana_quote_id } },
+      }
+    : {
+        team: "Pricing",
+        code: pair.pricing_code,
+        list: "lstQuote",
+        to: { name: "verQuote", params: { id: pair.pricing_quote_id } },
+      };
+
 export function useQuoteConsolidation(side: QuoteSide, quoteId: () => Id) {
   const pair = shallowRef<QuotePair | null>(null);
   const loading = shallowRef(false);
