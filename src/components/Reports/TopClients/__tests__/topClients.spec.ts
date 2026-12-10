@@ -33,8 +33,8 @@ describe("Top clientes", () => {
   });
 
   it("formats money, ranges and months as the mockup", () => {
-    expect(usd(56160.4)).toBe("US$ 56,160");
-    expect(usd(-31980.56)).toBe("-US$ 31,981");
+    expect(usd(56160.4)).toBe("US$ 56,160.40");
+    expect(usd(-31980.56)).toBe("-US$ 31,980.56");
     expect(rangeText(1, 50, 3842)).toBe("Mostrando 1 – 50 de 3,842 clientes");
     expect(rangeText(77, 50, 3842)).toBe("Mostrando 3,801 – 3,842 de 3,842 clientes");
     expect(monthYear("2025-12-03")).toBe("Dic / 2025");

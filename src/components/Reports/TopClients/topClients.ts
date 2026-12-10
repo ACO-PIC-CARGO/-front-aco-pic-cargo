@@ -71,7 +71,7 @@ export const totalsOf = (rows: RankedClient[]) =>
   );
 
 export const usd = (value: number): string =>
-  `${value < 0 ? "-" : ""}US$ ${Math.abs(value).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+  `${value < 0 ? "-" : ""}US$ ${Math.abs(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export const count = (value: number): string => value.toLocaleString("en-US");
 

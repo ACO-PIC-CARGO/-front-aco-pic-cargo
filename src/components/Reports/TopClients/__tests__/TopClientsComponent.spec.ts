@@ -52,7 +52,7 @@ test("asks the ranking for the last three years and lists it by shipments", asyn
 
   expect(httpMock.mock.calls[0]![0].params).toEqual({ years: `${year - 2},${year - 1},${year}` });
   expect(clientsInOrder()).toEqual(["COMERCIAL LIZET", "NOVA SAC"]);
-  expect(wrapper!.text()).toContain("US$ 8,000");
+  expect(wrapper!.text()).toContain("US$ 8,000.00");
   expect(wrapper!.text()).toContain("Mostrando 1 – 2 de 2 clientes");
   expect(errorHandler).not.toHaveBeenCalled();
 });
