@@ -6,7 +6,6 @@ import { createPinia, setActivePinia } from "pinia";
 import NotasComponent from "@/components/folderPricing/NotasComponent.vue";
 import VerNotasComponent from "@/components/folderPricing/VerComponent/NotasComponent.vue";
 import InstructivoComponent from "@/components/folderPricing/VerComponent/InstructivoComponent.vue";
-import UnificarCotizacion from "@/components/folderPricing/VerComponent/UnificarCotizacion.vue";
 import { usePricingStore } from "@/stores/pricing";
 
 const route = vi.hoisted(() => ({ name: "verQuote", params: { id: "77" } }));
@@ -65,7 +64,6 @@ describe.each([
   ["Enviar a operaciones", InstructivoComponent, "ENVIAR A OPERACIONES / TRÁFICO", "MODIFICAR", false],
   ["Ver instructivo", InstructivoComponent, "VER INSTRUCTIVO", "MODIFICAR", true],
   ["Agregar nota especial", InstructivoComponent, "AGREGAR NOTA", "MODIFICAR", false],
-  ["Unificar", UnificarCotizacion, "UNIFICAR COTIZACIÓN ASOCIADA A: UNIFICAR", "MODIFICAR", false],
 ] as const)("%s on the quote", (_name, screen, control, action, approved) => {
   beforeEach(() => {
     route.name = "verQuote";

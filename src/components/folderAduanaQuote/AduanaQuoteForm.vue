@@ -11,6 +11,7 @@ import { askAdminCredentials } from "@/utils/adminCredentials";
 import { returnToQuoteList } from "@/utils/quoteScreen";
 import { hasFailed, notifySuccess, rowsOf } from "@/utils/request";
 import QuoteSaveChoiceDialog from "@/components/folderPricing/PricingRequest/QuoteSaveChoiceDialog.vue";
+import QuoteConsolidationChip from "@/components/quoteConsolidation/QuoteConsolidationChip.vue";
 import QuoteConsolidationControl from "@/components/quoteConsolidation/QuoteConsolidationControl.vue";
 import { getQuotePair, type QuotePair } from "@/components/quoteConsolidation/quoteConsolidationApi";
 import AduanaPricingRequestButton from "./AduanaPricingRequestButton.vue";
@@ -27,7 +28,7 @@ import { completeProblem, valuesProblem } from "./aduanaQuoteRules";
 /** Without a quote the form creates one; with it, it edits the saved quote, or only shows it when read-only. */
 const props = defineProps<{ quoteId?: string; readonly?: boolean }>();
 
-const STEP = { data: 1, costs: 2, comparison: 3, notes: 4, instructivo: 5 };
+const STEP = { data: 1, costs: 2, comparison: 3, notes: 4, instructivo: 5, unify: 6 };
 const ROUTE_DEBOUNCE_MS = 400;
 const READONLY = { readonly: true };
 const READONLY_FIELDS = {
@@ -207,6 +208,13 @@ onMounted(async () => {
       defer
       to="#quote-bar-slot"
     >
+      <QuoteConsolidationChip
+        v-if="quotePair"
+        side="aduana"
+        :pair="quotePair"
+        class="mx-2"
+        bar
+      />
       <span class="quote-profit">Profit / Ganancia {{ dollars(store.currentTotals?.profit ?? 0) }}</span>
       <v-spacer />
       <AduanaPricingRequestButton
@@ -240,18 +248,6 @@ onMounted(async () => {
       v-model="step"
       class="pt-0"
     >
-      <div
-        v-if="store.saved"
-        class="d-flex justify-end px-3 pt-2"
-      >
-        <QuoteConsolidationControl
-          side="aduana"
-          :quote-id="store.saved.id"
-          :sent="Boolean(store.saved.approved_at)"
-          :can-change="canEdit"
-          @changed="(pair) => (quotePair = pair)"
-        />
-      </div>
       <v-stepper-header>
         <v-stepper-item
           title="Datos de la Carga"
@@ -286,6 +282,15 @@ onMounted(async () => {
             title="Instructivo"
             :value="STEP.instructivo"
             :complete="Boolean(store.saved?.approved_at)"
+            editable
+          />
+        </template>
+        <template v-if="store.saved">
+          <v-divider />
+          <v-stepper-item
+            title="Unificar Cotización"
+            :value="STEP.unify"
+            :complete="Boolean(quotePair)"
             editable
           />
         </template>
@@ -326,6 +331,20 @@ onMounted(async () => {
             <AduanaQuoteInstructivoStep
               v-if="step === STEP.instructivo"
               :consolidated-with="quotePair?.pricing_code ?? null"
+            />
+          </v-stepper-window-item>
+          <!-- Eager: the notes and instructivo steps need the pair before this step is opened. -->
+          <v-stepper-window-item
+            v-if="store.saved"
+            :value="STEP.unify"
+            eager
+          >
+            <QuoteConsolidationControl
+              side="aduana"
+              :quote-id="store.saved.id"
+              :sent="Boolean(store.saved.approved_at)"
+              :can-change="canEdit"
+              @changed="(pair) => (quotePair = pair)"
             />
           </v-stepper-window-item>
         </v-stepper-window>

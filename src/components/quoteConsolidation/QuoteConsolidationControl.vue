@@ -5,12 +5,7 @@ import { usePermissions } from "@/composables/usePermissions";
 import type { Id } from "@/types/aduanaQuote";
 import { hasFailed, notifySuccess, rowsOf } from "@/utils/request";
 import QuotePairPreview from "./QuotePairPreview.vue";
-import {
-  listConsolidationCandidates,
-  type ConsolidationCandidate,
-  type QuotePair,
-  type QuoteSide,
-} from "./quoteConsolidationApi";
+import { listConsolidationCandidates, type ConsolidationCandidate, type QuotePair, type QuoteSide } from "./quoteConsolidationApi";
 import { consolidationActions, isDraftCandidate, otherQuoteOf, useQuoteConsolidation } from "./useQuoteConsolidation";
 
 const props = defineProps<{ side: QuoteSide; quoteId: Id; sent: boolean; canChange: boolean }>();
@@ -21,8 +16,8 @@ const OTHER_TEAM = { pricing: "Aduanas", aduana: "Pricing" } as const;
 const { pair, load, consolidate, undo } = useQuoteConsolidation(props.side, () => props.quoteId);
 const { canOpen } = usePermissions();
 const ready = shallowRef(false);
-const dialogOpen = shallowRef(false);
 const candidates = shallowRef<ConsolidationCandidate[]>([]);
+const chosenId = shallowRef<Id | null>(null);
 const loadingCandidates = shallowRef(false);
 const consolidating = shallowRef(false);
 const notice = shallowRef<{ type: "info" | "warning" | "error"; text: string } | null>(null);
@@ -31,32 +26,35 @@ const previewShown = shallowRef(false);
 const actions = computed(() => consolidationActions(pair.value, { sent: props.sent, canChange: props.canChange }));
 const other = computed(() => (pair.value ? otherQuoteOf(props.side, pair.value) : null));
 const otherLink = computed(() => (other.value && canOpen(other.value.list) ? other.value.to : undefined));
+const whyNot = computed(() => {
+  if (pair.value || actions.value.canConsolidate) return "";
+  return props.sent
+    ? "Esta cotización ya se envió a Operaciones o Tráfico, así que ya no se puede unificar."
+    : `Esta cotización no está unificada con ninguna de ${OTHER_TEAM[props.side]}.`;
+});
+const candidateProps = (candidate: ConsolidationCandidate) => ({
+  subtitle: `${candidate.created_on} · ${candidate.status}${isDraftCandidate(candidate) ? " · Borrador" : ""}`,
+});
 
 async function loadCandidates() {
   loadingCandidates.value = true;
   const answer = await listConsolidationCandidates(props.side, props.quoteId);
   loadingCandidates.value = false;
   candidates.value = rowsOf(answer);
-  if (!candidates.value.length) notice.value = { type: hasFailed(answer) ? "error" : "info", text: answer.mensaje };
+  chosenId.value = null;
+  notice.value = candidates.value.length ? null : { type: hasFailed(answer) ? "error" : "info", text: answer.mensaje };
 }
 
-function openCandidates() {
-  notice.value = null;
-  dialogOpen.value = true;
-  void loadCandidates();
-}
-
-async function choose(candidate: ConsolidationCandidate) {
+async function consolidateChosen() {
+  if (chosenId.value === null) return;
   consolidating.value = true;
-  const outcome = await consolidate(candidate.id);
+  const outcome = await consolidate(chosenId.value);
   consolidating.value = false;
   if (outcome.ok) {
-    dialogOpen.value = false;
     notifySuccess(outcome.message);
     return;
   }
-  notice.value = { type: "warning", text: outcome.message };
-  void loadCandidates();
+  void loadCandidates().then(() => (notice.value = { type: "warning", text: outcome.message }));
 }
 
 async function confirmUndo() {
@@ -84,6 +82,12 @@ watch(pair, (current, previous) => {
   emit("changed", current);
 });
 watch(
+  () => ready.value && actions.value.canConsolidate,
+  (offered) => {
+    if (offered) void loadCandidates();
+  },
+);
+watch(
   () => props.quoteId,
   async () => {
     await load();
@@ -94,17 +98,11 @@ watch(
 </script>
 
 <template>
-  <div
+  <v-container
     v-if="ready"
-    class="flex-grow-1"
+    fluid
   >
-    <v-sheet
-      v-if="pair && other"
-      class="pa-3"
-      color="indigo-lighten-5"
-      border
-      rounded
-    >
+    <template v-if="pair && other">
       <div class="d-flex align-center flex-wrap ga-2">
         <v-icon
           icon="mdi-link-variant"
@@ -113,10 +111,10 @@ watch(
         <span class="text-title-medium">
           Unificada con la cotización de {{ other.team }} <strong>{{ other.code }}</strong>
         </span>
-        <v-spacer />
+      </div>
+      <div class="d-flex align-center flex-wrap ga-2 mt-3">
         <v-btn
           color="#3363A2"
-          size="small"
           :prepend-icon="previewShown ? 'mdi-eye-off' : 'mdi-eye'"
           @click="previewShown = !previewShown"
         >
@@ -125,7 +123,6 @@ watch(
         <v-btn
           v-if="otherLink"
           class="text-none"
-          size="small"
           variant="text"
           color="indigo"
           prepend-icon="mdi-open-in-new"
@@ -137,7 +134,6 @@ watch(
         <v-btn
           v-if="actions.canUndo"
           class="text-none"
-          size="small"
           variant="text"
           color="error"
           prepend-icon="mdi-link-variant-off"
@@ -148,83 +144,68 @@ watch(
       </div>
       <QuotePairPreview
         v-if="previewShown"
-        class="mt-3"
+        class="mt-4"
         :pricing-quote-id="pair.pricing_quote_id"
       />
-    </v-sheet>
-    <div
-      v-else-if="actions.canConsolidate"
-      class="d-flex justify-end"
-    >
-      <v-btn
-        class="text-none"
-        size="small"
-        variant="tonal"
-        color="indigo"
-        prepend-icon="mdi-link-variant-plus"
-        @click="openCandidates"
+    </template>
+
+    <template v-else-if="actions.canConsolidate">
+      <p class="mb-2">
+        Unificar con una cotización de {{ OTHER_TEAM[side] }}
+      </p>
+      <p class="text-medium-emphasis text-body-small mb-3">
+        Elige una del mismo cliente, sentido y tipo de embarque. Solo puede unificarse con una.
+      </p>
+      <div
+        v-if="candidates.length || loadingCandidates"
+        class="d-flex align-center flex-wrap ga-3"
       >
-        Unificar
-      </v-btn>
-    </div>
-    <v-dialog
-      v-model="dialogOpen"
-      max-width="520"
+        <v-select
+          v-model="chosenId"
+          class="candidate-select"
+          density="compact"
+          variant="outlined"
+          :label="`Cotización de ${OTHER_TEAM[side]}`"
+          :items="candidates"
+          item-title="code"
+          item-value="id"
+          :item-props="candidateProps"
+          :loading="loadingCandidates"
+          :readonly="false"
+          hide-details
+          clearable
+        />
+        <v-btn
+          color="success"
+          :loading="consolidating"
+          :disabled="chosenId === null"
+          @click="consolidateChosen"
+        >
+          Unificar
+        </v-btn>
+      </div>
+      <v-alert
+        v-if="notice"
+        :type="notice.type"
+        variant="tonal"
+        density="compact"
+        class="mt-3"
+      >
+        {{ notice.text }}
+      </v-alert>
+    </template>
+
+    <p
+      v-else
+      class="text-medium-emphasis"
     >
-      <v-card>
-        <v-card-title>Unificar con una cotización de {{ OTHER_TEAM[side] }}</v-card-title>
-        <v-card-text>
-          <p class="text-medium-emphasis mb-2">
-            Elige una cotización del mismo cliente, sentido y tipo de embarque. Solo puede unificarse con una.
-          </p>
-          <v-progress-linear
-            v-if="loadingCandidates"
-            indeterminate
-          />
-          <v-list
-            v-else-if="candidates.length"
-            density="compact"
-            lines="two"
-          >
-            <v-list-item
-              v-for="candidate in candidates"
-              :key="candidate.id"
-              :title="candidate.code"
-              :subtitle="`${candidate.created_on} · ${candidate.status}`"
-              :disabled="consolidating"
-              @click="choose(candidate)"
-            >
-              <template #append>
-                <v-chip
-                  v-if="isDraftCandidate(candidate)"
-                  size="x-small"
-                  variant="tonal"
-                >
-                  Borrador
-                </v-chip>
-              </template>
-            </v-list-item>
-          </v-list>
-          <v-alert
-            v-if="notice"
-            :type="notice.type"
-            variant="tonal"
-            density="compact"
-            class="mt-3"
-          >
-            {{ notice.text }}
-          </v-alert>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn
-            variant="text"
-            @click="dialogOpen = false"
-          >
-            Cancelar
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-  </div>
+      {{ whyNot }}
+    </p>
+  </v-container>
 </template>
+
+<style scoped>
+.candidate-select {
+  max-width: 320px;
+}
+</style>

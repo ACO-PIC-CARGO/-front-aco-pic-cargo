@@ -5,10 +5,10 @@ import { useAppStore } from "@/stores/app";
 import { useMasterusuariosStore } from "@/stores/masterusuarios";
 import { useEnterprisesStore } from "@/stores/enterprises";
 import { usePricingStore } from "@/stores/pricing";
-import { useAduanaStore } from "@/stores/aduana";
 import Swal from "sweetalert2";
 import { returnToQuoteList } from "@/utils/quoteScreen";
 import { usePermissions } from "@/composables/usePermissions";
+import QuoteConsolidationChip from "@/components/quoteConsolidation/QuoteConsolidationChip.vue";
 import QuoteConsolidationControl from "@/components/quoteConsolidation/QuoteConsolidationControl.vue";
 
 const DatosPrincipales = defineAsyncComponent(
@@ -49,10 +49,6 @@ const Comparativa = defineAsyncComponent(
   () =>
     import("@/components/folderPricing/VerComponent/ComparativaComponent.vue"),
 );
-const UnificarCotizacion = defineAsyncComponent(
-  () =>
-    import("@/components/folderPricing/VerComponent/UnificarCotizacion.vue"),
-);
 import BottomBarsSpacer from "@/components/folderPricing/BottomBarsSpacer.vue";
 import ImportantNoteField from "@/components/folderPricing/InternalCommunication/ImportantNoteField.vue";
 const InternalCommunicationBar = defineAsyncComponent(
@@ -64,7 +60,6 @@ const QuoteClientHistoryPanel = defineAsyncComponent(
 
 const route = useRoute();
 const appStore = useAppStore();
-const aduanaStore = useAduanaStore();
 const pricingStore = usePricingStore();
 const enterprisesStore = useEnterprisesStore();
 const masterusuariosStore = useMasterusuariosStore();
@@ -121,7 +116,6 @@ onMounted(async () => {
     pricingStore.getTipoCostos(),
     masterusuariosStore.cargarMasterDetallePercepcionAduana(),
     enterprisesStore.obtenerImpuestoXEmpresa(),
-    aduanaStore.getAduanaUnificar(route.params.id as string),
     pricingStore.getInstructivoId({ id: route.params.id as string }),
   ];
 
@@ -182,16 +176,19 @@ onMounted(async () => {
     class="pa-0"
     v-if="verFlag"
   >
+    <Teleport
+      defer
+      to="#quote-bar-slot"
+    >
+      <QuoteConsolidationChip
+        v-if="pricingStore.quotePair"
+        side="pricing"
+        :pair="pricingStore.quotePair"
+        class="mx-2"
+        bar
+      />
+    </Teleport>
     <v-card elevation="5">
-      <div class="d-flex justify-end px-3 pt-2">
-        <QuoteConsolidationControl
-          side="pricing"
-          :quote-id="String(route.params.id)"
-          :sent="Boolean(pricingStore.aprobadoflag)"
-          :can-change="canConsolidate"
-          @changed="(pair) => (pricingStore.quotePair = pair)"
-        />
-      </div>
       <v-stepper
         v-model="pricingStore.e1"
         non-linear
@@ -304,7 +301,13 @@ onMounted(async () => {
             :value="6"
             eager
           >
-            <UnificarCotizacion />
+            <QuoteConsolidationControl
+              side="pricing"
+              :quote-id="String(route.params.id)"
+              :sent="Boolean(pricingStore.aprobadoflag)"
+              :can-change="canConsolidate"
+              @changed="(pair) => (pricingStore.quotePair = pair)"
+            />
           </v-stepper-window-item>
         </v-stepper-window>
       </v-stepper>

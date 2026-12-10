@@ -31,8 +31,7 @@ import {
   PERMISOS_AUTORIZA,
 } from "@/utils/adminCredentials";
 import { returnToQuoteList } from "@/utils/quoteScreen";
-import { usePermissions } from "@/composables/usePermissions";
-import QuoteConsolidationControl from "@/components/quoteConsolidation/QuoteConsolidationControl.vue";
+import QuoteConsolidationChip from "@/components/quoteConsolidation/QuoteConsolidationChip.vue";
 import type { OpcionCosto, TipoCarga } from "@/types/cotizacion";
 
 import ImportantNoteField from "@/components/folderPricing/InternalCommunication/ImportantNoteField.vue";
@@ -53,8 +52,6 @@ const emit = defineEmits<{ loaded: [] }>();
 
 const route = useRoute();
 const quoteId = computed(() => props.quoteId ?? (Number(route.params.id) || null));
-const { can } = usePermissions();
-const canConsolidate = can("lstQuote", "MODIFICAR") || can("lstQuote", "NUEVO") || can("newQuote", "NUEVO");
 const appStore = useAppStore();
 const pricingStore = usePricingStore();
 const calculadorasStore = useCalculadorasStore();
@@ -571,18 +568,18 @@ function irANotas() {
 
 <template>
   <v-container fluid class="pt-0 px-0" v-if="mostrar">
-    <div
-      v-if="quoteId"
-      class="d-flex justify-end px-3 pb-2"
+    <Teleport
+      defer
+      to="#quote-bar-slot"
     >
-      <QuoteConsolidationControl
+      <QuoteConsolidationChip
+        v-if="pricingStore.quotePair"
         side="pricing"
-        :quote-id="quoteId"
-        :sent="Boolean(pricingStore.aprobadoflag)"
-        :can-change="canConsolidate"
-        @changed="(pair) => (pricingStore.quotePair = pair)"
+        :pair="pricingStore.quotePair"
+        class="mx-2"
+        bar
       />
-    </div>
+    </Teleport>
     <v-stepper v-model="step" class="pt-0">
       <v-stepper-header>
         <v-stepper-item

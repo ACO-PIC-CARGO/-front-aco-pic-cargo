@@ -123,14 +123,6 @@ describe("Ver", () => {
     expect(pricing.GuardaCostosFinalesQuote).not.toHaveBeenCalled();
   });
 
-  test("asks once for the customs quotes it can be unified with", async () => {
-    answerWith({ getQuoteId: accepted([QUOTE]) });
-
-    await openScreen(VerPricing);
-
-    expect(requestsTo("obtener_aduana_unificar")).toHaveLength(1);
-  });
-
   test("starts on the first option even if another quote was left on a later one", async () => {
     answerWith({ getQuoteId: accepted([QUOTE]) });
 
