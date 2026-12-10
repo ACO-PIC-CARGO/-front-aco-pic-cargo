@@ -2,7 +2,8 @@
 import { computed, nextTick, shallowRef, useTemplateRef } from "vue";
 import { storeToRefs } from "pinia";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
-import type { NoteKind } from "@/types/aduanaQuote";
+import type { Id, NoteKind } from "@/types/aduanaQuote";
+import AduanaQuotePairPreview from "./AduanaQuotePairPreview.vue";
 import AduanaQuotePreview from "./AduanaQuotePreview.vue";
 import { required } from "./aduanaQuoteFieldRules";
 
@@ -11,6 +12,9 @@ const SECTIONS: { kind: NoteKind; title: string }[] = [
   { kind: "INCLUDES", title: "Se incluye" },
   { kind: "EXCLUDES", title: "No Se Incluye" },
 ];
+
+/** The Pricing quote this one is unified with: the preview is then Pricing's, as the client gets both together. */
+const { pricingQuoteId = null } = defineProps<{ pricingQuoteId?: Id | null }>();
 
 const store = useAduanaQuoteStore();
 const { readonly, notes, notesTouched, notesOutdated } = storeToRefs(store);
@@ -182,7 +186,15 @@ async function add() {
         PREVIEW COTIZACIÓN
       </v-btn>
     </div>
-    <AduanaQuotePreview v-model="previewing" />
+    <AduanaQuotePairPreview
+      v-if="pricingQuoteId"
+      v-model="previewing"
+      :pricing-quote-id="pricingQuoteId"
+    />
+    <AduanaQuotePreview
+      v-else
+      v-model="previewing"
+    />
 
     <v-dialog
       v-model="adding"

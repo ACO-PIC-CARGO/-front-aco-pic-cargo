@@ -317,7 +317,7 @@ onMounted(async () => {
             />
           </v-stepper-window-item>
           <v-stepper-window-item :value="STEP.notes">
-            <AduanaQuoteNotesStep />
+            <AduanaQuoteNotesStep :pricing-quote-id="quotePair?.pricing_quote_id ?? null" />
           </v-stepper-window-item>
           <v-stepper-window-item
             v-if="instructivoShown"
