@@ -1903,6 +1903,9 @@ function clientesDeSolicitud(item: EgresoProveedor) {
     : houses.map((h) => h.consigner as string);
   return [...new Set(clientes.filter(Boolean))].join(", ");
 }
+// Conceptos que entran en la solicitud de pago: los aún no pagados
+const conceptosPendientes = (item: EgresoProveedor) =>
+  item.detalle.filter((d) => !d.pagado);
 // Los datos del PDF salen del formulario de Enviar a Administración (tipo de pago por código, no por id)
 function datosPdfPago(item: EgresoProveedor, number: number | null) {
   const f = solicitudPagoForm.value;
@@ -1911,8 +1914,9 @@ function datosPdfPago(item: EgresoProveedor, number: number | null) {
   const cuenta = (
     appStore.itemsDataAccountsNumberList as CuentaBancariaProveedor[]
   ).find((c) => c.id === f.id_cuenta);
+  const pendientes = conceptosPendientes(item);
   // en la moneda del concepto (PEN: el monto de la cuenta del banco, no el equivalente en USD)
-  const totalPagar = item.detalle.reduce(
+  const totalPagar = pendientes.reduce(
     (suma, d) => suma + montoOpMoneda(d),
     0
   );
@@ -1944,7 +1948,7 @@ function datosPdfPago(item: EgresoProveedor, number: number | null) {
     codigo_master: "",
     cuentas: !esCodigo && cuenta ? [cuenta] : [],
     operador: appStore.dataHouse_operador,
-    conceptos: item.detalle.map((d) => ({ ...d, total_op: montoOpMoneda(d) })),
+    conceptos: pendientes.map((d) => ({ ...d, total_op: montoOpMoneda(d) })),
     selected: [],
     totalSelected: totalPagar.toFixed(2),
     number,
@@ -1964,7 +1968,10 @@ async function validarGenerarPdfPago(item: EgresoProveedor) {
     });
     return false;
   }
-  if (item.detalle.some((d) => !!d.pagado)) {
+  // Solo se bloquea si no queda ningún concepto pendiente: los ya pagados (p. ej. de otros clientes)
+  // no entran en la solicitud (igual que function_solicitudpago_insertar)
+  const pendientes = conceptosPendientes(item);
+  if (!pendientes.length) {
     Swal.fire({
       icon: "error",
       html: "<b>No se puede realizar una solicitud de pago, porque todos los registros ya han sido pagados</b>",
@@ -1973,8 +1980,8 @@ async function validarGenerarPdfPago(item: EgresoProveedor) {
     });
     return false;
   }
-  const tipocambio = item.detalle[0]?.tipocambio;
-  if (item.detalle.some((d) => d.tipocambio != tipocambio)) {
+  const tipocambio = pendientes[0]?.tipocambio;
+  if (pendientes.some((d) => d.tipocambio != tipocambio)) {
     Swal.fire({
       icon: "error",
       html: `<p style="text-align: center;"><strong>&iexcl;Advertencia!</strong></p>
@@ -2052,8 +2059,11 @@ async function generarPdfPago(enviar: boolean) {
       url: import.meta.env.VITE_URL_MAIN + "setSPaymentPro",
       data: {
         id_proveedor: item.id_proveedor,
-        conceptos: item.detalle,
-        monto: item.detalle.reduce((suma, d) => suma + montoOpMoneda(d), 0),
+        conceptos: conceptosPendientes(item),
+        monto: conceptosPendientes(item).reduce(
+          (suma, d) => suma + montoOpMoneda(d),
+          0
+        ),
         id_correlativo: item.id_correlativo,
         id_master: item.id_master,
         status: 1,

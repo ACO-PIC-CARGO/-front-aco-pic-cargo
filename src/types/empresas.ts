@@ -118,6 +118,7 @@ export interface CuentaEmpresa {
   nrocuenta?: string;
   nrocci?: string;
   esprincipalflag: boolean;
+  id_moneda?: number;
   moneda?: string;
   monedacronym?: string;
 }
