@@ -1,7 +1,7 @@
 import type { Id } from "@/types/aduanaQuote";
 import type { DatosPrevisualizacion, TipoCarga } from "@/types/cotizacion";
-import { useEnterprisesStore } from "@/stores/enterprises";
 import { usePricingStore } from "@/stores/pricing";
+import { usePricingQuoteHold } from "./usePricingQuoteHold";
 
 export const PAIR_PREVIEW_FAILED =
   "No pudimos armar la previsualización de la cotización unificada. Revisa tu conexión e intenta de nuevo.";
@@ -14,36 +14,7 @@ type PairPreview = { preview: DatosPrevisualizacion } | { problem: string };
  */
 export function usePricingPairPreview() {
   const pricingStore = usePricingStore();
-  const enterprisesStore = useEnterprisesStore();
-
-  /** Loads what Pricing's preview reads; false when a catalog it cannot do without is missing. */
-  async function loadCatalogs(): Promise<boolean> {
-    await Promise.all([
-      pricingStore.getShipment(),
-      pricingStore.getModality(),
-      pricingStore.getIncoterms(),
-      pricingStore.getTipoCostos(),
-      pricingStore.getMultiplicador(),
-      pricingStore.obtenerDatosEmpresa(),
-      enterprisesStore.obtenerImpuestoXEmpresa(),
-    ]);
-    const { idsentido, idincoterms, idorigen, iddestino } = pricingStore.datosPrincipales;
-    const shipment = shipmentOfQuote();
-    // predata never settles when one of these is missing, so it must not be called without them.
-    const complete =
-      shipment !== undefined &&
-      pricingStore.datosEmpresa.length > 0 &&
-      pricingStore.listModality.some((row) => row.id == idsentido) &&
-      pricingStore.listIncoterms.some((row) => row.id == idincoterms);
-    if (!complete) return false;
-    if (shipment.id_transport) {
-      await Promise.all([
-        pricingStore.getPortBegin({ id_transport: shipment.id_transport, id: idorigen }),
-        pricingStore.getPortEnd({ id_transport: shipment.id_transport, id: iddestino }),
-      ]);
-    }
-    return true;
-  }
+  const quoteHold = usePricingQuoteHold();
 
   function shipmentOfQuote() {
     const { idtipocarga } = pricingStore.datosPrincipales;
@@ -63,17 +34,16 @@ export function usePricingPairPreview() {
   }
 
   async function previewOfOtherQuote(pricingQuoteId: Id, tipo: string): Promise<PairPreview> {
-    const held = { ...pricingStore.$state };
+    const problem = await quoteHold.hold(pricingQuoteId);
+    if (problem) return { problem };
     try {
-      const problem = await pricingStore.getQuote({ id: String(pricingQuoteId) });
-      if (problem) return { problem };
-      if (await loadCatalogs()) return { preview: await previewOfStoredQuote(tipo) };
+      return { preview: await previewOfStoredQuote(tipo) };
     } catch (error) {
       console.error(error);
+      return { problem: PAIR_PREVIEW_FAILED };
     } finally {
-      pricingStore.$state = held;
+      quoteHold.release();
     }
-    return { problem: PAIR_PREVIEW_FAILED };
   }
 
   async function build(pricingQuoteId: Id, tipo: string): Promise<PairPreview> {

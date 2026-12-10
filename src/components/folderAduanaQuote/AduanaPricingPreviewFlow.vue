@@ -1,0 +1,62 @@
+<script setup lang="ts">
+import { defineAsyncComponent, onBeforeUnmount, shallowRef, useTemplateRef, watch } from "vue";
+import Swal from "sweetalert2";
+import { usePricingQuoteHold } from "@/components/quoteConsolidation/usePricingQuoteHold";
+import { useAppStore } from "@/stores/app";
+import type { Id } from "@/types/aduanaQuote";
+
+// Pricing's own notes step: its report type, preview, print and WhatsApp dialogs run here unchanged.
+const PricingNotes = defineAsyncComponent(() => import("@/components/folderPricing/VerComponent/NotasComponent.vue"));
+
+interface PricingPreviewFlow {
+  abrirModalTipoReportePreview: () => void;
+  previewOpen: boolean;
+}
+
+const { pricingQuoteId } = defineProps<{ pricingQuoteId: Id }>();
+
+const appStore = useAppStore();
+const quoteHold = usePricingQuoteHold();
+const active = shallowRef(false);
+const flow = useTemplateRef<PricingPreviewFlow>("flow");
+
+async function open() {
+  if (active.value) return;
+  appStore.spiner = true;
+  const problem = await quoteHold.hold(pricingQuoteId);
+  appStore.spiner = false;
+  if (problem) {
+    Swal.fire({ icon: "error", title: "No pudimos abrir la preview", text: problem });
+    return;
+  }
+  active.value = true;
+}
+
+function finish() {
+  active.value = false;
+  quoteHold.release();
+}
+
+watch(flow, (component) => component?.abrirModalTipoReportePreview());
+// The spinner covers the gap between the report type dialog closing and the preview opening.
+watch(
+  () => Boolean(flow.value?.previewOpen) || appStore.spiner,
+  (busy, wasBusy) => {
+    if (active.value && wasBusy && !busy) finish();
+  },
+);
+onBeforeUnmount(() => {
+  if (active.value) quoteHold.release();
+});
+
+defineExpose({ open });
+</script>
+
+<template>
+  <div
+    v-if="active"
+    v-show="false"
+  >
+    <PricingNotes ref="flow" />
+  </div>
+</template>

@@ -318,6 +318,12 @@ watch(actualizarNotas, () => {
 onMounted(() => {
   dialog.value = false;
 });
+
+// The unification step opens this same preview, print and WhatsApp flow, and waits until it is closed.
+defineExpose({
+  abrirModalTipoReportePreview,
+  previewOpen: computed(() => previewFlag.value || dialogPreview.value || imprimirFlag.value || dialogCambioNombreSecciones.value),
+});
 </script>
 
 <template>

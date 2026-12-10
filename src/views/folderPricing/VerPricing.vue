@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import { useRoute } from "vue-router";
 import { useAppStore } from "@/stores/app";
 import { useMasterusuariosStore } from "@/stores/masterusuarios";
@@ -66,6 +66,7 @@ const masterusuariosStore = useMasterusuariosStore();
 const { can } = usePermissions();
 const canConsolidate = can("lstQuote", "MODIFICAR") || can("lstQuote", "NUEVO") || can("newQuote", "NUEVO");
 
+const notas = useTemplateRef<{ abrirModalTipoReportePreview: () => void }>("notas");
 const editable1 = true;
 const verFlag = ref(true);
 const mostrarStepS = ref(false);
@@ -289,7 +290,7 @@ onMounted(async () => {
             :value="4"
             eager
           >
-            <Notas />
+            <Notas ref="notas" />
           </v-stepper-window-item>
           <v-stepper-window-item
             :value="5"
@@ -307,6 +308,7 @@ onMounted(async () => {
               :sent="Boolean(pricingStore.aprobadoflag)"
               :can-change="canConsolidate"
               @changed="(pair) => (pricingStore.quotePair = pair)"
+              @preview="notas?.abrirModalTipoReportePreview()"
             />
           </v-stepper-window-item>
         </v-stepper-window>

@@ -19,6 +19,7 @@ import AduanaQuoteActionDialog from "./AduanaQuoteActionDialog.vue";
 import AduanaQuoteComparisonStep from "./AduanaQuoteComparisonStep.vue";
 import AduanaQuoteCostsStep from "./AduanaQuoteCostsStep.vue";
 import AduanaQuoteDataStep from "./AduanaQuoteDataStep.vue";
+import AduanaPricingPreviewFlow from "./AduanaPricingPreviewFlow.vue";
 import AduanaQuoteInstructivoStep from "./AduanaQuoteInstructivoStep.vue";
 import AduanaQuoteNotesStep from "./AduanaQuoteNotesStep.vue";
 import { requestPricingAfterSave, showRequestOutcome, type SaveChoice } from "./aduanaQuoteFlow";
@@ -53,6 +54,7 @@ const step = shallowRef(STEP.data);
 const dataStep = useTemplateRef("dataStep");
 const actionDialog = useTemplateRef("actionDialog");
 const saveChoiceDialog = useTemplateRef("saveChoiceDialog");
+const pairPreview = useTemplateRef("pairPreview");
 const saving = shallowRef(false);
 const notesOpened = shallowRef(false);
 const quotePair = shallowRef<QuotePair | null>(null);
@@ -345,6 +347,7 @@ onMounted(async () => {
               :sent="Boolean(store.saved.approved_at)"
               :can-change="canEdit"
               @changed="(pair) => (quotePair = pair)"
+              @preview="pairPreview?.open()"
             />
           </v-stepper-window-item>
         </v-stepper-window>
@@ -356,6 +359,11 @@ onMounted(async () => {
       :can-request="canRequest"
     />
     <QuoteSaveChoiceDialog ref="saveChoiceDialog" />
+    <AduanaPricingPreviewFlow
+      v-if="quotePair"
+      ref="pairPreview"
+      :pricing-quote-id="quotePair.pricing_quote_id"
+    />
   </v-container>
 </template>
 

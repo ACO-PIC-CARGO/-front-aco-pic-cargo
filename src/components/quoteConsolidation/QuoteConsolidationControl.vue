@@ -4,12 +4,12 @@ import Swal from "sweetalert2";
 import { usePermissions } from "@/composables/usePermissions";
 import type { Id } from "@/types/aduanaQuote";
 import { hasFailed, notifySuccess, rowsOf } from "@/utils/request";
-import QuotePairPreview from "./QuotePairPreview.vue";
 import { listConsolidationCandidates, type ConsolidationCandidate, type QuotePair, type QuoteSide } from "./quoteConsolidationApi";
 import { consolidationActions, isDraftCandidate, otherQuoteOf, useQuoteConsolidation } from "./useQuoteConsolidation";
 
 const props = defineProps<{ side: QuoteSide; quoteId: Id; sent: boolean; canChange: boolean }>();
-const emit = defineEmits<{ changed: [pair: QuotePair | null] }>();
+/** `preview` asks the screen to open Pricing's preview flow of the unified quote. */
+const emit = defineEmits<{ changed: [pair: QuotePair | null]; preview: [] }>();
 
 const OTHER_TEAM = { pricing: "Aduanas", aduana: "Pricing" } as const;
 
@@ -21,7 +21,6 @@ const chosenId = shallowRef<Id | null>(null);
 const loadingCandidates = shallowRef(false);
 const consolidating = shallowRef(false);
 const notice = shallowRef<{ type: "info" | "warning" | "error"; text: string } | null>(null);
-const previewShown = shallowRef(false);
 
 const actions = computed(() => consolidationActions(pair.value, { sent: props.sent, canChange: props.canChange }));
 const other = computed(() => (pair.value ? otherQuoteOf(props.side, pair.value) : null));
@@ -33,7 +32,7 @@ const whyNot = computed(() => {
     : `Esta cotización no está unificada con ninguna de ${OTHER_TEAM[props.side]}.`;
 });
 const candidateProps = (candidate: ConsolidationCandidate) => ({
-  subtitle: `${candidate.created_on} · ${candidate.status}${isDraftCandidate(candidate) ? " · Borrador" : ""}`,
+  subtitle: [candidate.created_on, candidate.status, isDraftCandidate(candidate) ? "Borrador" : ""].filter(Boolean).join(" · "),
 });
 
 async function loadCandidates() {
@@ -51,10 +50,22 @@ async function consolidateChosen() {
   const outcome = await consolidate(chosenId.value);
   consolidating.value = false;
   if (outcome.ok) {
-    notifySuccess(outcome.message);
+    await offerPreview(outcome.message);
     return;
   }
   void loadCandidates().then(() => (notice.value = { type: "warning", text: outcome.message }));
+}
+
+async function offerPreview(unified: string) {
+  const { isConfirmed } = await Swal.fire({
+    icon: "success",
+    titleText: unified,
+    text: "¿Quieres ver la preview de la cotización unificada?",
+    showCancelButton: true,
+    confirmButtonText: "Ver preview",
+    cancelButtonText: "Ahora no",
+  });
+  if (isConfirmed) emit("preview");
 }
 
 async function confirmUndo() {
@@ -77,10 +88,7 @@ async function confirmUndo() {
   void load();
 }
 
-watch(pair, (current, previous) => {
-  if (current?.pricing_quote_id !== previous?.pricing_quote_id) previewShown.value = false;
-  emit("changed", current);
-});
+watch(pair, (current) => emit("changed", current));
 watch(
   () => ready.value && actions.value.canConsolidate,
   (offered) => {
@@ -115,10 +123,10 @@ watch(
       <div class="d-flex align-center flex-wrap ga-2 mt-3">
         <v-btn
           color="#3363A2"
-          :prepend-icon="previewShown ? 'mdi-eye-off' : 'mdi-eye'"
-          @click="previewShown = !previewShown"
+          prepend-icon="mdi-eye"
+          @click="emit('preview')"
         >
-          {{ previewShown ? "OCULTAR PREVIEW" : "PREVIEW COTIZACIÓN" }}
+          PREVIEW COTIZACIÓN
         </v-btn>
         <v-btn
           v-if="otherLink"
@@ -142,11 +150,6 @@ watch(
           Deshacer unificación
         </v-btn>
       </div>
-      <QuotePairPreview
-        v-if="previewShown"
-        class="mt-4"
-        :pricing-quote-id="pair.pricing_quote_id"
-      />
     </template>
 
     <template v-else-if="actions.canConsolidate">

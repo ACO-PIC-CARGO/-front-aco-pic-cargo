@@ -7,7 +7,8 @@ import { accepted, rejected, respond } from "@/stores/__tests__/catalogHttp";
 import type { DatosPrevisualizacion, OpcionVistaPrevia } from "@/types/cotizacion";
 import { currencyFormat } from "@/utils/cotizacion";
 import { QUOTE_NOT_FOUND_MESSAGE } from "@/utils/quoteScreen";
-import { PAIR_PREVIEW_FAILED, usePricingPairPreview } from "../usePricingPairPreview";
+import { usePricingPairPreview } from "../usePricingPairPreview";
+import { PRICING_QUOTE_LOAD_FAILED } from "../usePricingQuoteHold";
 
 vi.mock("@/api/http", () => ({ default: Object.assign(vi.fn(), { post: vi.fn() }) }));
 vi.mock("@/router", () => ({ default: { push: vi.fn(), currentRoute: { value: { params: {} } } } }));
@@ -163,6 +164,6 @@ test("a preview that cannot be built says what to do and leaves the Aduanas quot
 
   const result = await buildPreview();
 
-  expect(result).toEqual({ problem: PAIR_PREVIEW_FAILED });
+  expect(result).toEqual({ problem: PRICING_QUOTE_LOAD_FAILED });
   expect([pricing.quoteKind, pricing.id, pricing.datosPrincipales.nombre]).toEqual(["ADUANA_QUOTE", 40, "ADUANAS DEMO"]);
 });
