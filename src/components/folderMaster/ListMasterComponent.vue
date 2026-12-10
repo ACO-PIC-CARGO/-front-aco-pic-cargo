@@ -75,8 +75,8 @@ const mastersConHouse = computed(() => {
   return (itemsMasterList.value || []) as MasterListado[];
 });
 
-// contadores de gestión (sin contar los anulados); el listado ya viene con los sin gestión primero
-const activos = computed(() => mastersConHouse.value.filter((m) => Number(m.status) !== 0));
+// contadores de gestión: solo los abiertos operativamente (sin anulados ni cerrados); el listado ya viene con los sin gestión primero
+const activos = computed(() => mastersConHouse.value.filter((m) => Number(m.status) !== 0 && !m.statuslock));
 const sinGestion = computed(() => activos.value.filter((m) => !m.gestion_confirmada).length);
 const conGestion = computed(() => activos.value.length - sinGestion.value);
 const dosDigitos = (n: number) => String(n).padStart(2, "0");
