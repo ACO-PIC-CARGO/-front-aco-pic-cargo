@@ -1,14 +1,102 @@
 <script setup lang="ts">
-import QuotePairPreview from "@/components/quoteConsolidation/QuotePairPreview.vue";
+import { computed, defineAsyncComponent, shallowRef, useTemplateRef, watch } from "vue";
+import Swal from "sweetalert2";
+import { usePricingPairPreview } from "@/components/quoteConsolidation/usePricingPairPreview";
+import { useAppStore } from "@/stores/app";
 import type { Id } from "@/types/aduanaQuote";
+import type { DatosPrevisualizacion } from "@/types/cotizacion";
+
+const PreviewQuote = defineAsyncComponent(() => import("@/components/folderPricing/PreviewQuote.vue"));
+
+const REPORT_TYPES = [
+  { value: "DETALLE", label: "Costo detallado por cada item", color: "red-darken-3" },
+  { value: "TOTAL", label: "Totales por servicios", color: "indigo-darken-3" },
+  { value: "AGRUPADO", label: "Reporte total general sin desglose", color: "orange-darken-3" },
+];
 
 const open = defineModel<boolean>({ required: true });
 const { pricingQuoteId } = defineProps<{ pricingQuoteId: Id }>();
+
+const appStore = useAppStore();
+const { build } = usePricingPairPreview();
+const reportForm = useTemplateRef("reportForm");
+const reportType = shallowRef("");
+const preview = shallowRef<DatosPrevisualizacion | null>(null);
+const page = shallowRef(1);
+const pages = computed(() => (preview.value?.OpcionesSelecciondas as unknown[] | undefined)?.length ?? 0);
+const choosingReport = computed(() => open.value && !preview.value);
+
+watch(open, (opened) => {
+  if (!opened) return;
+  reportType.value = "";
+  page.value = 1;
+});
+
+function close() {
+  preview.value = null;
+  open.value = false;
+}
+
+async function showPreview() {
+  if (!(await reportForm.value?.validate())?.valid) return;
+  appStore.spiner = true;
+  const result = await build(pricingQuoteId, reportType.value);
+  appStore.spiner = false;
+  if ("problem" in result) {
+    close();
+    Swal.fire({ icon: "error", title: "No pudimos mostrar la previsualización", text: result.problem });
+    return;
+  }
+  preview.value = result.preview;
+}
 </script>
 
 <template>
   <v-dialog
-    v-model="open"
+    :model-value="choosingReport"
+    max-width="40%"
+    @update:model-value="(shown) => shown || close()"
+  >
+    <v-card class="py-5">
+      <v-card-title>SELECCIÓN DE TIPO DE REPORTE PARA LA PREVISUALIZACIÓN</v-card-title>
+      <v-card-text>
+        <v-form ref="reportForm">
+          <v-radio-group
+            v-model="reportType"
+            :rules="[(value) => !!value || 'Elige el tipo de reporte']"
+          >
+            <v-radio
+              v-for="type in REPORT_TYPES"
+              :key="type.value"
+              :label="type.label"
+              :color="type.color"
+              :value="type.value"
+            />
+          </v-radio-group>
+        </v-form>
+      </v-card-text>
+      <v-card-actions>
+        <v-spacer />
+        <v-btn
+          color="primary"
+          variant="text"
+          @click="showPreview"
+        >
+          Aceptar
+        </v-btn>
+        <v-btn
+          color="red"
+          variant="text"
+          @click="close"
+        >
+          Cancelar
+        </v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
+
+  <v-dialog
+    :model-value="preview !== null"
     scrollable
     persistent
     max-width="80%"
@@ -23,17 +111,26 @@ const { pricingQuoteId } = defineProps<{ pricingQuoteId: Id }>();
           icon
           color="white"
           aria-label="Cerrar la previsualización"
-          @click="open = false"
+          @click="close"
         >
           <v-icon>mdi-close</v-icon>
         </v-btn>
       </v-card-title>
       <v-card-text>
-        <QuotePairPreview
-          v-if="open"
-          :pricing-quote-id="pricingQuoteId"
+        <PreviewQuote
+          :data="preview"
+          :index="page"
         />
       </v-card-text>
+      <v-card-actions>
+        <div class="text-center">
+          <v-pagination
+            v-model="page"
+            :length="pages"
+            rounded
+          />
+        </div>
+      </v-card-actions>
     </v-card>
   </v-dialog>
 </template>
