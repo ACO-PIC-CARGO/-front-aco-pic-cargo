@@ -38,6 +38,7 @@ import {
 } from "@/utils/adminCredentials";
 import { CONNECTION_ERROR_MESSAGE, request } from "@/utils/request";
 import { sessionBranchId } from "@/utils/sesion";
+import { useNotasPagoProveedor } from "@/composables/useNotasPagoProveedor";
 // import { isReadonly } from "vue";
 // console.log(router )
 
@@ -360,6 +361,10 @@ export const useEntitiesStore = defineStore("entities", () => {
     lstTarifas.value = [];
     lstInformacionBancaria.value = [];
     lstEmails.value = [];
+    const idProveedor = router.currentRoute.value.params.id;
+    const notasPago = useNotasPagoProveedor();
+    // las "Notas para pagos" se piden a la vez que la ficha
+    const notaCargada = notasPago.asegurar([idProveedor], true);
     await axios<ApiResponse<ProveedorDetalle[]>>({
       method: "get",
       url:
@@ -375,6 +380,7 @@ export const useEntitiesStore = defineStore("entities", () => {
         if (data.estadoflag) {
           const res = data.data[0]!;
           proveedor.value = res;
+          proveedor.value.nota_pago = "";
 
           proveedor.value.convenioActual = {
             dias_credito: 0,
@@ -444,6 +450,20 @@ export const useEntitiesStore = defineStore("entities", () => {
       .catch(function (error) {
         console.error(error);
       });
+    await notaCargada;
+    if (!providerLoadFailed.value) proveedor.value.nota_pago = notasPago.notaDe(idProveedor);
+  }
+
+  // Las "Notas para pagos" se guardan aparte, después del proveedor; si fallan se avisa sin perder lo demás.
+  async function guardarNotaPago(idProveedor: unknown, nota: string | null | undefined): Promise<void> {
+    const res = await useNotasPagoProveedor().guardar(idProveedor, nota);
+    if (!res.estadoflag) {
+      Swal.fire({
+        icon: "warning",
+        title: "Aviso",
+        text: `El proveedor se guardó, pero no la nota para pagos: ${res.mensaje ?? CONNECTION_ERROR_MESSAGE}`,
+      });
+    }
   }
 
   async function guardarProveedor(): Promise<
@@ -514,6 +534,8 @@ export const useEntitiesStore = defineStore("entities", () => {
       .catch(function (error) {
         console.error(error);
       });
+    const idNuevo = res.estadoflag ? res.data?.[0]?.id_entitie : null;
+    if (idNuevo && proveedor.value.nota_pago?.trim()) await guardarNotaPago(idNuevo, proveedor.value.nota_pago);
     return res;
   }
 
@@ -639,6 +661,7 @@ export const useEntitiesStore = defineStore("entities", () => {
       .catch(function (error) {
         console.error(error);
       });
+    if (saved) await guardarNotaPago((proveedor.value as { id?: number }).id, proveedor.value.nota_pago);
     return saved;
   }
 

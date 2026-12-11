@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProveedorNotaPago from "@/components/comun/ProveedorNotaPago.vue";
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
 import ExpedienteVarios from "@/components/folderRequests/ExpedienteVarios.vue";
 import { avisarOrigenSolicitud } from "@/utils/solicitudOrigen";
@@ -4328,6 +4329,10 @@ watch(
               }}</span>
             </div>
           </div>
+          <ProveedorNotaPago
+            :id-proveedor="solicitudPagoProveedor.id_proveedor"
+            class="mb-3"
+          />
           <v-alert
             v-if="modoSolicitudPago === 'editar' && solicitudPagoActual"
             type="error"

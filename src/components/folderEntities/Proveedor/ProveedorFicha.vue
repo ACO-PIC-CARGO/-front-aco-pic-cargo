@@ -6,6 +6,7 @@ import ProveedorDatosContactos from "./ProveedorDatosContactos.vue";
 import SeccionConvenios from "./SeccionConvenios.vue";
 import SeccionInformacionBancaria from "./SeccionInformacionBancaria.vue";
 import SeccionEmailTarifa from "./SeccionEmailTarifaComponent.vue";
+import SeccionNotasPago from "./SeccionNotasPago.vue";
 import { useDatosProveedor } from "./useDatosProveedor";
 import { entityEditAllowed } from "@/components/folderEntities/entityEditAllowed";
 import { usePermissions } from "@/composables/usePermissions";
@@ -22,7 +23,9 @@ const TABS = [
   { value: 3, title: "Convenios y Tarifas", icon: "mdi-tag-outline" },
   { value: 4, title: "Información Bancaria", icon: "mdi-bank-outline" },
   { value: 5, title: "Correo para Pedir Tarifa", icon: "mdi-email-fast-outline" },
+  { value: 6, title: "Notas para Pagos", icon: "mdi-note-alert-outline" },
 ] as const;
+const LAST_TAB = TABS[TABS.length - 1]!.value;
 
 // The provider's card, shared by Ver, Editar and Nuevo Proveedor. "editar" opens straight into editing;
 // "nuevo" starts an empty provider and walks its tabs in order, checking each one.
@@ -54,7 +57,7 @@ const inDialog = computed(() => isNuevo && props.isPricing);
 const showSaveActions = computed(() => editing.value && !inDialog.value);
 // A new provider is saved from the last tab, once every step before it passed its checks.
 const showGuardar = computed(
-  () => showSaveActions.value && (!isNuevo || (entitiesStore.stepper === 5 && can("listProveedor", "NUEVO"))),
+  () => showSaveActions.value && (!isNuevo || (entitiesStore.stepper === LAST_TAB && can("listProveedor", "NUEVO"))),
 );
 
 // A new provider only reaches the tabs it has passed, like the old stepper.
@@ -109,6 +112,7 @@ async function continuar() {
     if (await datosTab.value?.validarPaso()) entitiesStore.stepper = next;
   } else if (entitiesStore.stepper === 3) await conveniosTab.value?.validarFormulario();
   else if (entitiesStore.stepper === 4) bancosTab.value?.validarFormulario();
+  else entitiesStore.stepper = next;
 }
 
 function idPorDescripcion<T extends { id?: unknown }>(
@@ -139,6 +143,7 @@ function startNewProvider() {
     dias_sobreestadia: 0,
     dias_almacenaje: 0,
     notas: "",
+    nota_pago: "",
     proveedorprincipalflag: false,
     convenioActual: { dias_credito: 0, fecha: "", email_soporte: "", id_path: "" },
     telefonoActual: { id_tipotelefono: whatsapp, telefono: "" },
@@ -327,6 +332,12 @@ onMounted(async () => {
           :is-new="isNuevo"
         />
       </v-window-item>
+      <v-window-item
+        :value="6"
+        eager
+      >
+        <SeccionNotasPago />
+      </v-window-item>
     </v-window>
 
     <footer
@@ -391,7 +402,7 @@ onMounted(async () => {
 
 .ver-proveedor__tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
   padding: 14px 16px 4px;
 }
@@ -456,6 +467,12 @@ onMounted(async () => {
 .ver-proveedor__action--next {
   color: #1a5fd0;
   border-color: #1a5fd0;
+}
+
+@media (max-width: 1280px) {
+  .ver-proveedor__tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 900px) {

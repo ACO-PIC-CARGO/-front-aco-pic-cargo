@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useDisplay } from "vuetify";
+import ProveedorNotaPago from "@/components/comun/ProveedorNotaPago.vue";
 import { sessionUser } from "@/utils/sesion";
 import { CONNECTION_ERROR_MESSAGE, request } from "@/utils/request";
 import type { FacturaProveedorCargada, SolicitudPagoDetalle } from "@/types/billingEntries";
@@ -352,6 +353,12 @@ watch(
             </div>
           </div>
         </section>
+
+        <!-- notas para pagos del proveedor (de su ficha) -->
+        <ProveedorNotaPago
+          :id-proveedor="detalle.id_proveedor"
+          class="mb-4"
+        />
 
         <!-- cliente / ya pagó -->
         <section class="client">

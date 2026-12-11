@@ -67,6 +67,14 @@ const headers = [
   { title: "Fecha Registro", key: "created_at" },
   { title: "Estado Cotización", key: "estado_cotizacion" },
   { title: "Cliente", key: "nombre" },
+  { title: "Teléfono", key: "telefono" },
+  { title: "Correo", key: "email" },
+  // El backend ordena las notas de llamada por registro: la última nota define al vendedor asignado.
+  {
+    title: "Vendedor Asignado",
+    key: "vendedor_asignado",
+    value: (item: UsuarioCalculadora) => item.detalle?.at(-1)?.nombrecompleto ?? "",
+  },
   { title: "Tipo", key: "tipo" },
   { title: "Puerto Origen", key: "port_origen" },
   { title: "Puerto Destino", key: "port_destino" },
@@ -74,8 +82,6 @@ const headers = [
   { title: "Volumen", key: "volumen" },
   // { text: "", value: "servicios" },
   { title: "Valor Mercancía", key: "valormercancia" },
-  { title: "Correo", key: "email" },
-  { title: "Teléfono", key: "telefono" },
   // { title: "Estado", key: "estadocotizacion" },
 ];
 
@@ -1142,6 +1148,10 @@ function conver_conten(valor: ConceptoCotizacionCalculadora[]) {
             <v-chip v-if="item.estado_cotizacion" size="small" color="primary" variant="tonal">
               {{ item.estado_cotizacion }}
             </v-chip>
+          </template>
+          <template #[`item.vendedor_asignado`]="{ value }">
+            <span v-if="value">{{ value }}</span>
+            <span v-else class="text-medium-emphasis">Sin asignar</span>
           </template>
           <template #[`item.correltivo`]="{ item }">
             {{ correlativoDe(item.id) }}

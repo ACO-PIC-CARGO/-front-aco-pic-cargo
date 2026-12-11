@@ -2,6 +2,8 @@
 import { abrirArchivo } from "@/composables/useVisorArchivo";
 import ExpedienteVarios from "@/components/folderRequests/ExpedienteVarios.vue";
 import SolicitudOrigenNota from "@/components/comun/SolicitudOrigenNota.vue";
+import ProveedorNotaPago from "@/components/comun/ProveedorNotaPago.vue";
+import { useNotasPagoProveedor } from "@/composables/useNotasPagoProveedor";
 // Vista móvil de solicitudes de pago: grupos por estado (se pliegan) y tarjetas que se despliegan.
 // La usan Control de Gastos > Pagos Pendientes y Bancos > Solicitudes de Pago (cada pestaña).
 import { computed, ref, watch } from "vue";
@@ -200,6 +202,14 @@ function abrir(url: string | null | undefined) {
   abrirArchivo(url);
 }
 
+// "Notas para pagos" de los proveedores del listado: una sola consulta para todas las tarjetas
+const notasPago = useNotasPagoProveedor();
+watch(
+  () => props.items.map((s) => s.id_proveedor).join(","),
+  (ids) => void notasPago.asegurar(ids.split(",")),
+  { immediate: true },
+);
+
 // ---------- Pago del cliente (solicitudes de cobro del expediente) ----------
 // "Ver Pago del Cliente" y "Confirmar Ingresos" funcionan igual que en Ingresos pendientes por confirmar
 const solicitudesMaster = useSolicitudesMasterStore();
@@ -324,6 +334,11 @@ function cobroConfirmado() {
                     {{ s.estado }}
                   </span>
                 </div>
+                <ProveedorNotaPago
+                  :id-proveedor="s.id_proveedor"
+                  compacto
+                  class="mt-2"
+                />
                 <div
                   v-if="tieneTotales(s)"
                   class="mov__montos"
@@ -407,6 +422,11 @@ function cobroConfirmado() {
                   v-show="tarjetasAbiertas[s.id]"
                   class="mov__cardbody"
                 >
+                  <ProveedorNotaPago
+                    :id-proveedor="s.id_proveedor"
+                    compacto
+                    class="mb-2"
+                  />
                   <div class="mov__xmonto">
                     <v-icon
                       size="34"

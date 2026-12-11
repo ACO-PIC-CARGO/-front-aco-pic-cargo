@@ -118,6 +118,8 @@ interface EntidadComercial {
   dias_almacenaje: number;
   direccion: string;
   notas: string;
+  /** "Notas para pagos": sale sola en la solicitud de pago y el listado móvil */
+  nota_pago?: string | null;
   nro_documento: string;
   emailaddress: string;
   nombrecompleto: string;

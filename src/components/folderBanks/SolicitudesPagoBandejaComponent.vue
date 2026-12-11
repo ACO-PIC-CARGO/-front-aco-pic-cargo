@@ -29,6 +29,8 @@ import {
 } from "@/composables/useAccionesSolicitudPago";
 import type { SolicitudPagoAccion } from "@/composables/useAccionesSolicitudPago";
 import FormatFecha from "@/components/comun/FormatFecha.vue";
+import ProveedorNotaPagoBoton from "@/components/comun/ProveedorNotaPagoBoton.vue";
+import { useNotasPagoProveedor } from "@/composables/useNotasPagoProveedor";
 import { CONNECTION_ERROR_MESSAGE, hasFailed, notifySuccess, request } from "@/utils/request";
 import { descargarArchivo } from "@/utils/descargarArchivo";
 import type {
@@ -188,6 +190,12 @@ function aprobaciones(s: SolicitudPagoBandeja) {
 }
 
 const filas = ref<SolicitudPagoBandeja[]>([]);
+// "Notas para pagos" de los proveedores de la página: una sola consulta para todas las filas
+const notasPago = useNotasPagoProveedor();
+watch(
+  () => filas.value.map((s) => s.id_proveedor).join(","),
+  (ids) => void notasPago.asegurar(ids.split(",")),
+);
 const total = ref(0);
 const cargando = ref(false);
 const exportando = ref(false);
@@ -741,6 +749,11 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
               @click="copiar(proveedor(item))"
             />
           </div>
+          <ProveedorNotaPagoBoton
+            :id-proveedor="item.id_proveedor"
+            :proveedor="proveedor(item)"
+            class="mt-1"
+          />
           <!-- <button
             type="button"
             class="spb__anexo"
