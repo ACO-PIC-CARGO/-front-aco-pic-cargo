@@ -8,6 +8,7 @@ import ClientePagoChip from "@/components/folderBilling/ClientePagoChip.vue";
 import { request } from "@/utils/request";
 import { shortDate } from "@/utils/dates";
 import { sessionBranchId } from "@/utils/sesion";
+import { abrirExpediente } from "@/utils/abrirOrigenSolicitud";
 import { abrirArchivo } from "@/composables/useVisorArchivo";
 import { descargarArchivo } from "@/utils/descargarArchivo";
 import type {
@@ -200,10 +201,22 @@ watch(abierto, (visible) => {
               <span
                 role="cell"
                 data-label="Expediente"
-                class="expas__exp"
+                class="expas__exp expas__exp--ojo"
               >
-                {{ f.expediente }}
-                <small v-if="f.correlativo">Corr. {{ f.correlativo }}</small>
+                <span class="expas__expcod">
+                  {{ f.expediente }}
+                  <small v-if="f.correlativo">Corr. {{ f.correlativo }}</small>
+                </span>
+                <v-btn
+                  icon="mdi-eye-outline"
+                  variant="text"
+                  size="small"
+                  color="primary"
+                  title="Ver el expediente en otra pestaña"
+                  aria-label="Ver el expediente en otra pestaña"
+                  data-modo-ver="permitido"
+                  @click="abrirExpediente(f.id_master)"
+                />
               </span>
               <span
                 role="cell"
@@ -475,6 +488,17 @@ watch(abierto, (visible) => {
   display: flex;
   flex-direction: column;
   font-weight: 600;
+}
+/* código del expediente y el ojo a la derecha */
+.expas__exp--ojo {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.expas__expcod {
+  display: flex;
+  flex-direction: column;
 }
 .expas__exp small {
   color: #667085;

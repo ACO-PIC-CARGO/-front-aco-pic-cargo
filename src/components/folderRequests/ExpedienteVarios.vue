@@ -3,6 +3,7 @@
 // expediente muestra "Varios" + "Ver Detalle" (modal Expedientes Asociados); si no, el contenido de siempre (slot).
 import { computed, ref } from "vue";
 import { tieneVariosExpedientes } from "@/utils/solicitudVista";
+import { abrirAdministrativaDeSolicitud, abrirExpediente } from "@/utils/abrirOrigenSolicitud";
 import ExpedientesAsociadosDialog from "./ExpedientesAsociadosDialog.vue";
 import DocumentosAsociadosDialog from "./DocumentosAsociadosDialog.vue";
 import type { TipoSolicitudReporte } from "@/types/solicitudReporte";
@@ -12,6 +13,7 @@ const props = defineProps<{
   solicitud: {
     id?: number | null;
     codigo?: string | null;
+    id_master?: number | null;
     expediente?: string | null;
     correlativo?: string | null;
     multiexpedienteflag?: boolean | null;
@@ -22,6 +24,8 @@ const props = defineProps<{
   };
   /** solo el botón "Ver Detalle" (tarjetas de Control de Gastos, que no muestran el expediente) */
   soloBoton?: boolean;
+  /** ojo a la derecha: abre el expediente (o la CxP / CxC si es administrativa) en otra pestaña */
+  ojo?: boolean;
 }>();
 
 /** más de un expediente (o correlativo): la bandeja los manda separados por coma */
@@ -31,6 +35,14 @@ const esAdministrativa = computed(() => !!props.solicitud.administrativaflag || 
 const variosDocumentos = computed(() => esAdministrativa.value && `${props.solicitud.correlativo ?? ""}`.includes(","));
 const varios = computed(() => variosDocumentos.value || tieneVariosExpedientes(props.solicitud));
 const abierto = ref(false);
+const puedeAbrir = computed(() => esAdministrativa.value || Number(props.solicitud.id_master) > 0);
+const tituloOjo = computed(() => esAdministrativa.value
+  ? (props.tipo === "cobro" ? "Ver la cuenta por cobrar en otra pestaña" : "Ver la cuenta por pagar en otra pestaña")
+  : "Ver el expediente en otra pestaña");
+function abrirOrigen() {
+  if (esAdministrativa.value) void abrirAdministrativaDeSolicitud(props.tipo, props.solicitud.id, props.solicitud.codigo);
+  else abrirExpediente(props.solicitud.id_master);
+}
 </script>
 
 <template>
@@ -38,6 +50,10 @@ const abierto = ref(false);
     v-if="varios"
     class="expvarios"
   >
+    <slot
+      v-if="!soloBoton"
+      name="varios"
+    />
     <b
       v-if="!soloBoton"
       class="expvarios__texto"
@@ -68,6 +84,22 @@ const abierto = ref(false);
       :codigo="solicitud.codigo ?? null"
     />
   </span>
+  <span
+    v-else-if="ojo && puedeAbrir"
+    class="expvarios__conojo"
+  >
+    <span class="expvarios__contenido"><slot /></span>
+    <v-btn
+      icon="mdi-eye-outline"
+      variant="text"
+      size="small"
+      color="primary"
+      :title="tituloOjo"
+      :aria-label="tituloOjo"
+      data-modo-ver="permitido"
+      @click.stop="abrirOrigen"
+    />
+  </span>
   <slot v-else />
 </template>
 
@@ -78,6 +110,25 @@ const abierto = ref(false);
   align-items: center;
   justify-content: center;
   gap: 6px;
+}
+/* contenido de la celda y el ojo a la derecha */
+.expvarios__conojo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  max-width: 100%;
+}
+/* un código largo baja de línea; el ojo nunca se encoge ni queda tapado */
+.expvarios__contenido {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.expvarios__conojo > :deep(.v-btn) {
+  flex-shrink: 0;
 }
 .expvarios__texto {
   color: #0a1f44;

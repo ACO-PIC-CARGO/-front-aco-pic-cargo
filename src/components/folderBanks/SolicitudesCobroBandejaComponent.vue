@@ -30,7 +30,6 @@ import {
 } from "@/composables/useSolicitudCobro";
 import { CONNECTION_ERROR_MESSAGE, hasFailed, request } from "@/utils/request";
 import { shortDate } from "@/utils/dates";
-import { sessionBranchId } from "@/utils/sesion";
 import { descargarArchivo } from "@/utils/descargarArchivo";
 import type {
   CodigoEstadoSolicitudCobro,
@@ -321,10 +320,6 @@ function soloFecha(valor: string | null | undefined) {
 function horaDe(valor: string | null | undefined) {
   return valor ? valor.slice(11, 16) : "";
 }
-function verExpediente(s: SolicitudCobroBandeja) {
-  const destino = router.resolve({ name: "verControlGasto", params: { id: s.id_master, id_branch: sessionBranchId() } });
-  window.open(destino.href, "_blank");
-}
 function verIngreso(s: SolicitudCobroBandeja) {
   if (!s.id_pagoingreso) return;
   window.open(router.resolve({ name: "verPagosPorCliente", params: { id: s.id_pagoingreso } }).href, "_blank");
@@ -499,26 +494,18 @@ function verVouchers(codigo: string) {
         </template>
         <template #[`item.expediente`]="{ item }">
           <!-- varios expedientes (Reporte de Cuentas por Cobrar): "Varios" + Ver Detalle -->
+          <!-- ojo a la derecha: abre el expediente (o la Cuenta por Cobrar si es administrativa) en otra pestaña -->
           <ExpedienteVarios
             tipo="cobro"
             :solicitud="item"
+            ojo
           >
-            <!-- solicitud del Reporte con un expediente: no abre ninguno -->
             <span
-              v-if="item.multiexpedienteflag"
-              class="cobl__exp cobl__exp--multi"
-              title="Solicitud con varios expedientes (Reporte de Cuentas por Cobrar)"
+              class="cobl__exp"
+              :class="{ 'cobl__exp--multi': item.multiexpedienteflag }"
             >
               {{ item.expediente }}
             </span>
-            <button
-              v-else
-              type="button"
-              class="cobl__exp"
-              @click="verExpediente(item)"
-            >
-              {{ item.expediente }}
-            </button>
             <div
               v-if="item.correlativo"
               class="cobl__corr"
@@ -1062,9 +1049,6 @@ function verVouchers(codigo: string) {
   font-size: 0.82rem;
   font-weight: 600;
   white-space: nowrap;
-}
-button.cobl__exp:hover {
-  text-decoration: underline;
 }
 /* varios expedientes: no es enlace y puede bajar de línea (sin desbordar la columna) */
 .cobl__exp--multi {

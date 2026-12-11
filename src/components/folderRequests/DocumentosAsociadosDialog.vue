@@ -5,6 +5,7 @@ import { computed, ref, watch } from "vue";
 import { useDisplay } from "vuetify";
 import { request } from "@/utils/request";
 import { shortDate } from "@/utils/dates";
+import { abrirDocumentoAdmin } from "@/utils/abrirOrigenSolicitud";
 import type { DocumentoAdminSolicitud, TipoSolicitudReporte } from "@/types/solicitudReporte";
 
 // pago: id de la solicitud; cobro: su código (SC-...)
@@ -126,7 +127,20 @@ watch(abierto, async (visible) => {
               <span
                 role="cell"
                 data-label="Documento"
-              ><b>{{ d.documento }}</b></span>
+                class="docas__doc"
+              >
+                <b>{{ d.documento }}</b>
+                <v-btn
+                  icon="mdi-eye-outline"
+                  variant="text"
+                  size="small"
+                  color="primary"
+                  :title="esPago ? 'Ver la cuenta por pagar en otra pestaña' : 'Ver la cuenta por cobrar en otra pestaña'"
+                  :aria-label="esPago ? 'Ver la cuenta por pagar en otra pestaña' : 'Ver la cuenta por cobrar en otra pestaña'"
+                  data-modo-ver="permitido"
+                  @click="abrirDocumentoAdmin(esPago ? 'pago' : 'cobro', d.id_admininvoice)"
+                />
+              </span>
               <span
                 role="cell"
                 data-label="Fecha"
@@ -206,6 +220,13 @@ watch(abierto, async (visible) => {
   padding: 10px 14px;
   border-radius: 10px;
   background: #eef4ff;
+}
+/* documento y el ojo a la derecha */
+.docas__doc {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
 }
 .docas__tabla {
   overflow: hidden;

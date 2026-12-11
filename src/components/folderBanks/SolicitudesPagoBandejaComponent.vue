@@ -691,24 +691,30 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
         <template #[`item.expediente`]="{ item }">
           <!-- Reporte de CxP Administrativas: sin expediente, con sus documentos -->
           <!-- con varios documentos: "Varios" + Ver Detalle (Documentos Asociados) -->
-          <template v-if="item.administrativaflag">
+          <!-- ojo a la derecha: con un documento abre su Cuenta por Pagar en otra pestaña -->
+          <ExpedienteVarios
+            v-if="item.administrativaflag"
+            tipo="pago"
+            :solicitud="item"
+            ojo
+          >
+            <template #varios>
+              <span class="spb__pill spb__pill--admin">Administrativa</span>
+            </template>
             <span class="spb__pill spb__pill--admin">Administrativa</span>
-            <div class="spb__sub">
-              <ExpedienteVarios
-                tipo="pago"
-                :solicitud="item"
-              >
-                <template v-if="item.correlativo">
-                  Doc. {{ item.correlativo }}
-                </template>
-              </ExpedienteVarios>
+            <div
+              v-if="item.correlativo"
+              class="spb__sub spb__sub--doc"
+            >
+              Doc. {{ item.correlativo }}
             </div>
-          </template>
-          <!-- varios expedientes (Reporte de Cuentas por Pagar): "Varios" + Ver Detalle -->
+          </ExpedienteVarios>
+          <!-- varios expedientes (Reporte de Cuentas por Pagar): "Varios" + Ver Detalle; uno: ojo que abre el expediente -->
           <ExpedienteVarios
             v-else
             tipo="pago"
             :solicitud="item"
+            ojo
           >
             <span class="spb__pill">{{ item.expediente }}</span>
             <div
@@ -1542,6 +1548,11 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
   font-size: 0.75rem;
   color: var(--spb-muted);
   white-space: nowrap;
+}
+/* N° de documento largo: baja de línea para que el ojo de la derecha siga visible */
+.spb__sub--doc {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .spb__muted {
   color: var(--spb-muted);
