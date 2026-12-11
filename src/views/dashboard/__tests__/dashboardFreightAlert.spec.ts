@@ -4,6 +4,7 @@ import type { VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import DashboardMain from "@/views/dashboard/DashboardMain.vue";
 import { mostrarAvisoVigenciaFlete } from "@/views/dashboard/avisoVigenciaFlete";
+import axios from "@/api/http";
 
 const route = vi.hoisted(() => ({ name: "Home", params: {}, fullPath: "/" }));
 const push = vi.hoisted(() => vi.fn());
@@ -29,6 +30,7 @@ let wrapper: VueWrapper | undefined;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(axios).mockReset();
   route.name = "Home";
   sessionStorage.setItem("dataUser", JSON.stringify([{ id: 4, id_branch: 1, position_code: ["01"] }]));
   sessionStorage.setItem("dataBranch", JSON.stringify([{ id: 1, esnuevoflag: false, tienefleteactivo: false, dias_restantes: 2, vigencia: "2026-11-08" }]));
@@ -136,6 +138,38 @@ test("Configurar flete grupal abre la pestaña de Flete Grupal", async () => {
   await mountDashboard();
 
   expect(push).toHaveBeenCalledWith({ name: "ServiciosCostosFijosLCL", query: { tab: "fletegrup" } });
+});
+
+function sesionPersistente(servidor: object) {
+  sessionStorage.setItem("dataUser", JSON.stringify([{ id: 4, id_user: 9, id_branch: 1, position_code: ["01"] }]));
+  branchWith({ tienefleteactivo: false, dias_restantes: 0, vigencia: "08-Dic-2026", tienefletegrupalactivo: true });
+  vi.mocked(axios).mockResolvedValue({ data: { data: [{ id: 1, ...servidor }] } } as never);
+}
+
+test("con la vigencia ya actualizada en el servidor, una sesión guardada de días atrás no muestra el aviso", async () => {
+  sesionPersistente({ tienefleteactivo: true, dias_restantes: 30, vigencia: "09-Ene-2027", tienefletegrupalactivo: true });
+  await mountDashboard();
+
+  expect(axios).toHaveBeenCalledWith(expect.objectContaining({ method: "get", url: expect.stringContaining("CargarBranch/9") }));
+  expect(mostrarAvisoVigenciaFlete).not.toHaveBeenCalled();
+  expect(JSON.parse(localStorage.getItem("dataBranch")!)[0]).toMatchObject({ tienefleteactivo: true, vigencia: "09-Ene-2027" });
+});
+
+test("el aviso muestra los días que faltan hoy, no los del día en que se inició sesión", async () => {
+  sesionPersistente({ tienefleteactivo: false, dias_restantes: -2, vigencia: "08-Dic-2026", tienefletegrupalactivo: true });
+  vi.mocked(mostrarAvisoVigenciaFlete).mockResolvedValue({ isConfirmed: false, isDenied: false, isDismissed: true });
+  await mountDashboard();
+
+  expect(mostrarAvisoVigenciaFlete).toHaveBeenCalledWith(-2, "08-Dic-2026");
+});
+
+test("si el servidor no responde, avisa con la vigencia guardada", async () => {
+  sesionPersistente({});
+  vi.mocked(axios).mockRejectedValue(new Error("sin conexión"));
+  vi.mocked(mostrarAvisoVigenciaFlete).mockResolvedValue({ isConfirmed: false, isDenied: false, isDismissed: true });
+  await mountDashboard();
+
+  expect(mostrarAvisoVigenciaFlete).toHaveBeenCalledWith(0, "08-Dic-2026");
 });
 
 test("una sesión sin datos del flete grupal no muestra ese aviso", async () => {

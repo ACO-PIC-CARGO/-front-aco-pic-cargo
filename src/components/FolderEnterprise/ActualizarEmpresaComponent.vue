@@ -73,7 +73,13 @@ const id_pais = ref<number>();
 const form = useTemplateRef("form");
 const frmNuevaCuenta = useTemplateRef("frmNuevaCuenta");
 
-const bloquearEsPrincipal = computed(() => enterprisesStore.lstCuentas.some((v) => v.esprincipalflag));
+// Una cuenta "Usar en Facturación" por moneda: la proforma en soles usa la de soles y en dólares la de dólares
+const monedaNuevaCuenta = computed(
+  () => enterprisesStore.opcionesCuenta.coins.find((c) => c.id == id_coins.value)?.name
+);
+const bloquearEsPrincipal = computed(() =>
+  enterprisesStore.lstCuentas.some((v) => v.esprincipalflag && !!id_coins.value && v.id_moneda == id_coins.value)
+);
 const bankOptions = computed(() => [NEW_BANK, ...enterprisesStore.opcionesCuenta.banks]);
 
 watch(
@@ -661,13 +667,13 @@ async function guardarCuenta() {
                 class="my-0"
                 style="font-size: 0.8rem"
               >
-                Ya existe una cuenta configurada para usar en facturación,
+                Ya existe una cuenta en {{ monedaNuevaCuenta }} para usar en facturación.
               </p>
               <p
                 class="my-0"
                 style="font-size: 0.8rem"
               >
-                Se actualizará el registro
+                Esta cuenta la reemplazará en las proformas en {{ monedaNuevaCuenta }}.
               </p>
             </span>
           </v-form>

@@ -58,7 +58,7 @@ import type {
   TelefonoEntidad,
   TipoTransaccion,
 } from "@/types/entidades";
-import type { SucursalSesion, UsuarioSesion } from "@/types/sesion";
+import type { UsuarioSesion } from "@/types/sesion";
 import { useAduanaStore } from "@/stores/aduana";
 import { QUOTE_FORM_ROUTES } from "@/components/folderAduanaQuote/aduanaQuoteRoutes";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
@@ -67,6 +67,7 @@ import { useFilesStore } from "@/stores/files";
 import { usePermissions } from "@/composables/usePermissions";
 import { mostrarAvisoVigenciaFlete } from "./avisoVigenciaFlete";
 import type { TipoFleteAviso } from "./avisoVigenciaFlete";
+import { sucursalConVigenciaActual } from "./vigenciaFleteActual";
 import { TEMPLATE_NOT_FOUND, useProviderQuoteEmailTemplateStore } from "@/stores/providerQuoteEmailTemplate";
 import { buildProviderQuoteEmail, buildProviderQuoteSubject } from "@/utils/providerQuoteEmail";
 import { quoteEmailFieldValues, quoteShipmentId } from "@/utils/providerQuoteEmailFields";
@@ -240,15 +241,15 @@ function pedirNuevaFecha(tipo: TipoFleteAviso): Promise<void> {
 async function abrirSwalConfigFlete() {
   const routesHome = ["Home", "Main"];
   const positions = ["01", "02"];
-  const dataBranch: SucursalSesion | undefined = JSON.parse(
-    sessionStorage.getItem("dataBranch") as string,
-  )?.[0];
   const dataUser: UsuarioSesion | undefined = JSON.parse(
     sessionStorage.getItem("dataUser") as string,
   )?.[0];
   const position = dataUser?.position_code?.[0];
-  if (!dataBranch || !position) return;
+  if (!position) return;
   if (!routesHome.includes(route.name as string) || !positions.includes(position)) return;
+  // Vigencia actual del servidor, no la guardada al iniciar sesión
+  const dataBranch = await sucursalConVigenciaActual();
+  if (!dataBranch) return;
 
   const avisos: { tipo: TipoFleteAviso; dias: number; vigencia?: string | null }[] = [];
   if (!dataBranch.tienefleteactivo) {
