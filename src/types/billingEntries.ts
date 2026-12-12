@@ -383,6 +383,8 @@ export interface SolicitudPagoControl {
   usuario_rechazo?: string | null;
   fecha_rechazo?: string | null;
   motivo_rechazo?: string | null;
+  /** Control de Gastos: Proveedor (true, funciona como el instructivo) | Operativo (false) */
+  pagoproveedorflag?: boolean | null;
 }
 
 /** Datos de la solicitud para precargar Bancos > Nueva salida */
@@ -535,6 +537,8 @@ export interface SolicitudPagoBandeja {
   administrativaflag?: boolean | null;
   /** N.° de factura: documentos administrativos (serie-número) o facturas / proformas de Control de Gastos */
   nro_factura?: string | null;
+  /** Control de Gastos: Proveedor (true, funciona como el instructivo) | Operativo (false) */
+  pagoproveedorflag?: boolean | null;
 }
 
 export interface OpcionFiltroSolicitudPago {

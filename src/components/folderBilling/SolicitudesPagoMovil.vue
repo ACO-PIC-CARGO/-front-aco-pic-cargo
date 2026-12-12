@@ -21,7 +21,7 @@ import { tieneAprobacionesSolicitud, tieneSalidaBancosSolicitud } from "@/compos
 import { notifySuccess } from "@/utils/request";
 import { operacionBanco, usuarioCorto } from "@/utils/solicitudVista";
 import { descargarArchivo } from "@/utils/descargarArchivo";
-import { nroFacturaSolicitud, tipoPagoSolicitud } from "@/utils/solicitudPagoOrigen";
+import { esPagoProveedor, nroFacturaSolicitud, tipoPagoSolicitud } from "@/utils/solicitudPagoOrigen";
 import type { ClientePagoEstado } from "@/types/billingEntries";
 import type { ArchivosInstructivoSolicitud } from "@/composables/usePagoProveedorInstructivo";
 
@@ -64,6 +64,8 @@ export interface SolicitudPagoMovilItem extends SolicitudPagoAccion {
   /** Bancos: del Reporte de CxP Administrativas y N.° de factura (documentos o facturas de Control de Gastos) */
   administrativaflag?: boolean | null;
   nro_factura?: string | null;
+  /** Control de Gastos: Proveedor (true) | Operativo (false) */
+  pagoproveedorflag?: boolean | null;
 }
 
 const props = defineProps<{
@@ -82,7 +84,7 @@ const props = defineProps<{
   verAnexo?: boolean;
   /** Control de Gastos: avisar las solicitudes pedidas desde el Reporte (Administración) */
   notaOrigen?: boolean;
-  /** Bancos: "Tipo de pago" (Operativo / Pago Shipper / Administrativo) */
+  /** Bancos: "Tipo de solicitud" (Proveedor / Operativo / Administrativo) */
   mostrarTipo?: boolean;
 }>();
 const emit = defineEmits<{
@@ -222,13 +224,13 @@ const solicitudesMaster = useSolicitudesMasterStore();
 const { can } = usePermissions();
 const puedeConfirmarCobro = computed(() => can("ingresosPendientesConfirmar", "MODIFICAR") || can("listControlGastos", "MODIFICAR"));
 const mastersCobro = computed(() =>
-  [...new Set(props.items.filter((s) => s.pago_instructivoflag && !s.multiexpedienteflag && Number(s.id_master) > 0).map((s) => Number(s.id_master)))].join(","));
+  [...new Set(props.items.filter((s) => esPagoProveedor(s) && !s.multiexpedienteflag && Number(s.id_master) > 0).map((s) => Number(s.id_master)))].join(","));
 watch(mastersCobro, (ids) => {
   ids.split(",").filter(Boolean).forEach((id) => void solicitudesMaster.asegurarCobros(Number(id)));
 }, { immediate: true });
-// solo las solicitudes que vienen del instructivo (pago al proveedor de Pricing) muestran el pago del cliente
+// solo los pagos a Proveedor (del instructivo o elegidos en Control de Gastos) muestran el pago del cliente
 const cobrosDe = (s: SolicitudPagoMovilItem) =>
-  !s.pago_instructivoflag || s.multiexpedienteflag || !s.id_master
+  !esPagoProveedor(s) || s.multiexpedienteflag || !s.id_master
     ? []
     : (solicitudesMaster.cobros[Number(s.id_master)] ?? []).filter((c) => !["ELIMINADA", "RECHAZADA", "BORRADOR"].includes(c.codigo_estado));
 // la solicitud de cobro a mostrar: la pendiente por confirmar primero, luego la que tiene voucher
@@ -511,7 +513,7 @@ function cobroConfirmado() {
                       class="mov__xtipo"
                       :class="`mov__xtipo--${tipoPagoSolicitud(s).clave.toLowerCase()}`"
                       :title="tipoPagoSolicitud(s).detalle"
-                    >Tipo de pago: {{ tipoPagoSolicitud(s).texto }}</span>
+                    >Tipo de solicitud: {{ tipoPagoSolicitud(s).texto }}</span>
                   </div>
 
                   <div class="mov__xexp">
@@ -1332,7 +1334,7 @@ function cobroConfirmado() {
 .mov__xclipago--NO { background: var(--sp-red-bg); color: var(--sp-red-fg); }
 .mov__xclipago--PARCIAL { background: #ffedd5; color: #c2410c; }
 .mov__xclipago--SI { background: var(--sp-green-bg); color: var(--sp-green-fg); }
-/* Tipo de pago: Operativo (Control de Gastos) · Pago Shipper (instructivo) · Administrativo */
+/* Tipo de solicitud: Proveedor (instructivo o elegido) · Operativo · Administrativo */
 .mov__xtipo {
   display: inline-block;
   margin-top: 8px;
@@ -1344,7 +1346,7 @@ function cobroConfirmado() {
   background: #e0f2fe;
   color: #075985;
 }
-.mov__xtipo--shipper {
+.mov__xtipo--proveedor {
   background: #ede9fe;
   color: #5b21b6;
 }

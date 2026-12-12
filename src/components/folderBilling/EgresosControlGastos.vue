@@ -1794,7 +1794,13 @@ const solicitudPagoForm = ref({
   id_cuenta: null as number | null,
   codigopago: "",
   comentario: "",
+  // Proveedor (true): en Bancos funciona como el pago del instructivo (pago del cliente) · Operativo (false)
+  pagoproveedorflag: null as boolean | null,
 });
+const OPCIONES_TIPO_SOLICITUD = [
+  { valor: true, texto: "Proveedor", icono: "mdi-truck-delivery-outline", detalle: "Pago al proveedor: en Bancos se ve el pago del cliente, como el del instructivo" },
+  { valor: false, texto: "Operativo", icono: "mdi-cog-outline", detalle: "Gasto operativo del expediente" },
+] as const;
 const guardandoSolicitudPago = ref(false);
 // Una sola solicitud por master / proveedor / correlativo
 const solicitudesMasterStore = useSolicitudesMasterStore();
@@ -2112,6 +2118,7 @@ const listoParaEnviar = (e: EgresoProveedor) =>
 function datosFormularioSolicitud() {
   const f = solicitudPagoForm.value;
   return {
+    pagoproveedorflag: f.pagoproveedorflag,
     id_tipopago: f.id_tipopago,
     id_cuenta: tipoPagoSeleccionado.value === "02" ? null : f.id_cuenta,
     codigopago: tipoPagoSeleccionado.value === "01" ? null : f.codigopago,
@@ -2352,7 +2359,7 @@ const pasosGuiaSolicitud = computed(() => {
 });
 const solicitudPagoValida = computed(() => {
   const f = solicitudPagoForm.value;
-  if (!f.id_tipopago) return false;
+  if (!f.id_tipopago || f.pagoproveedorflag === null) return false;
   // Transferencia: cuenta del proveedor | Código de pago: solo el código
   return tipoPagoSeleccionado.value === "02"
     ? !!f.codigopago.trim()
@@ -2512,6 +2519,7 @@ async function abrirSolicitudPagoNueva(item: EgresoProveedor, editar = false) {
     id_cuenta: null,
     codigopago: "",
     comentario: "",
+    pagoproveedorflag: null,
   };
   appStore.itemsDataAccountsNumberList = [];
   dialogSolicitudPagoNueva.value = true;
@@ -2526,6 +2534,7 @@ async function abrirSolicitudPagoNueva(item: EgresoProveedor, editar = false) {
       id_cuenta: existente.id_cuenta ?? null,
       codigopago: existente.codigopago ?? "",
       comentario: existente.comentario ?? "",
+      pagoproveedorflag: existente.pagoproveedorflag ?? null,
     };
     return;
   }
@@ -2549,6 +2558,7 @@ async function abrirSolicitudPagoNueva(item: EgresoProveedor, editar = false) {
     id_cuenta: guardado.id_cuenta ?? null,
     codigopago: guardado.codigopago ?? "",
     comentario: guardado.comentario ?? "",
+    pagoproveedorflag: guardado.pagoproveedorflag ?? null,
   };
   pdfGeneradoEnModal.value = !editar;
 }
@@ -2775,6 +2785,8 @@ async function solicitarPagoInstructivo() {
       id_cuenta: datos.id_cuenta ?? null,
       codigopago: datos.codigopago ?? "",
       comentario: datos.comentario ?? "",
+      // la del instructivo siempre es pago a Proveedor
+      pagoproveedorflag: true,
     };
     if (!solicitudPagoValida.value) {
       void Swal.fire({
@@ -4377,6 +4389,54 @@ watch(
                 {{ monedaModalSolicitudPago }}</span
               >
             </div>
+          </div>
+
+          <!-- Proveedor: en Bancos funciona como el pago del instructivo (Ver Pago del Cliente / Confirmar Ingresos) -->
+          <h4 class="mt-4 mb-2">
+            Tipo de solicitud
+            <span
+              v-if="solicitudPagoForm.pagoproveedorflag === null && !formularioSolicitudBloqueado"
+              class="solnueva__requerido"
+            >(elige una opción)</span>
+          </h4>
+          <div
+            class="solnueva__tipos"
+            role="radiogroup"
+            aria-label="Tipo de solicitud"
+          >
+            <button
+              v-for="o in OPCIONES_TIPO_SOLICITUD"
+              :key="o.texto"
+              type="button"
+              role="radio"
+              :aria-checked="solicitudPagoForm.pagoproveedorflag === o.valor"
+              class="solnueva__tipo"
+              :class="{
+                'solnueva__tipo--active':
+                  solicitudPagoForm.pagoproveedorflag === o.valor,
+              }"
+              :title="o.detalle"
+              :disabled="formularioSolicitudBloqueado"
+              @click="solicitudPagoForm.pagoproveedorflag = o.valor"
+            >
+              <v-icon
+                :color="
+                  solicitudPagoForm.pagoproveedorflag === o.valor
+                    ? 'primary'
+                    : 'grey'
+                "
+              >
+                {{
+                  solicitudPagoForm.pagoproveedorflag === o.valor
+                    ? "mdi-radiobox-marked"
+                    : "mdi-radiobox-blank"
+                }}
+              </v-icon>
+              <v-icon color="primary">
+                {{ o.icono }}
+              </v-icon>
+              {{ o.texto }}
+            </button>
           </div>
 
           <h4 class="mt-4 mb-2">Tipo de pago</h4>
@@ -6367,6 +6427,12 @@ watch(
   .solguia__pasos {
     grid-template-columns: 1fr;
   }
+}
+.solnueva__requerido {
+  margin-left: 6px;
+  color: #b42318;
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 .solnueva__tipos {
   display: grid;

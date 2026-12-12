@@ -271,8 +271,8 @@ const headers = computed(() => [
   fija("Expediente", "expediente", 160),
   fija("Proveedor", "proveedor", 170),
   fija("Monto", "monto", 160),
-  // Operativo (Control de Gastos) · Pago Shipper (instructivo) · Administrativo (Reporte de CxP Administrativas)
-  columna("Tipo de pago", "tipo_origen"),
+  // Proveedor (instructivo o elegido en Control de Gastos) · Operativo · Administrativo (Reporte de CxP Administrativas)
+  columna("Tipo de solicitud", "tipo_origen"),
   // datos para pagar: Método de pago, Banco, SWIFT (del instructivo), Beneficiario, Cuenta y N.° de Factura Comercial
   columna("Método de pago", "tipopago"),
   columna("Banco", "banco"),
@@ -1432,7 +1432,7 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
 </template>
 
 <style scoped>
-/* Tipo de pago: Operativo (Control de Gastos) · Pago Shipper (instructivo) · Administrativo */
+/* Tipo de solicitud: Proveedor (instructivo o elegido) · Operativo · Administrativo */
 .spb__tipo {
   display: inline-block;
   padding: 2px 10px;
@@ -1445,7 +1445,7 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
   background: #e0f2fe;
   color: #075985;
 }
-.spb__tipo--shipper {
+.spb__tipo--proveedor {
   background: #ede9fe;
   color: #5b21b6;
 }
