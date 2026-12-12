@@ -533,6 +533,8 @@ export interface SolicitudPagoBandeja {
   total_op?: number | string | null;
   /** del Reporte de CxP Administrativas (documentos, sin expediente) */
   administrativaflag?: boolean | null;
+  /** N.° de factura: documentos administrativos (serie-número) o facturas / proformas de Control de Gastos */
+  nro_factura?: string | null;
 }
 
 export interface OpcionFiltroSolicitudPago {

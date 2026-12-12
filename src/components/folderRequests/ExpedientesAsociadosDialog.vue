@@ -290,7 +290,7 @@ watch(abierto, (visible) => {
               <span
                 v-if="esPago"
                 role="cell"
-                data-label="Ver factura"
+                data-label="Factura del proveedor"
                 class="expas__facturas"
               >
                 <span
@@ -303,6 +303,11 @@ watch(abierto, (visible) => {
                   :key="fa.id"
                   class="expas__factura"
                 >
+                  <!-- número de la factura / proforma a la vista (si se registró) -->
+                  <span
+                    class="expas__facnum"
+                    :class="{ 'expas__sin': !fa.numero }"
+                  >{{ fa.numero ? `${tipoFactura(fa)} N.° ${fa.numero}` : `${tipoFactura(fa)} sin número` }}</span>
                   <v-btn
                     size="small"
                     variant="tonal"
@@ -529,8 +534,15 @@ watch(abierto, (visible) => {
 }
 .expas__factura {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 2px 6px;
   max-width: 100%;
+}
+.expas__facnum {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 .expas__verfac {
   min-width: 0;

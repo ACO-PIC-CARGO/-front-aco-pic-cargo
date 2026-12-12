@@ -21,6 +21,7 @@ import { tieneAprobacionesSolicitud, tieneSalidaBancosSolicitud } from "@/compos
 import { notifySuccess } from "@/utils/request";
 import { operacionBanco, usuarioCorto } from "@/utils/solicitudVista";
 import { descargarArchivo } from "@/utils/descargarArchivo";
+import { nroFacturaSolicitud, tipoPagoSolicitud } from "@/utils/solicitudPagoOrigen";
 import type { ClientePagoEstado } from "@/types/billingEntries";
 import type { ArchivosInstructivoSolicitud } from "@/composables/usePagoProveedorInstructivo";
 
@@ -60,6 +61,9 @@ export interface SolicitudPagoMovilItem extends SolicitudPagoAccion {
   numerooperacion_pago?: string | null;
   editadobancoflag?: boolean | null;
   motivo_edicion_banco?: string | null;
+  /** Bancos: del Reporte de CxP Administrativas y N.° de factura (documentos o facturas de Control de Gastos) */
+  administrativaflag?: boolean | null;
+  nro_factura?: string | null;
 }
 
 const props = defineProps<{
@@ -78,6 +82,8 @@ const props = defineProps<{
   verAnexo?: boolean;
   /** Control de Gastos: avisar las solicitudes pedidas desde el Reporte (Administración) */
   notaOrigen?: boolean;
+  /** Bancos: "Tipo de pago" (Operativo / Pago Shipper / Administrativo) */
+  mostrarTipo?: boolean;
 }>();
 const emit = defineEmits<{
   aprobar: [s: SolicitudPagoMovilItem, tipo: AreaRevision];
@@ -497,6 +503,17 @@ function cobroConfirmado() {
                     </span>
                   </div>
 
+                  <div
+                    v-if="mostrarTipo"
+                    class="mov__xcenter"
+                  >
+                    <span
+                      class="mov__xtipo"
+                      :class="`mov__xtipo--${tipoPagoSolicitud(s).clave.toLowerCase()}`"
+                      :title="tipoPagoSolicitud(s).detalle"
+                    >Tipo de pago: {{ tipoPagoSolicitud(s).texto }}</span>
+                  </div>
+
                   <div class="mov__xexp">
                     Expediente:
                     <ExpedienteVarios
@@ -626,23 +643,22 @@ function cobroConfirmado() {
                           <v-icon>mdi-content-copy</v-icon>
                         </v-btn>
                       </dd>
-                      <template v-if="s.instructivo?.nro_factura">
+                      <template v-if="nroFacturaSolicitud(s)">
                         <dt>
                           <v-icon size="18">
                             mdi-pound-box-outline
-                          </v-icon> N.° de Factura Comercial:
+                          </v-icon> N.° de Factura:
                         </dt>
                         <dd class="mov__cuenta">
-                          <span>{{ s.instructivo?.nro_factura || "—" }}</span>
+                          <span>{{ nroFacturaSolicitud(s) }}</span>
                           <v-btn
-                            v-if="s.instructivo?.nro_factura"
                             icon
                             variant="text"
                             size="x-small"
                             color="primary"
                             title="Copiar"
                             data-modo-ver="permitido"
-                            @click="copiar(s.instructivo?.nro_factura)"
+                            @click="copiar(nroFacturaSolicitud(s))"
                           >
                             <v-icon>mdi-content-copy</v-icon>
                           </v-btn>
@@ -1316,6 +1332,26 @@ function cobroConfirmado() {
 .mov__xclipago--NO { background: var(--sp-red-bg); color: var(--sp-red-fg); }
 .mov__xclipago--PARCIAL { background: #ffedd5; color: #c2410c; }
 .mov__xclipago--SI { background: var(--sp-green-bg); color: var(--sp-green-fg); }
+/* Tipo de pago: Operativo (Control de Gastos) · Pago Shipper (instructivo) · Administrativo */
+.mov__xtipo {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+.mov__xtipo--operativo {
+  background: #e0f2fe;
+  color: #075985;
+}
+.mov__xtipo--shipper {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+.mov__xtipo--administrativo {
+  background: #fff4e0;
+  color: #9a5b00;
+}
 .mov__xexp {
   margin: 10px 8px 0;
   padding: 7px 12px;

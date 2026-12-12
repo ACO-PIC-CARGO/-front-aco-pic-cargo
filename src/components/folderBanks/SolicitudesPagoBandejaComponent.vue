@@ -33,6 +33,7 @@ import ProveedorNotaPagoBoton from "@/components/comun/ProveedorNotaPagoBoton.vu
 import { useNotasPagoProveedor } from "@/composables/useNotasPagoProveedor";
 import { CONNECTION_ERROR_MESSAGE, hasFailed, notifySuccess, request } from "@/utils/request";
 import { descargarArchivo } from "@/utils/descargarArchivo";
+import { nroFacturaSolicitud, tipoPagoSolicitud } from "@/utils/solicitudPagoOrigen";
 import type {
   FacturaProveedorCargada,
   EstadoBandejaSolicitudPago,
@@ -270,13 +271,15 @@ const headers = computed(() => [
   fija("Expediente", "expediente", 160),
   fija("Proveedor", "proveedor", 170),
   fija("Monto", "monto", 160),
+  // Operativo (Control de Gastos) · Pago Shipper (instructivo) · Administrativo (Reporte de CxP Administrativas)
+  columna("Tipo de pago", "tipo_origen"),
   // datos para pagar: Método de pago, Banco, SWIFT (del instructivo), Beneficiario, Cuenta y N.° de Factura Comercial
   columna("Método de pago", "tipopago"),
   columna("Banco", "banco"),
   columna("SWIFT", "swift"),
   columna("Beneficiario", "beneficiario"),
   columna("Código / N° de cuenta", "cuenta"),
-  columna("N.° Factura Comercial", "nro_factura"),
+  columna("N.° de Factura", "nro_factura"),
   columna("Cliente Pagó", "cliente_pago"),
   columna("Estado", "estado"),
   columna("Administración", "adm"),
@@ -644,6 +647,7 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
       <SolicitudesPagoMovil
         :items="filas"
         :cargando="cargando"
+        mostrar-tipo
         :puede-aprobar="puedeModificar"
         :puede-transferir="puedeTransferir"
         :puede-editar="puedeEditarSolicitud"
@@ -849,20 +853,28 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
             />
           </div>
         </template>
+        <template #[`item.tipo_origen`]="{ item }">
+          <span
+            class="spb__tipo"
+            :class="`spb__tipo--${tipoPagoSolicitud(item).clave.toLowerCase()}`"
+            :title="tipoPagoSolicitud(item).detalle"
+          >{{ tipoPagoSolicitud(item).texto }}</span>
+        </template>
         <template #[`item.nro_factura`]="{ item }">
+          <!-- factura comercial del instructivo, documentos administrativos o facturas del proveedor en Control de Gastos -->
           <div
-            v-if="item.instructivo?.nro_factura"
-            class="spb__cuenta"
+            v-if="nroFacturaSolicitud(item)"
+            class="spb__cuenta spb__facturas"
           >
-            <span>{{ item.instructivo.nro_factura }}</span>
+            <span>{{ nroFacturaSolicitud(item) }}</span>
             <v-btn
               icon="mdi-content-copy"
               variant="text"
               size="x-small"
               color="primary"
               title="Copiar"
-              aria-label="Copiar N.° de factura comercial"
-              @click="copiar(item.instructivo.nro_factura)"
+              aria-label="Copiar N.° de factura"
+              @click="copiar(nroFacturaSolicitud(item))"
             />
           </div>
           <span
@@ -1420,6 +1432,33 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
 </template>
 
 <style scoped>
+/* Tipo de pago: Operativo (Control de Gastos) · Pago Shipper (instructivo) · Administrativo */
+.spb__tipo {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.spb__tipo--operativo {
+  background: #e0f2fe;
+  color: #075985;
+}
+.spb__tipo--shipper {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+.spb__tipo--administrativo {
+  background: #fff4e0;
+  color: #9a5b00;
+}
+/* varias facturas: se ven todas (sin cortar) */
+.spb__facturas span {
+  min-width: 140px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 /* solicitud del Reporte de CxP Administrativas */
 .spb__pill--admin {
   background: #fff4e0;
