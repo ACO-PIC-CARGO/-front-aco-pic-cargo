@@ -22,6 +22,7 @@ import { useConfigEmpresaStore } from "@/stores/configEmpresa";
 import { usePricingStore } from "@/stores/pricing";
 import { usePermissions } from "@/composables/usePermissions";
 import { useQuoteTrafficSend, type ApprovalAmounts } from "@/composables/useQuoteTrafficSend";
+import { CONCEPTO_IMPUESTO_ADUANA, useImpuestosInstructivo } from "@/composables/useImpuestosInstructivo";
 import type { SendTarget } from "@/utils/trafficSend";
 import { useSecuritysStore } from "@/stores/securitys";
 import type { AprobacionCotizacion, ArchivoDrive, ExpedienteMaster, HouseAsociadoMaster, OpcionCosto } from "@/types/cotizacion";
@@ -408,6 +409,20 @@ async function registrarNuevoPago(datos: Record<string, unknown>) {
     registrandoNuevoPago.value = false;
   }
 }
+const impuestosInstructivo = useImpuestosInstructivo();
+type AprobacionInstructivo = (typeof pricingStore.listIngresosInstructivoAprobar)[number];
+// Subtipo Grupal: el total de impuestos de aduana (el del resumen financiero) va como un concepto más en ingresos y en
+// costos, con el proveedor SUNAT de la empresa. La BD solo lo registra si la cotización es Grupal; con Aduanas unificada
+// los impuestos ya vienen en su bloque.
+function listasAprobacion(aprobacion: AprobacionInstructivo) {
+  const total = pricingStore.aduanaBlock ? 0 : impuestosInstructivo.totalImpuestos(nro_propuesta.value);
+  if (!(total > 0)) return { listCostosInstructivo: aprobacion.dataCostos, listVentasInstructivo: aprobacion.dataVentas };
+  const concepto = { service: CONCEPTO_IMPUESTO_ADUANA, descripcion: CONCEPTO_IMPUESTO_ADUANA, valor: total, igv: 0, total, sistema: "IMPUESTO_ADUANA" };
+  return {
+    listCostosInstructivo: [...aprobacion.dataCostos, { ...concepto, id: null }],
+    listVentasInstructivo: [...aprobacion.dataVentas, concepto],
+  };
+}
 function approvalAmounts(): ApprovalAmounts {
   const approval = pricingStore.listIngresosInstructivoAprobar.find((v) => v.nro_propuesta == nro_propuesta.value)!;
   const total = approval.dataIngresos.find((v) => v.descripcion === "TOTAL")!;
@@ -416,8 +431,7 @@ function approvalAmounts(): ApprovalAmounts {
     igvIngreso: total.igv,
     valorIngreso: total.valor,
     id_opcion: id_opcion.value,
-    listCostosInstructivo: approval.dataCostos,
-    listVentasInstructivo: approval.dataVentas,
+    ...listasAprobacion(approval),
   };
 }
 function getIconFile(item: ArchivoDrive) {
@@ -685,8 +699,7 @@ async function chooseExpediente() {
     totalIngreso: total.valor,
     igvIngreso: total.igv,
     valorIngreso: total.valor,
-    listCostosInstructivo: opcion.dataCostos,
-    listVentasInstructivo: opcion.dataVentas,
+    ...listasAprobacion(opcion),
     id_house: id_house.value,
     id_opcion: id_opcion.value,
     url_folderonedrive: url_folderonedrive.value,
@@ -820,14 +833,9 @@ async function continuarAprobarHouses() {
   const valor = pricingStore.listIngresosInstructivoAprobar
     .filter((v) => v.nro_propuesta == nro_propuesta.value)[0]!
     .dataIngresos.filter((v) => v.descripcion === "TOTAL")[0]!.valor;
-  const listCostosInstructivo =
-    pricingStore.listIngresosInstructivoAprobar.filter(
-      (v) => v.nro_propuesta == nro_propuesta.value,
-    )[0]!.dataCostos;
-  const listVentasInstructivo =
-    pricingStore.listIngresosInstructivoAprobar.filter(
-      (v) => v.nro_propuesta == nro_propuesta.value,
-    )[0]!.dataVentas;
+  const { listCostosInstructivo, listVentasInstructivo } = listasAprobacion(
+    pricingStore.listIngresosInstructivoAprobar.filter((v) => v.nro_propuesta == nro_propuesta.value)[0]!,
+  );
   if (id_exp.value) {
     await approveQuote({
       id_quote: route.params.id,

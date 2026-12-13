@@ -3,10 +3,10 @@ import { computed, onMounted, ref } from "vue";
 import { useDisplay } from "vuetify";
 import { usePricingStore } from "@/stores/pricing";
 import { useEnterprisesStore } from "@/stores/enterprises";
-import { calcularImpuestos, currencyFormat } from "@/utils/cotizacion";
-import { useCotizacionCalculos } from "@/composables/useCotizacionCalculos";
+import { currencyFormat } from "@/utils/cotizacion";
+import { useImpuestosInstructivo } from "@/composables/useImpuestosInstructivo";
 import type { LineaInstructivo } from "@/types/cotizacion";
-import { blockIncomeRows, blockTaxRows } from "@/components/quoteConsolidation/quoteConsolidationBlock";
+import { blockIncomeRows } from "@/components/quoteConsolidation/quoteConsolidationBlock";
 
 // Instructivo de embarque · 04 Resumen financiero: totales de ingresos, costos e impuestos de la opción que se ve,
 // con su detalle en un modal ("Ver detalles").
@@ -14,7 +14,7 @@ const props = defineProps<{ nroPropuesta: number | string | undefined }>();
 
 const pricingStore = usePricingStore();
 const enterprisesStore = useEnterprisesStore();
-const { calcularTotalFleteVentaPorOpcion } = useCotizacionCalculos();
+const impuestosInstructivo = useImpuestosInstructivo();
 const { smAndDown } = useDisplay();
 const preparando = ref(false);
 const detalle = ref<"ingresos" | "costos" | "impuestos" | null>(null);
@@ -75,33 +75,8 @@ const totalCostos = computed(() => {
 });
 
 // Impuestos de aduana: FOB, flete, seguro y CIF son la base del cálculo; el total suma del 05 en adelante.
-const aduanaTaxes = computed(() => blockTaxRows(pricingStore.aduanaBlock));
-const conImpuestos = computed(() =>
-  pricingStore.aduanaBlock
-    ? aduanaTaxes.value.length > 0
-    : pricingStore.listServices.some((servicio) => String(servicio.code_service) === "15" && (servicio.status === true || servicio.status === 1)),
-);
-const impuestos = computed(() => {
-  if (pricingStore.aduanaBlock) return aduanaTaxes.value;
-  const opcion = pricingStore.opcionCostos.find((item) => String(item.nro_propuesta) === String(props.nroPropuesta));
-  if (!conImpuestos.value || !opcion) return [];
-  const totalFlete = calcularTotalFleteVentaPorOpcion({ listCostos: opcion.listCostos });
-  return (opcion.listImpuestos ?? [])
-    .filter((item) => /^(0[1-9]|1[0-2])$/.test(String(item.codigo)))
-    .sort((a, b) => String(a.codigo).localeCompare(String(b.codigo)))
-    .map((item) => ({
-      codigo: String(item.codigo),
-      descripcion: String(item.descripcion ?? ""),
-      porcentaje: ["01", "02", "04"].includes(String(item.codigo)) ? "—" : `${numero(item.codigo01)}%`,
-      monto: numero(calcularImpuestos({
-        impuestos: opcion.listImpuestos,
-        item,
-        totalFlete,
-        datosPrincipales: pricingStore.datosPrincipales,
-      })),
-      base: Number(item.codigo) <= 4,
-    }));
-});
+const conImpuestos = computed(() => impuestosInstructivo.conImpuestos());
+const impuestos = computed(() => impuestosInstructivo.filasImpuestos(props.nroPropuesta));
 const totalImpuestos = computed(() => impuestos.value.filter((item) => !item.base).reduce((suma, item) => suma + item.monto, 0));
 
 async function prepararDatos() {

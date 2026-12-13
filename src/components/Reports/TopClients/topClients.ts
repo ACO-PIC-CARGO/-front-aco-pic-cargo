@@ -5,14 +5,35 @@ export interface TopClientRow {
   client: string;
   document: string;
   shipments: number;
+  income_pr?: number | string;
+  cost_pr?: number | string;
+  income_op?: number | string;
+  cost_op?: number | string;
   profit_pr: number | string;
   profit_op: number | string;
   last_shipment: string | null;
 }
 
+// Un expediente (house) del cliente con su ingreso y costo del Control de Gastos (detalle de la fila).
+export interface TopClientShipment {
+  id_client: number | null;
+  id_master: number;
+  id_branch: number;
+  code_master: string;
+  code_house: string;
+  fecha: string | null;
+  income_pr: number | string;
+  cost_pr: number | string;
+  income_op: number | string;
+  cost_op: number | string;
+  profit_op: number | string;
+}
+
 export interface RankedClient {
   rank: number;
   id: string;
+  // id del cliente para pedir sus expedientes (0 = houses sin cliente)
+  clientKey: number;
   client: string;
   document: string;
   shipments: number;
@@ -44,6 +65,7 @@ export const rankClients = (rows: TopClientRow[], order: TopClientsOrder, direct
     .map((row) => ({
       rank: 0,
       id: String(row.id_client ?? "sin-cliente"),
+      clientKey: Number(row.id_client) || 0,
       client: row.client,
       document: row.document,
       shipments: toNumber(row.shipments),
@@ -86,5 +108,13 @@ export const monthYear = (value: string | null): string => {
   const match = /^(\d{4})-(\d{2})/.exec(value ?? "");
   return match ? `${MONTHS[Number(match[2]) - 1]} / ${match[1]}` : "—";
 };
+
+// "2026-03-05" -> "05/03/2026"
+export const displayDate = (value: string | null): string => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? "");
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : "Sin fecha";
+};
+
+export const amount = (value: number | string | null | undefined): number => toNumber(value);
 
 export const yearsParam = (years: number[]): string => [...years].sort((a, b) => a - b).join(",");

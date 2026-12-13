@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import { request } from "@/utils/request";
-import { downloadPdf } from "@/utils/pdfDownload";
+import { downloadExcel, downloadPdf } from "@/utils/pdfDownload";
+import router from "@/router";
 import { usePermissions } from "@/composables/usePermissions";
 import { recentYears } from "@/utils/operationalReports";
 import {
   ORDER_OPTIONS,
   PAGE_SIZES,
+  amount,
   count,
+  displayDate,
   monthYear,
   rangeText,
   rankClients,
@@ -15,11 +18,14 @@ import {
   usd,
   yearsParam,
 } from "./topClients";
-import type { SortDirection, TopClientRow, TopClientsOrder } from "./topClients";
+import type { RankedClient, SortDirection, TopClientRow, TopClientShipment, TopClientsOrder } from "./topClients";
 
-const canExport = usePermissions().can("TopClientes", "EXPORTAR");
+const permissions = usePermissions();
+const canExport = permissions.can("TopClientes", "EXPORTAR");
+const canOpenMaster = permissions.canOpen("listMaster");
 const yearOptions = recentYears();
-const years = ref<number[]>(yearOptions.slice(0, 3).reverse());
+// Por defecto solo el año vigente.
+const years = ref<number[]>([new Date().getFullYear()]);
 const yearsMenu = ref(false);
 let loadedYears: string | null = null;
 const order = ref<TopClientsOrder>("shipments");
@@ -33,8 +39,8 @@ const message = ref("");
 
 const columns: { key: TopClientsOrder; title: string; subtitle?: string }[] = [
   { key: "shipments", title: "Embarques" },
-  { key: "profit", title: "Utilidad" },
   { key: "lastShipment", title: "Último embarque", subtitle: "(Mes / Año)" },
+  { key: "profit", title: "Utilidad" },
 ];
 
 // El combo muestra embarques o utilidad; al ordenar por la columna "Último embarque" queda en blanco.
@@ -69,10 +75,49 @@ const cards = computed(() => [
 
 watch([order, direction, pageSize], () => (page.value = 1));
 
+// Detalle de cada cliente: sus expedientes, pedidos al abrir la fila y guardados mientras no cambien los años.
+interface ClientDetail {
+  loading: boolean;
+  rows: TopClientShipment[];
+  message: string;
+}
+const opened = ref<string[]>([]);
+const details = ref<Record<string, ClientDetail>>({});
+
+async function loadDetail(client: RankedClient) {
+  details.value[client.id] = { loading: true, rows: [], message: "" };
+  const answer = await request<TopClientShipment>({
+    method: "get",
+    url: `${import.meta.env.VITE_URL_MAIN}top_clientes/expedientes`,
+    params: { years: loadedYears, client: client.clientKey },
+  });
+  details.value[client.id] = {
+    loading: false,
+    rows: answer.estadoflag ? answer.data : [],
+    message: answer.estadoflag ? "" : answer.mensaje ?? "No se pudieron cargar los expedientes.",
+  };
+}
+
+function toggle(client: RankedClient) {
+  if (opened.value.includes(client.id)) {
+    opened.value = opened.value.filter((id) => id !== client.id);
+    return;
+  }
+  opened.value = [...opened.value, client.id];
+  if (!details.value[client.id] || details.value[client.id]!.message) loadDetail(client);
+}
+
+// El ojo abre el expediente (Control de expediente máster) en una pestaña nueva.
+function openMaster(shipment: TopClientShipment) {
+  window.open(router.resolve({ name: "controlMasterVer", params: { id: shipment.id_master } }).href, "_blank", "noopener");
+}
+
 let current = 0;
 async function load() {
   const requestId = ++current;
   page.value = 1;
+  opened.value = [];
+  details.value = {};
   loadedYears = yearsParam(years.value);
   if (!years.value.length) {
     rows.value = [];
@@ -97,20 +142,20 @@ const reloadIfChanged = () => {
 };
 watch(yearsMenu, reloadIfChanged);
 
-// PDF con los mismos años y el mismo orden que se ve en pantalla.
-const exporting = ref(false);
-async function exportPdf() {
-  exporting.value = true;
+// PDF y Excel con los mismos años y el mismo orden que se ve en pantalla, con el detalle de cada cliente.
+const exporting = ref<"pdf" | "excel" | null>(null);
+async function exportReport(format: "pdf" | "excel") {
+  exporting.value = format;
   const selected = yearsParam(years.value);
-  await downloadPdf(
-    {
-      method: "get",
-      url: `${import.meta.env.VITE_URL_MAIN}top_clientes/pdf`,
-      params: { years: selected, order: order.value, direction: direction.value },
-    },
-    `TOP_CLIENTES_${selected.replace(/,/g, "_")}.pdf`,
-  );
-  exporting.value = false;
+  const config = {
+    method: "get",
+    url: `${import.meta.env.VITE_URL_MAIN}top_clientes/${format}`,
+    params: { years: selected, order: order.value, direction: direction.value },
+  };
+  const fileName = `TOP_CLIENTES_${selected.replace(/,/g, "_")}`;
+  if (format === "pdf") await downloadPdf(config, `${fileName}.pdf`);
+  else await downloadExcel(config, `${fileName}.xlsx`);
+  exporting.value = null;
 }
 watch(years, reloadIfChanged);
 onMounted(load);
@@ -134,16 +179,29 @@ onMounted(load);
           Ranking de clientes por embarques realizados y utilidad del Control de Gastos.
         </div>
       </div>
-      <v-btn
+      <div
         v-if="canExport"
-        color="primary"
-        prepend-icon="mdi-file-pdf-box"
-        :loading="exporting"
-        :disabled="loading || !rows.length"
-        @click="exportPdf"
+        class="d-flex ga-2"
       >
-        Exportar PDF
-      </v-btn>
+        <v-btn
+          color="primary"
+          prepend-icon="mdi-file-pdf-box"
+          :loading="exporting === 'pdf'"
+          :disabled="loading || !rows.length || !!exporting"
+          @click="exportReport('pdf')"
+        >
+          Exportar PDF
+        </v-btn>
+        <v-btn
+          color="success"
+          prepend-icon="mdi-microsoft-excel"
+          :loading="exporting === 'excel'"
+          :disabled="loading || !rows.length || !!exporting"
+          @click="exportReport('excel')"
+        >
+          Exportar Excel
+        </v-btn>
+      </div>
     </div>
 
     <v-card
@@ -301,41 +359,173 @@ onMounted(load);
               {{ message || "No hay registros para mostrar." }}
             </td>
           </tr>
-          <tr
+          <template
             v-for="row in pageRows"
             :key="row.id"
           >
-            <td class="text-center font-weight-bold">
-              {{ row.rank }}
-            </td>
-            <td>
-              <div class="font-weight-bold">
-                {{ row.client }}
-              </div>
-              <div
-                v-if="row.document"
-                class="text-body-small text-medium-emphasis"
-              >
-                {{ row.document }}
-              </div>
-            </td>
-            <td class="text-center">
-              {{ count(row.shipments) }}
-            </td>
-            <td class="text-center">
-              <v-chip
-                :color="row.profit < 0 ? 'error' : 'success'"
-                variant="tonal"
-                label
-                class="font-weight-bold top-clients__profit"
-              >
-                {{ usd(row.profit) }}
-              </v-chip>
-            </td>
-            <td class="text-center">
-              {{ monthYear(row.lastShipment) }}
-            </td>
-          </tr>
+            <tr
+              class="top-clients__row"
+              :class="{ 'top-clients__row--open': opened.includes(row.id) }"
+              tabindex="0"
+              :aria-expanded="opened.includes(row.id)"
+              @click="toggle(row)"
+              @keydown.enter="toggle(row)"
+            >
+              <td class="text-center font-weight-bold">
+                {{ row.rank }}
+              </td>
+              <td>
+                <div class="d-flex align-center ga-2">
+                  <v-icon
+                    size="small"
+                    color="primary"
+                  >
+                    {{ opened.includes(row.id) ? "mdi-chevron-down" : "mdi-chevron-right" }}
+                  </v-icon>
+                  <div>
+                    <div class="font-weight-bold">
+                      {{ row.client }}
+                    </div>
+                    <div
+                      v-if="row.document"
+                      class="text-body-small text-medium-emphasis"
+                    >
+                      {{ row.document }}
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <td class="text-center">
+                <v-chip
+                  variant="outlined"
+                  color="primary"
+                  size="small"
+                  class="font-weight-bold"
+                >
+                  {{ count(row.shipments) }}
+                </v-chip>
+              </td>
+              <td class="text-center">
+                {{ monthYear(row.lastShipment) }}
+              </td>
+              <td class="text-center">
+                <v-chip
+                  :color="row.profit < 0 ? 'error' : 'success'"
+                  variant="tonal"
+                  label
+                  class="font-weight-bold top-clients__profit"
+                >
+                  {{ usd(row.profit) }}
+                </v-chip>
+              </td>
+            </tr>
+            <tr
+              v-if="opened.includes(row.id)"
+              class="top-clients__detail"
+            >
+              <td />
+              <td colspan="4">
+                <div
+                  v-if="details[row.id]?.loading"
+                  class="d-flex align-center ga-2 py-3 text-medium-emphasis"
+                >
+                  <v-progress-circular
+                    indeterminate
+                    size="18"
+                    width="2"
+                    color="primary"
+                  />
+                  Cargando los expedientes del cliente…
+                </div>
+                <div
+                  v-else-if="details[row.id]?.message"
+                  class="py-3 text-medium-emphasis"
+                >
+                  {{ details[row.id]?.message }}
+                </div>
+                <v-table
+                  v-else
+                  density="compact"
+                  class="top-clients__shipments my-2"
+                >
+                  <thead>
+                    <tr>
+                      <th>Expediente</th>
+                      <th class="text-center">
+                        Fecha disp.
+                      </th>
+                      <th class="text-right">
+                        Ingreso PR
+                      </th>
+                      <th class="text-right">
+                        Costo PR
+                      </th>
+                      <th class="text-right">
+                        Ingreso OP
+                      </th>
+                      <th class="text-right">
+                        Costo OP
+                      </th>
+                      <th class="text-right">
+                        Profit
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="shipment in details[row.id]?.rows"
+                      :key="`${shipment.id_master}-${shipment.code_house}`"
+                    >
+                      <td>
+                        <div class="d-flex align-center ga-1">
+                          <v-btn
+                            v-if="canOpenMaster"
+                            v-tooltip="'Ver el expediente'"
+                            icon="mdi-eye-outline"
+                            variant="text"
+                            size="small"
+                            density="comfortable"
+                            color="primary"
+                            aria-label="Ver el expediente"
+                            @click.stop="openMaster(shipment)"
+                          />
+                          <div>
+                            <div class="font-weight-bold">
+                              {{ shipment.code_master }}
+                            </div>
+                            <div class="text-body-small text-medium-emphasis">
+                              House {{ shipment.code_house }}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="text-center">
+                        {{ displayDate(shipment.fecha) }}
+                      </td>
+                      <td class="text-right">
+                        {{ usd(amount(shipment.income_pr)) }}
+                      </td>
+                      <td class="text-right">
+                        {{ usd(amount(shipment.cost_pr)) }}
+                      </td>
+                      <td class="text-right">
+                        {{ usd(amount(shipment.income_op)) }}
+                      </td>
+                      <td class="text-right">
+                        {{ usd(amount(shipment.cost_op)) }}
+                      </td>
+                      <td
+                        class="text-right font-weight-bold"
+                        :class="amount(shipment.profit_op) < 0 ? 'text-error' : 'text-success'"
+                      >
+                        {{ usd(amount(shipment.profit_op)) }}
+                      </td>
+                    </tr>
+                  </tbody>
+                </v-table>
+              </td>
+            </tr>
+          </template>
         </tbody>
       </v-table>
     </v-card>
@@ -366,8 +556,8 @@ onMounted(load);
 
     <div class="text-body-small text-medium-emphasis mt-2">
       Embarques = houses del cliente según la fecha de disponibilidad del expediente. Utilidad = ingresos − costos
-      (Total Operaciones) del Control de Gastos de cada house; los costos cargados solo al expediente se reparten en
-      partes iguales entre sus houses.
+      (Operaciones) del Control de Gastos de los houses del cliente: cuando el expediente tiene varios houses, cada
+      cliente suma solo lo de su house. Haz clic en un cliente para ver sus expedientes.
     </div>
   </div>
 </template>
@@ -413,6 +603,33 @@ onMounted(load);
 .top-clients__active {
   background: rgb(var(--v-theme-primary)) !important;
   color: rgb(var(--v-theme-on-primary)) !important;
+}
+
+.top-clients__row {
+  cursor: pointer;
+}
+
+.top-clients__row:hover td,
+.top-clients__row--open td {
+  background: rgb(var(--v-theme-primary), 0.04);
+}
+
+.top-clients__detail > td {
+  background: rgb(var(--v-theme-primary), 0.02);
+}
+
+.top-clients__shipments {
+  border: 1px solid rgb(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 8px;
+}
+
+.top-clients__shipments thead th {
+  background: rgb(var(--v-theme-primary), 0.06) !important;
+  white-space: nowrap;
+}
+
+.top-clients__shipments td {
+  white-space: nowrap;
 }
 
 .top-clients__profit {
