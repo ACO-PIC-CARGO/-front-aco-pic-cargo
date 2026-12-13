@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import QuoteAlertConfirmDialog from "./QuoteAlertConfirmDialog.vue";
+import QuoteAlertDetail from "./QuoteAlertDetail.vue";
 import {
   ALERT_INFO,
   fetchHouseAlerts,
@@ -95,6 +96,7 @@ watch(() => props.houseId, load, { immediate: true });
             <div class="quote-alerts__item-desc">
               {{ alert.text }}
             </div>
+            <QuoteAlertDetail :items="alert.detalle" />
           </div>
           <v-btn
             v-if="alert.verificado"

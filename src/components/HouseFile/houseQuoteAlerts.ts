@@ -1,12 +1,20 @@
 import { request } from "@/utils/request";
 
-// Alertas importantes del house asociado a una cotización. El backend solo devuelve las que aplican:
-// permisos especiales y certificado de origen (instructivo) y carga peligrosa (step 1 de la cotización).
+// Alertas importantes del house asociado a una cotización. El backend solo devuelve las que aplican, con lo que se
+// llenó en el Pricing / instructivo (detalle): permisos especiales (datos de la carga por peso/volumen o instructivo),
+// certificado de origen (Pricing paso 2 o instructivo) y carga peligrosa (step 1 de la cotización).
 
 export type AlertCode = "PERMISOS_ESPECIALES" | "CERTIFICADO_ORIGEN" | "CARGA_PELIGROSA";
 
+export interface AlertDetail {
+  label: string;
+  valor: string;
+  archivo?: { ruta: string; name: string };
+}
+
 export interface HouseQuoteAlert {
   codigo: AlertCode;
+  detalle?: AlertDetail[];
   verificado: boolean;
   verificado_por: string | null;
   verificado_at: string | null;

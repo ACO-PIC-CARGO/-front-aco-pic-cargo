@@ -118,3 +118,23 @@ const isMet = ({ metric, comparison, value }: VisibilityCondition, cargo: CargoM
 
 export const isVisible = (notice: SpecialRateNotice | null, cargo: CargoMeasures): notice is SpecialRateNotice =>
   notice?.active === true && notice.visibility_conditions.some((condition) => isMet(condition, cargo));
+
+const METRIC_TEXT: Record<VisibilityMetric, { name: string; unit: string }> = {
+  weight_per_package: { name: "Peso por bulto", unit: "kg" },
+  total_weight: { name: "Peso total", unit: "kg" },
+  total_volume: { name: "Volumen total", unit: "m³" },
+};
+const roundTo2 = (value: number) => String(Math.round(value * 100) / 100);
+
+// Condiciones del aviso que cumple la carga, en texto ("Peso total: 7000 kg (mayor que 6000 kg)").
+// Vacío si el aviso no está activo o la carga no cumple ninguna: entonces no aplican permisos especiales.
+export const metConditionsText = (notice: SpecialRateNotice | null, cargo: CargoMeasures): string[] => {
+  if (notice?.active !== true) return [];
+  return notice.visibility_conditions
+    .filter((condition) => isMet(condition, cargo))
+    .map(({ metric, comparison, value }) => {
+      const { name, unit } = METRIC_TEXT[metric];
+      const compare = comparison === "greater_than" ? "mayor que" : "menor que";
+      return `${name}: ${roundTo2(MEASURES[metric](cargo)!)} ${unit} (${compare} ${roundTo2(value)} ${unit})`;
+    });
+};

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAppStore } from "@/stores/app";
 import { useMastersStore } from "@/stores/masters";
@@ -593,13 +593,16 @@ onMounted(async () => {
   if (route.name == "controlMaster") {
     appStore.mainTitle = "CONTROL DE EXPEDIENTE MÁSTER";
   } else if (route.name == "controlMasterEditar") {
-    nextTick(() => {
-      setTimeout(() => {
-        appStore.mainTitle =
-          "CONTROL DE EXPEDIENTE MÁSTER [EDITAR] - N° Exp:" +
-          mastersStore.nro_master;
-      }, 2000);
-    });
+    // el N° de expediente llega al cargar el master: el título se actualiza cuando esté (sin "undefined")
+    watch(
+      () => mastersStore.master_expediente,
+      (expediente) => {
+        appStore.mainTitle = expediente
+          ? `CONTROL DE EXPEDIENTE MÁSTER [EDITAR] - N° Exp: ${expediente}`
+          : "CONTROL DE EXPEDIENTE MÁSTER [EDITAR]";
+      },
+      { immediate: true },
+    );
   } else if (route.name == "controlMasterVer") {
     appStore.mainTitle = "CONTROL DE EXPEDIENTE MÁSTER [MODO VISTA]";
     formControlMasterReadonly.value = true;

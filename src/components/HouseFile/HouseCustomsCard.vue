@@ -11,6 +11,17 @@ const housesStore = useHousesStore();
 const { form } = storeToRefs(useHouseEditStore());
 const masterusuariosStore = useMasterusuariosStore();
 
+const CANAL_COLORS: Record<string, string> = {
+  ROJO: "#E53935",
+  VERDE: "#43A047",
+  NARANJA: "#FB8C00",
+  AMARILLO: "#FDD835",
+};
+
+function canalColor(canal?: string | null): string {
+  return CANAL_COLORS[String(canal ?? "").trim().toUpperCase()] ?? "#9E9E9E";
+}
+
 onMounted(() => {
   if (!masterusuariosStore.lstCanales.length) masterusuariosStore.cargarMasterDetalleCanal();
 });
@@ -61,7 +72,29 @@ onMounted(() => {
           density="compact"
           hide-details="auto"
           clearable
-        />
+        >
+          <template #item="{ props: itemProps, item }">
+            <v-list-item v-bind="itemProps">
+              <template #prepend>
+                <span
+                  class="canal-dot mr-3"
+                  :style="{ backgroundColor: canalColor(item.descripcion) }"
+                  aria-hidden="true"
+                />
+              </template>
+            </v-list-item>
+          </template>
+          <template #selection="{ item }">
+            <span class="d-inline-flex align-center">
+              <span
+                class="canal-dot mr-2"
+                :style="{ backgroundColor: canalColor(item.descripcion) }"
+                aria-hidden="true"
+              />
+              {{ item.descripcion }}
+            </span>
+          </template>
+        </v-select>
       </v-col>
     </v-row>
     <div
@@ -80,10 +113,27 @@ onMounted(() => {
         <div class="text-body-small text-medium-emphasis">
           Canal
         </div>
-        <div class="text-body-medium font-weight-bold">
+        <div class="text-body-medium font-weight-bold d-flex align-center">
+          <span
+            v-if="housesStore.house.canal_aduana"
+            class="canal-dot mr-2"
+            :style="{ backgroundColor: canalColor(housesStore.house.canal_aduana) }"
+            aria-hidden="true"
+          />
           {{ housesStore.house.canal_aduana || "—" }}
         </div>
       </div>
     </div>
   </v-card>
 </template>
+
+<style scoped>
+.canal-dot {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.06);
+}
+</style>

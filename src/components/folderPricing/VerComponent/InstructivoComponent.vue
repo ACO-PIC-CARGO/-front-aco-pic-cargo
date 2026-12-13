@@ -14,6 +14,8 @@ import ResumenFinancieroInstructivo from "./Instructivo/ResumenFinancieroInstruc
 import PagoProveedoresDialog from "./Instructivo/PagoProveedoresDialog.vue";
 import NuevoPagoProveedorDialog from "./Instructivo/NuevoPagoProveedorDialog.vue";
 import { abrirArchivo } from "@/composables/useVisorArchivo";
+import { cargoMeasuresOf, metConditionsText } from "@/components/folderPricing/specialRateNotice";
+import { useSpecialRateNotice } from "@/components/folderPricing/useSpecialRateNotice";
 import { sessionUser } from "@/utils/sesion";
 import { askExpedienteKind, askMasterAvailabilityDate } from "@/utils/expedienteChoice";
 import { generateIdempotencyKey } from "@/utils/idempotencia";
@@ -208,10 +210,22 @@ const serviciosVista = computed(() =>
     icono: ICONOS_SERVICIO.find(([patron]) => patron.test(servicio.name ?? ""))?.[1] ?? "mdi-check-decagram-outline",
   })),
 );
-// Solo lo que aplica: carga IMO y, si se respondió en Pricing, el certificado de origen (con partida y captura si exonera)
+// Solo lo que aplica: permisos especiales (si la carga activa el aviso por peso / volumen), carga IMO y, si se
+// respondió en Pricing, el certificado de origen (con partida y captura si exonera)
+const { notice: avisoPermisos } = useSpecialRateNotice();
 const detallesImportantes = computed(() => {
   const dp = pricingStore.datosPrincipales;
   const lista: { label: string; icono: string; valor: string; clase: string; alerta?: boolean; archivo?: { ruta: string; name: string } }[] = [];
+  const condicionesPermisos = metConditionsText(avisoPermisos.value, cargoMeasuresOf(dp));
+  if (condicionesPermisos.length) {
+    lista.push({
+      label: "Permisos especiales",
+      icono: "mdi-file-document-check-outline",
+      valor: `Sí · ${condicionesPermisos.join("; ")}`,
+      clase: "ie-pill--si",
+      alerta: true,
+    });
+  }
   if (typeof dp.dangerous_goods === "boolean") {
     lista.push({
       label: "Carga IMO (peligrosa)",

@@ -86,45 +86,51 @@ const puedeVerInstructivo = computed(() => !!props.datos?.id_quote);
         </div>
       </dl>
 
+      <!-- mismos botones que el aviso "Expediente Creado": apilados, a todo el ancho, con borde e ícono -->
       <footer class="mgp__pie">
         <v-btn
-          variant="flat"
-          size="x-large"
+          variant="outlined"
+          size="large"
+          block
+          prepend-icon="mdi-clock-outline"
+          class="mgp__btn"
+          @click="emit('cerrar')"
+        >
+          Ahora no
+        </v-btn>
+        <v-btn
+          variant="outlined"
+          size="large"
+          block
+          prepend-icon="mdi-file-document-outline"
+          class="mgp__btn"
+          :disabled="!puedeVerInstructivo"
+          @click="emit('instructivo')"
+        >
+          Ver instructivo
+        </v-btn>
+        <v-btn
+          variant="outlined"
+          size="large"
           block
           prepend-icon="mdi-check-circle-outline"
-          class="mgp__btn mgp__btn--principal"
+          class="mgp__btn"
           :loading="confirmando"
           @click="emit('gestionando')"
         >
           Ya lo estoy gestionando
         </v-btn>
-        <div class="mgp__secundarios">
-          <v-btn
-            variant="outlined"
-            size="large"
-            prepend-icon="mdi-file-document-outline"
-            class="mgp__btn"
-            :disabled="!puedeVerInstructivo"
-            @click="emit('instructivo')"
-          >
-            Ver instructivo
-          </v-btn>
-          <v-btn
-            variant="text"
-            size="large"
-            class="mgp__btn mgp__btn--texto"
-            @click="emit('cerrar')"
-          >
-            Ahora no
-          </v-btn>
-        </div>
       </footer>
     </div>
   </article>
 </template>
 
 <style scoped>
+/* nunca más alto que la pantalla: la cabecera queda fija y el cuerpo hace scroll si no entra */
 .mgp {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 48px);
   overflow: hidden;
   background: #ffffff;
   border-radius: 22px;
@@ -132,6 +138,7 @@ const puedeVerInstructivo = computed(() => !!props.datos?.id_quote);
   color: #1f2a44;
 }
 .mgp__head {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -177,7 +184,10 @@ const puedeVerInstructivo = computed(() => !!props.datos?.id_quote);
   color: #5b3a00 !important;
 }
 .mgp__body {
-  padding: 20px 24px 24px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 24px 24px;
 }
 .mgp__texto {
   margin: 0;
@@ -221,7 +231,7 @@ const puedeVerInstructivo = computed(() => !!props.datos?.id_quote);
   grid-template-columns: minmax(170px, 40%) 1fr;
   align-items: center;
   gap: 12px;
-  padding: 10px 4px;
+  padding: 8px 4px;
   border-bottom: 1px solid #e3e9f2;
 }
 .mgp__fila:last-child {
@@ -247,29 +257,20 @@ const puedeVerInstructivo = computed(() => !!props.datos?.id_quote);
 .mgp__pie {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-top: 22px;
+  gap: 10px;
+  margin-top: 18px;
 }
 .mgp__btn {
+  font-size: 17px !important;
   font-weight: 800 !important;
-  letter-spacing: 0 !important;
   text-transform: none !important;
+  letter-spacing: 0 !important;
+  color: #0f1f3d !important;
+  border: 2px solid #12306b !important;
   border-radius: 14px !important;
 }
-.mgp__btn--principal {
-  font-size: 19px !important;
-  color: #ffffff !important;
-  background: #1a7f3c !important;
-}
-.mgp__secundarios {
-  display: flex;
-  gap: 12px;
-}
-.mgp__secundarios > * {
-  flex: 1;
-}
-.mgp__btn--texto {
-  color: #5b6b86 !important;
+.mgp__btn:hover {
+  background: #eef5ff;
 }
 @media (max-width: 600px) {
   .mgp__head {
@@ -290,8 +291,8 @@ const puedeVerInstructivo = computed(() => !!props.datos?.id_quote);
     grid-template-columns: 1fr;
     gap: 2px;
   }
-  .mgp__secundarios {
-    flex-direction: column;
+  .mgp__btn {
+    font-size: 16px !important;
   }
 }
 </style>

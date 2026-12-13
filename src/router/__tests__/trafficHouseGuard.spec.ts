@@ -6,7 +6,9 @@ import type { HouseDetalle } from "@/types/operaciones";
 const housesStore = vi.hoisted(() => ({ house: {} as HouseDetalle, verHouse: vi.fn() }));
 let houseOnServer: HouseDetalle = {};
 
+const appStore = vi.hoisted(() => ({ spiner: false }));
 vi.mock("@/stores/houses", () => ({ useHousesStore: () => housesStore }));
+vi.mock("@/stores/app", () => ({ useAppStore: () => appStore }));
 
 const route = (name: string, id = "4613") => ({ name, params: { id } }) as unknown as RouteLocationNormalized;
 
@@ -43,5 +45,25 @@ describe("trafficHouseGuard", () => {
     houseOnServer = {};
 
     expect(await trafficHouseGuard(route("controlHouseVer", "999999"))).toBeUndefined();
+  });
+
+  test("from a master the house opens right away, without asking for it first", async () => {
+    expect(await trafficHouseGuard(route("controlHouseEditar"), route("controlMasterEditar", "3324"))).toBeUndefined();
+    expect(await trafficHouseGuard(route("controlHouseVer"), route("controlMasterVer", "3324"))).toBeUndefined();
+    expect(housesStore.verHouse).not.toHaveBeenCalled();
+  });
+
+  test("while it asks for the house the loading notice shows, and it goes away after", async () => {
+    houseOnServer = { id: 4500, id_master: 812 };
+    let loadingWhileAsking = false;
+    housesStore.verHouse.mockImplementationOnce(async () => {
+      loadingWhileAsking = appStore.spiner;
+      housesStore.house = houseOnServer;
+    });
+
+    await trafficHouseGuard(route("controlHouseEditar", "4500"), route("listHouse"));
+
+    expect(loadingWhileAsking).toBe(true);
+    expect(appStore.spiner).toBe(false);
   });
 });

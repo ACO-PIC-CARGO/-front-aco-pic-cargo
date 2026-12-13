@@ -3,7 +3,6 @@ import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAppStore } from "@/stores/app";
 import Swal from "sweetalert2";
-import { useEntitiesStore } from "@/stores/entities";
 import { usePricingStore } from "@/stores/pricing";
 import { usePermissions } from "@/composables/usePermissions";
 import { sessionBranchId } from "@/utils/sesion";
@@ -21,6 +20,7 @@ import { FOLDER_NOT_CREATED } from "@/components/folderPricing/quoteRules";
 import { chosenOptionTitle, withChosenOption } from "@/utils/selectOptions";
 import { useShipmentSubtypeStore } from "@/stores/shipmentSubtype";
 import QuotePriorityField from "@/components/folderPricing/QuotePriorityField.vue";
+import ClientPickerDialog from "@/components/comun/ClientPickerDialog.vue";
 
 withDefaults(
   defineProps<{ mostrarBtn?: boolean; editableFlag?: boolean; recargarFlag?: boolean }>(),
@@ -33,20 +33,12 @@ const router = useRouter();
 const appStore = useAppStore();
 const filesStore = useFilesStore();
 const pricingStore = usePricingStore();
-const entitiesStore = useEntitiesStore();
 const { can } = usePermissions();
 const canSaveQuote = route.name === "newQuote" ? can("newQuote", "NUEVO") : can("lstQuote", "MODIFICAR");
 
 const dialogFiles = ref(false);
-const search = ref("");
 const buscarClienteDialog = ref(false);
 const mostrarContinuarFlag = ref(true);
-const headers = [
-  { title: "Documento", key: "document" },
-  { title: "Nombres (s)", key: "nombrecompleto" },
-  { title: "Teléfono", key: "phone" },
-  { value: "action" },
-];
 const servicesActuales = ref<Servicio[]>([]);
 const nuevosServicios = ref<Servicio[]>([]);
 const opcionNuevos = ref<OpcionCosto[]>([]);
@@ -134,23 +126,6 @@ const mostrarProveedorFlag = computed(() => {
   return exw.length > 0 ? true : false;
 });
 
-watch(
-  () => appStore.registroClienteFlag,
-  async () => {
-    appStore.spiner = true;
-    await appStore._getEntitiesCliente();
-    appStore.spiner = false;
-    const cliente = appStore.itemsEntities.find(
-      (v: ClienteListado) => v.id == entitiesStore.id,
-    );
-    if (cliente) {
-      pricingStore.datosPrincipales.id_entitie = cliente.id;
-      pricingStore.datosPrincipales.nombre = cliente.nombrecompleto;
-      pricingStore.datosPrincipales.telefono = cliente.phone;
-    }
-    buscarClienteDialog.value = false;
-  },
-);
 
 onMounted(async () => {
   frmDatosPrincipales.value!.resetValidation();
@@ -186,15 +161,11 @@ function abrirNuevaCotizacion() {
     window.location.reload();
   }, 500);
 }
-function registrarNuevoCliente() {
-  appStore.modalEntitie = true;
-}
+// Buscar Cliente: búsqueda paginada en el servidor (ClientPickerDialog); el cliente recién creado se elige solo.
 function abrirModalCliente() {
   buscarClienteDialog.value = true;
-  appStore.itemsEntities = [];
-  appStore._getEntitiesCliente();
 }
-function guardarCliente(e: unknown, { item }: { item: ClienteListado }) {
+function guardarCliente(item: ClienteListado) {
   if (!item.phone) {
     Swal.fire({
       icon: "warning",
@@ -743,61 +714,11 @@ function recargarNuevo(id_incoterms?: number | string) {
         </v-form>
       </v-card-text>
     </v-card>
-    <!-- dIALOG -->
-    <v-dialog
+    <ClientPickerDialog
       v-model="buscarClienteDialog"
-      max-width="80%"
-      v-if="buscarClienteDialog"
-    >
-      <v-card>
-        <v-card-title class="d-flex align-center flex-wrap">
-          Buscar Cliente<v-spacer />
-          <v-btn
-            v-if="canSaveQuote"
-            color="success"
-            @click="registrarNuevoCliente"
-            size="small"
-          >
-            Nuevo Cliente
-          </v-btn>
-        </v-card-title>
-        <v-card-text>
-          <v-container>
-            <v-row>
-              <v-col cols="12">
-                <v-text-field
-                  label="Buscar..."
-                  v-model="search"
-                />
-              </v-col>
-              <v-col cols="12">
-                <v-data-table
-                  :headers="headers"
-                  :items="appStore.itemsEntities"
-                  :search="search"
-                  @dblclick:row="guardarCliente"
-                  item-value="index"
-                  :loading="appStore.itemsEntities.length == 0"
-                  loading-text="Buscando Clientes..."
-                >
-                  <template #[`item.action`]="{ item }">
-                    <v-btn
-                      size="small"
-                      color="success"
-                      @click="guardarCliente(null, { item: item as ClienteListado })"
-                    >
-                      Seleccionar <v-icon class="mx-2">
-                        mdi-account-plus
-                      </v-icon>
-                    </v-btn>
-                  </template>
-                </v-data-table>
-              </v-col>
-            </v-row>
-          </v-container>
-        </v-card-text>
-      </v-card>
-    </v-dialog>
+      :can-create="canSaveQuote"
+      @select="guardarCliente"
+    />
     <v-dialog
       v-model="dialogFiles"
       max-width="40%"

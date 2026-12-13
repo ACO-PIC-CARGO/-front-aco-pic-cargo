@@ -34,6 +34,8 @@ import { usePuertoStore } from "@/stores/puerto";
 import { usePricingStore } from "@/stores/pricing";
 import { instructivoShippersRequest } from "@/utils/instructivoEndpoints";
 import { useShipmentSubtypeStore } from "@/stores/shipmentSubtype";
+import { cargoMeasuresOf, metConditionsText } from "@/components/folderPricing/specialRateNotice";
+import { getSpecialRateNotice } from "@/views/Configuracion/Pricing/specialRateNoticeApi";
 import type { ArchivoComprobante, ArchivoInicial } from "@/types/archivos";
 import type { Modalidad } from "@/types/catalogos";
 import type { ProveedorPricing } from "@/types/entidades";
@@ -1043,11 +1045,31 @@ const certificadoOrigenTexto = computed(() => {
   }
   return certificadoOrigenSiNo.value === "No" ? "No" : "";
 });
+// Carga peligrosa: viene del Pricing (step 1 "¿Mercancía peligrosa (DG/IMO)?"); en el instructivo solo se muestra.
+const cargaPeligrosaTexto = computed(() => {
+  const dangerous = pricingStore.datosPrincipales.dangerous_goods;
+  if (dangerous === true) return "Sí · Solicitar al cliente MSDS y CNASS";
+  return dangerous === false ? "No" : "";
+});
 const permisosTexto = computed(() => {
   const respuesta = permisosEspecialesSiNo.value === "Si" ? "Sí" : permisosEspecialesSiNo.value === "No" ? "No" : "";
   const comentario = String(datosManuales.value.comentarioPermisos ?? "").trim();
   return [respuesta, comentario].filter(Boolean).join(": ");
 });
+// Permisos especiales: si la carga del Pricing (peso / volumen / peso por bulto) activa el aviso de la empresa,
+// el instructivo arranca en "Sí" con las condiciones que se cumplen. No pisa lo que ya se respondió.
+async function prellenarPermisosDesdeCarga() {
+  try {
+    const condiciones = metConditionsText(await getSpecialRateNotice(), cargoMeasuresOf(pricingStore.datosPrincipales));
+    if (!condiciones.length || siNoDe(datosManuales.value.permisosEspeciales)) return;
+    datosManuales.value.permisosEspeciales = "Si";
+    if (textoVacio(datosManuales.value.comentarioPermisos)) {
+      datosManuales.value.comentarioPermisos = `Según los datos de la carga: ${condiciones.join("; ")}.`;
+    }
+  } catch (error) {
+    console.error(error);
+  }
+}
 // 6.3 "Tipo de documento": siempre "Factura Comercial del Proveedor" (tipo 1 = Factura en Control de Gastos), fijo.
 // Al aprobar, el comprobante / datos de transferencia se carga solo como documento a pagar con este tipo.
 const TIPO_DOCUMENTO_PAGO_FIJO = "1";
@@ -1787,6 +1809,7 @@ async function generarHTMLPDF(guardarFlag?: boolean) {
     seguroTexto: seguroTexto.value,
     certificadoOrigenTexto: certificadoOrigenTexto.value,
     permisosTexto: permisosTexto.value,
+    cargaPeligrosaTexto: cargaPeligrosaTexto.value,
     // Pago al proveedor: mismo contenido que la previsualización
     metodoPagoTexto: metodoPagoTexto.value,
     pagoClienteTexto: pagoClienteTexto.value,
@@ -1930,6 +1953,7 @@ async function generarHTML() {
         ${_tr("<b>SEGURO DE MERCANCIA</b>", seguroTexto.value)}
         ${_tr("<b>LIBERA AD VALOREM CON CERTIFICADO DE ORIGEN</b>", certificadoOrigenTexto.value)}
         ${_tr("<b>PERMISOS ESPECIALES</b>", permisosTexto.value)}
+        ${_tr("<b>CARGA PELIGROSA (DG/IMO)</b>", cargaPeligrosaTexto.value)}
         ${_tr(
       "OBSERVACIONES ADICIONALES 1",
       datosManuales.value.observacion1,
@@ -2329,6 +2353,7 @@ onMounted(async () => {
       datosManuales.value.certificadoOrigen = adValorem.exonera ? "Si" : "No";
       if (adValorem.exonera && !datosManuales.value.partidaArancelaria) datosManuales.value.partidaArancelaria = adValorem.partida ?? "";
     }
+    void prellenarPermisosDesdeCarga();
   } catch (error) {
     console.error(error);
   }
@@ -4375,6 +4400,16 @@ watch(() => datosManuales.value.agregarOtros, () => {
               :active="pasoActivo === 'permisos'"
             >
               {{ permisosTexto }}
+            </InstructivoPreviewRow>
+            <InstructivoPreviewRow
+              v-if="cargaPeligrosaTexto"
+              icon="mdi-fire-alert"
+              label="Carga peligrosa (DG/IMO)"
+            >
+              <span
+                class="ins-chip"
+                :class="claseSiNo(cargaPeligrosaTexto)"
+              >{{ cargaPeligrosaTexto }}</span>
             </InstructivoPreviewRow>
             <InstructivoPreviewRow
               icon="mdi-text-box-outline"

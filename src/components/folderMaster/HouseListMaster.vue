@@ -181,11 +181,19 @@ async function aplicarCambioExpediente() {
     await Swal.fire({ icon: "error", text: HOUSE_NOT_MOVED });
   }
 }
-function showHouse(id: number) {
-  if (route.name == "controlMasterEditar") {
-    router.push("/home/folderHouse/control/editar/" + id);
-  } else if (route.name == "controlMasterVer") {
-    router.push("/home/folderHouse/control/ver/" + id);
+// Ver house: en modo vista abre el house en vista; si no, en edición. Si no se puede abrir, se dice por qué.
+async function showHouse(id: number | undefined) {
+  if (!id) {
+    void Swal.fire({ icon: "warning", text: "No encontramos este house. Recarga la página e intenta de nuevo." });
+    return;
+  }
+  try {
+    const name = isViewMode.value ? "controlHouseVer" : "controlHouseEditar";
+    const failure = await router.push({ name, params: { id: String(id) } });
+    if (failure) console.warn("No se abrió el house", failure);
+  } catch (error) {
+    console.error(error);
+    void Swal.fire({ icon: "error", text: "No pudimos abrir el house. Intenta de nuevo." });
   }
 }
 function computePesoVolumetrico(item: HouseDeMaster) {
@@ -401,10 +409,10 @@ onMounted(async () => {
                       icon
                       size="small"
                       color="info"
-                      aria-label="Abrir house"
+                      aria-label="Ver house"
                       @click.stop="showHouse(item.id)"
                     >
-                      <v-icon>mdi-open-in-new</v-icon>
+                      <v-icon>mdi-eye-outline</v-icon>
                     </v-btn>
                     <v-btn
                       v-if="!isViewMode && can('listMaster', 'ELIMINAR')"
@@ -483,10 +491,10 @@ onMounted(async () => {
                   icon
                   size="small"
                   color="info"
-                  aria-label="Abrir house"
+                  aria-label="Ver house"
                   @click.stop="showHouse(item.id)"
                 >
-                  <v-icon>mdi-open-in-new</v-icon>
+                  <v-icon>mdi-eye-outline</v-icon>
                 </v-btn>
                 <v-btn
                   v-if="!isViewMode && can('listMaster', 'ELIMINAR')"

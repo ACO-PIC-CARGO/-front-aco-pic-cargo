@@ -7,6 +7,7 @@ import PricingDatosPrincipales from "@/components/folderPricing/DatosPrincipales
 import PricingCostos from "@/components/folderPricing/Costos/CostosComponent.vue";
 import AduanaDatosPrincipales from "@/components/folderAduana/DatosPrincipales.vue";
 import AduanaCostos from "@/components/folderAduana/Costos/CostosComponent.vue";
+import ClientPickerDialog from "@/components/comun/ClientPickerDialog.vue";
 
 const route = vi.hoisted(() => ({ name: "newQuote", params: {} as Record<string, string> }));
 vi.mock("vue-router", () => ({ useRoute: () => route, useRouter: () => ({ push: vi.fn() }) }));
@@ -39,7 +40,12 @@ const mountWith = async (screen: Component, quoteScreen: string, actions: string
   Object.assign(wrapper.vm as unknown as Record<string, unknown>, state);
   await flushPromises();
 };
-const newClientShown = () => wrapper!.text().replace(/\s+/g, " ").toUpperCase().includes("NUEVO CLIENTE");
+// Pricing usa el ClientPickerDialog compartido (el permiso llega en can-create); Aduanas aún tiene su propio diálogo.
+const newClientShown = () => {
+  const picker = wrapper!.findComponent(ClientPickerDialog);
+  if (picker.exists()) return picker.props("canCreate") === true;
+  return wrapper!.text().replace(/\s+/g, " ").toUpperCase().includes("NUEVO CLIENTE");
+};
 const newProviderShown = () => wrapper!.find('v-icon-stub[icon="mdi-plus"]').exists();
 
 describe.each([

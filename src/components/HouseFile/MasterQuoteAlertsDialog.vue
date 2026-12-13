@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import HouseQuoteAlertsDialog from "./HouseQuoteAlertsDialog.vue";
 import QuoteAlertConfirmDialog from "./QuoteAlertConfirmDialog.vue";
+import QuoteAlertDetail from "./QuoteAlertDetail.vue";
 import {
   ALERT_CODES,
   ALERT_INFO,
@@ -151,7 +152,7 @@ watch(() => props.masterId, load, { immediate: true });
               <v-menu
                 v-if="alertOf(house, codigo)"
                 location="bottom"
-                max-width="280"
+                max-width="360"
               >
                 <template #activator="{ props: menuProps }">
                   <v-btn
@@ -167,6 +168,7 @@ watch(() => props.masterId, load, { immediate: true });
                 </template>
                 <v-card class="pa-3 text-body-medium">
                   {{ ALERT_INFO[codigo].text }}
+                  <QuoteAlertDetail :items="alertOf(house, codigo)?.detalle" />
                 </v-card>
               </v-menu>
               <div
