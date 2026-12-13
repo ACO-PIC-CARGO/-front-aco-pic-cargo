@@ -22,7 +22,7 @@ import type { RankedClient, SortDirection, TopClientRow, TopClientShipment, TopC
 
 const permissions = usePermissions();
 const canExport = permissions.can("TopClientes", "EXPORTAR");
-const canOpenMaster = permissions.canOpen("listMaster");
+const canOpenMaster = permissions.canOpen("listControlGastos");
 const yearOptions = recentYears();
 // Por defecto solo el año vigente.
 const years = ref<number[]>([new Date().getFullYear()]);
@@ -107,9 +107,9 @@ function toggle(client: RankedClient) {
   if (!details.value[client.id] || details.value[client.id]!.message) loadDetail(client);
 }
 
-// El ojo abre el expediente (Control de expediente máster) en una pestaña nueva.
+// El ojo abre el Control de Gastos del expediente (solo ver) en una pestaña nueva.
 function openMaster(shipment: TopClientShipment) {
-  window.open(router.resolve({ name: "controlMasterVer", params: { id: shipment.id_master } }).href, "_blank", "noopener");
+  window.open(router.resolve({ name: "verControlGasto", params: { id: shipment.id_master, id_branch: shipment.id_branch } }).href, "_blank", "noopener");
 }
 
 let current = 0;
@@ -480,13 +480,13 @@ onMounted(load);
                         <div class="d-flex align-center ga-1">
                           <v-btn
                             v-if="canOpenMaster"
-                            v-tooltip="'Ver el expediente'"
+                            v-tooltip="'Ver el control de gastos'"
                             icon="mdi-eye-outline"
                             variant="text"
                             size="small"
                             density="comfortable"
                             color="primary"
-                            aria-label="Ver el expediente"
+                            aria-label="Ver el control de gastos"
                             @click.stop="openMaster(shipment)"
                           />
                           <div>

@@ -11,7 +11,7 @@ import { downloadExcel, downloadPdf } from "@/utils/pdfDownload";
 
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
 vi.mock("@/utils/pdfDownload", () => ({ downloadPdf: vi.fn(async () => true), downloadExcel: vi.fn(async () => true) }));
-vi.mock("@/router", () => ({ default: { resolve: ({ name, params }: { name: string; params: { id: number } }) => ({ href: `/#/${name}/${params.id}` }) } }));
+vi.mock("@/router", () => ({ default: { resolve: ({ name, params }: { name: string; params: Record<string, number> }) => ({ href: `/#/${name}/${Object.values(params).join("/")}` }) } }));
 
 globalThis.ResizeObserver ??= class {
   observe() {}
@@ -170,7 +170,7 @@ const SHIPMENTS = [
 ];
 
 test("clicking a client opens its expedientes with income, cost and profit, and the eye opens the expediente", async () => {
-  sessionStorage.setItem("permissions", JSON.stringify({ controlled: ["TopClientes", "listMaster"], screens: [{ route: "TopClientes", actions: ["VER"] }, { route: "listMaster", actions: ["VER"] }] }));
+  sessionStorage.setItem("permissions", JSON.stringify({ controlled: ["TopClientes", "listControlGastos"], screens: [{ route: "TopClientes", actions: ["VER"] }, { route: "listControlGastos", actions: ["VER"] }] }));
   await mountScreen();
   const year = new Date().getFullYear();
   httpMock.mockResolvedValue({ data: accepted(SHIPMENTS) });
@@ -187,8 +187,8 @@ test("clicking a client opens its expedientes with income, cost and profit, and 
   expect(detail).toContain("US$ 850.00");
   expect(detail).toContain("US$ 450.00");
 
-  await wrapper!.find('.top-clients__detail button[aria-label="Ver el expediente"]').trigger("click");
-  expect(open).toHaveBeenCalledWith("/#/controlMasterVer/77", "_blank", "noopener");
+  await wrapper!.find('.top-clients__detail button[aria-label="Ver el control de gastos"]').trigger("click");
+  expect(open).toHaveBeenCalledWith("/#/verControlGasto/77/1", "_blank", "noopener");
 
   await wrapper!.findAll("tr.top-clients__row")[0]!.trigger("click");
   expect(wrapper!.find(".top-clients__detail").exists()).toBe(false);
@@ -196,7 +196,7 @@ test("clicking a client opens its expedientes with income, cost and profit, and 
 });
 
 test("without access to the expedientes the detail shows no eye", async () => {
-  sessionStorage.setItem("permissions", JSON.stringify({ controlled: ["TopClientes", "listMaster"], screens: [{ route: "TopClientes", actions: ["VER"] }] }));
+  sessionStorage.setItem("permissions", JSON.stringify({ controlled: ["TopClientes", "listControlGastos"], screens: [{ route: "TopClientes", actions: ["VER"] }] }));
   await mountScreen();
   httpMock.mockResolvedValue({ data: accepted(SHIPMENTS) });
 
@@ -204,5 +204,5 @@ test("without access to the expedientes the detail shows no eye", async () => {
   await flushPromises();
 
   expect(wrapper!.find(".top-clients__detail").text()).toContain("2026MBL01700");
-  expect(wrapper!.find('.top-clients__detail button[aria-label="Ver el expediente"]').exists()).toBe(false);
+  expect(wrapper!.find('.top-clients__detail button[aria-label="Ver el control de gastos"]').exists()).toBe(false);
 });
