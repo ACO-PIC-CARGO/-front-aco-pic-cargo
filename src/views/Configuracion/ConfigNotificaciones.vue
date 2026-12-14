@@ -4,6 +4,8 @@ import { useDisplay } from "vuetify";
 import { useAppStore } from "@/stores/app";
 import { usePermissions } from "@/composables/usePermissions";
 import { CONNECTION_ERROR_MESSAGE, notifySuccess, request } from "@/utils/request";
+import SelectArbol from "@/components/Configuracion/SelectArbol.vue";
+import type { GrupoLista } from "@/components/Configuracion/ListaDestinatarios.vue";
 import Swal from "sweetalert2";
 
 // EMPRESA Y USUARIO > Configuración de notificaciones: qué usuarios de Administración y de Operaciones reciben
@@ -24,7 +26,15 @@ interface Notificacion {
   roles?: { id_position: number; nombre: string }[];
 }
 interface RolOpcion { id_position: number; nombre: string; usuarios: number }
-interface UsuarioOpcion { id_user: number; usuario: string; nombre: string; perfiles: string | null; codigos_perfil: string[] | null }
+interface UsuarioOpcion {
+  id_user: number;
+  usuario: string;
+  nombre: string;
+  perfiles: string | null;
+  codigos_perfil: string[] | null;
+  email?: string | null;
+  roles?: { id_position: number; nombre: string }[] | null;
+}
 
 const MODULOS: { codigo: Notificacion["modulo"]; titulo: string; icono: string }[] = [
   { codigo: "INGRESO", titulo: "Ingresos", icono: "mdi-login-variant" },
@@ -34,11 +44,8 @@ const MODULOS: { codigo: Notificacion["modulo"]; titulo: string; icono: string }
 ];
 // cada lista con su gente: códigos de perfil (table_position) que se ofrecen en cada área
 const PERFILES_AREA: Record<Area, string[] | null> = { ADM: ["04", "01"], OPE: ["03", "E43", "01"], USR: null };
-const AREAS: { area: Area; titulo: string; icono: string }[] = [
-  { area: "ADM", titulo: "Administración", icono: "mdi-calendar-account-outline" },
-  { area: "OPE", titulo: "Operaciones", icono: "mdi-truck-fast-outline" },
-];
-const areasDe = (n: Notificacion): Area[] => (n.porrolflag ? ["USR"] : ["ADM", "OPE"]);
+// todas las alertas: por rol (izquierda) y por usuario en árbol Rol → Usuario (derecha)
+const areasDe = (): Area[] => ["USR"];
 
 const appStore = useAppStore();
 const { can } = usePermissions();
@@ -61,9 +68,11 @@ const guardando = ref<string | null>(null);
 // usuarios de la sucursal con los perfiles del área + los ya configurados en esa área que no estén en la lista
 // (siempre con su nombre, nunca el id)
 type Opcion = { value: number; title: string; subtitle: string };
+// "Juanito Perez (juanito@empresa.com)"
+const personaDe = (u: UsuarioOpcion) => `${u.nombre || u.usuario}${u.email ? ` (${u.email})` : ""}`;
 const opcion = (u: UsuarioOpcion): Opcion => ({
   value: u.id_user,
-  title: u.nombre || u.usuario,
+  title: personaDe(u),
   subtitle: [u.usuario, u.perfiles].filter(Boolean).join(" · "),
 });
 function opcionesDe(codigo: string, area: Area): Opcion[] {
@@ -76,7 +85,7 @@ function opcionesDe(codigo: string, area: Area): Opcion[] {
   const ids = new Set(lista.map((o) => o.value));
   const n = notificaciones.value.find((x) => x.codigo === codigo);
   for (const d of n?.destinatarios ?? []) {
-    if (d.area !== area || ids.has(d.id_user)) continue;
+    if ((area !== "USR" && d.area !== area) || ids.has(d.id_user)) continue;
     ids.add(d.id_user);
     const u = usuarios.value.find((x) => x.id_user === d.id_user);
     lista.push(u
@@ -85,9 +94,32 @@ function opcionesDe(codigo: string, area: Area): Opcion[] {
   }
   return lista;
 }
-// nombres de todos los usuarios (para el "+N" y la lista debajo del buscador)
+// árbol Rol → Usuario de las opciones del área: un usuario con varios roles sale en cada uno
+// (marcarlo en uno lo marca en todos); los que no están en la sucursal, en su propio grupo
+function arbolDe(codigo: string, area: Area): GrupoLista[] {
+  const grupos = new Map<string, GrupoLista>();
+  const grupo = (key: string, title: string) => {
+    if (!grupos.has(key)) grupos.set(key, { key, title, items: [] });
+    return grupos.get(key)!;
+  };
+  for (const o of opcionesDe(codigo, area)) {
+    const u = usuarios.value.find((x) => x.id_user === o.value);
+    const item = { value: o.value, title: o.title, subtitle: o.subtitle };
+    if (!u) grupo("~fuera", "Sin acceso a esta sucursal").items.push(item);
+    else if (!(u.roles ?? []).length) grupo("~sin-rol", "Sin rol").items.push(item);
+    for (const r of u?.roles ?? []) grupo(`r${r.id_position}`, r.nombre).items.push(item);
+  }
+  return [...grupos.values()]
+    .map((g) => ({ ...g, items: g.items.sort((a, b) => a.title.localeCompare(b.title)) }))
+    .sort((a, b) => (a.key.startsWith("~") === b.key.startsWith("~") ? a.title.localeCompare(b.title) : a.key.startsWith("~") ? 1 : -1));
+}
+// "Administrador - Juanito Perez (juanito@empresa.com)" (para el "+N" y la lista debajo del combo)
+const etiquetaDe = (u: UsuarioOpcion) => {
+  const rolesU = (u.roles ?? []).map((r) => r.nombre).sort((a, b) => a.localeCompare(b));
+  return `${rolesU.length ? rolesU.join(", ") : "Sin rol"} - ${personaDe(u)}`;
+};
 const nombres = computed(() => {
-  const mapa = new Map<number, string>(usuarios.value.map((u) => [u.id_user, u.nombre || u.usuario]));
+  const mapa = new Map<number, string>(usuarios.value.map((u) => [u.id_user, etiquetaDe(u)]));
   for (const n of notificaciones.value) for (const d of n.destinatarios) if (!mapa.has(d.id_user)) mapa.set(d.id_user, d.nombre || d.usuario);
   return mapa;
 });
@@ -96,8 +128,6 @@ const nombreDe = (id: number) => nombres.value.get(id) ?? "Usuario";
 const moduloAbierto = ref<string | null>(null);
 // acordeón: una sola alerta abierta a la vez (al entrar, todas cerradas)
 const abierta = ref<string | null>(null);
-// cada usuario con su correo y perfiles debajo del nombre
-const itemProps = (item: { subtitle: string }) => ({ subtitle: item.subtitle });
 const porModulo =(modulo: Notificacion["modulo"]) => notificaciones.value.filter((n) => n.modulo === modulo);
 const ordenados = (ids: number[]) => [...ids].sort((a, b) => a - b).join(",");
 const cambiaronRoles = (codigo: string) =>
@@ -119,6 +149,7 @@ const opcionesRoles = (codigo: string): Opcion[] => {
   }
   return lista;
 };
+const rolesGrupo = (codigo: string): GrupoLista[] => [{ key: "roles", title: "", items: opcionesRoles(codigo) }];
 const nombreRol = (id: number) =>
   roles.value.find((r) => r.id_position === id)?.nombre
   ?? notificaciones.value.flatMap((n) => n.roles ?? []).find((r) => r.id_position === id)?.nombre
@@ -132,7 +163,7 @@ function aplicar(lista: Notificacion[]) {
     base[n.codigo] = {
       ADM: n.destinatarios.filter((d) => d.area === "ADM").map((d) => d.id_user),
       OPE: n.destinatarios.filter((d) => d.area === "OPE").map((d) => d.id_user),
-      USR: n.destinatarios.filter((d) => d.area === "USR").map((d) => d.id_user),
+      USR: [...new Set(n.destinatarios.map((d) => d.id_user))],
     };
     baseRoles[n.codigo] = (n.roles ?? []).map((r) => r.id_position);
   }
@@ -167,7 +198,7 @@ async function cargar() {
 async function guardar(n: Notificacion): Promise<boolean> {
   guardando.value = n.codigo;
   try {
-    for (const area of areasDe(n)) {
+    for (const area of areasDe()) {
       const usuariosArea = seleccion.value[n.codigo]?.[area] ?? [];
       if (ordenados(usuariosArea) === ordenados(guardada.value[n.codigo]?.[area] ?? [])) continue;
       const r = await request({
@@ -181,7 +212,7 @@ async function guardar(n: Notificacion): Promise<boolean> {
       }
       guardada.value = { ...guardada.value, [n.codigo]: { ...guardada.value[n.codigo]!, [area]: [...usuariosArea] } };
     }
-    if (n.porrolflag && cambiaronRoles(n.codigo)) {
+    if (cambiaronRoles(n.codigo)) {
       const rolesElegidos = seleccionRoles.value[n.codigo] ?? [];
       const r = await request({
         method: "put",
@@ -254,9 +285,9 @@ onMounted(() => {
     <div class="cfgn__banner">
       <span class="cfgn__banner-icon"><v-icon size="26">mdi-bell-ring-outline</v-icon></span>
       <p class="cfgn__banner-text">
-        Elige qué usuarios de <b>Administración</b> y de <b>Operaciones</b> reciben cada alerta. Les llega como aviso en ACO
-        (en vivo o al entrar) y, cuando la alerta trae soporte, con <b>"Ver Soporte"</b> y <b>"Descargar"</b>.
-        Las alertas de <b>Aprobación de cotizaciones</b> se envían por <b>usuario</b> o por <b>rol</b>.
+        Elige quién recibe cada alerta: <b>por rol</b> (todos los usuarios de la sucursal con ese rol) o
+        <b>por usuario</b> (abre el árbol Rol › Usuario y marca un rol completo o a cada persona). Les llega como aviso
+        en ACO (en vivo o al entrar) y, cuando la alerta trae soporte, con <b>"Ver Soporte"</b> y <b>"Descargar"</b>.
       </p>
     </div>
 
@@ -346,10 +377,7 @@ onMounted(() => {
               <v-expand-transition>
                 <div v-show="abierta === n.codigo">
                   <!-- por rol y por usuario (Aprobación de cotizaciones) -->
-                  <div
-                    v-if="n.porrolflag"
-                    class="cfgn__areas"
-                  >
+                  <div class="cfgn__areas">
                     <div class="cfgn__area">
                       <div class="cfgn__areahead">
                         <v-icon size="22">
@@ -357,22 +385,15 @@ onMounted(() => {
                         </v-icon>
                         Por rol
                       </div>
-                      <v-autocomplete
-                        v-model="seleccionRoles[n.codigo]"
-                        :items="opcionesRoles(n.codigo)"
-                        :item-props="itemProps"
-                        :placeholder="(seleccionRoles[n.codigo]?.length ?? 0) ? '' : 'Busca un rol...'"
-                        prepend-inner-icon="mdi-badge-account-horizontal-outline"
+                      <SelectArbol
+                        v-model="seleccionRoles[n.codigo]!"
+                        :grupos="rolesGrupo(n.codigo)"
                         :disabled="!puedeModificar || guardando === n.codigo"
-                        no-data-text="No hay roles con ese nombre"
-                        variant="outlined"
-                        density="comfortable"
-                        multiple
-                        chips
-                        closable-chips
-                        clearable
-                        hide-details
-                        class="cfgn__select"
+                        placeholder="Busca un rol..."
+                        icon="mdi-badge-account-horizontal-outline"
+                        buscar-placeholder="Buscar rol..."
+                        sin-resultados="No hay roles con ese nombre"
+                        nombre-plural="roles elegidos"
                       />
                       <p
                         v-if="!(seleccionRoles[n.codigo]?.length ?? 0)"
@@ -397,39 +418,16 @@ onMounted(() => {
                         </v-icon>
                         Por usuario
                       </div>
-                      <v-autocomplete
+                      <SelectArbol
                         v-model="seleccion[n.codigo]!.USR"
-                        :items="opcionesDe(n.codigo, 'USR')"
-                        :item-props="itemProps"
-                        :placeholder="(seleccion[n.codigo]?.USR?.length ?? 0) ? '' : 'Busca un usuario...'"
-                        prepend-inner-icon="mdi-account-multiple-outline"
+                        :grupos="arbolDe(n.codigo, 'USR')"
                         :disabled="!puedeModificar || guardando === n.codigo"
-                        no-data-text="No hay usuarios con ese nombre en la sucursal"
-                        variant="outlined"
-                        density="comfortable"
-                        multiple
-                        clearable
-                        hide-details
-                        class="cfgn__select"
-                      >
-                        <template #selection="{ item, index }">
-                          <span
-                            v-if="index === 0"
-                            class="cfgn__primero"
-                          >
-                            <v-icon size="18">mdi-account</v-icon>
-                            {{ item.title }}
-                          </span>
-                          <span
-                            v-else-if="index === 1"
-                            class="cfgn__mas"
-                            :title="(seleccion[n.codigo]?.USR ?? []).slice(1).map(nombreDe).join(', ')"
-                          >
-                            <v-icon size="16">mdi-account-multiple</v-icon>
-                            +{{ (seleccion[n.codigo]?.USR?.length ?? 1) - 1 }}
-                          </span>
-                        </template>
-                      </v-autocomplete>
+                        placeholder="Busca un usuario..."
+                        icon="mdi-account-multiple-outline"
+                        buscar-placeholder="Buscar rol, usuario o correo..."
+                        sin-resultados="No hay usuarios con ese texto en la sucursal"
+                        nombre-plural="usuarios elegidos"
+                      />
                       <p
                         v-if="!(seleccion[n.codigo]?.USR?.length ?? 0)"
                         class="cfgn__vacio"
@@ -447,73 +445,6 @@ onMounted(() => {
                       </p>
                     </div>
                   </div>
-                  <div
-                    v-else
-                    class="cfgn__areas"
-                  >
-                    <div
-                      v-for="a in AREAS"
-                      :key="a.area"
-                      class="cfgn__area"
-                    >
-                      <div class="cfgn__areahead">
-                        <v-icon size="22">
-                          {{ a.icono }}
-                        </v-icon>
-                        {{ a.titulo }}
-                      </div>
-                      <v-autocomplete
-                        v-model="seleccion[n.codigo]![a.area]"
-                        :items="opcionesDe(n.codigo, a.area)"
-                        :item-props="itemProps"
-                        :placeholder="(seleccion[n.codigo]?.[a.area]?.length ?? 0) ? '' : 'Seleccione una opción...'"
-                        :prepend-inner-icon="a.area === 'ADM' ? 'mdi-account-multiple-outline' : 'mdi-truck-fast-outline'"
-                        :disabled="!puedeModificar || guardando === n.codigo"
-                        no-data-text="No hay usuarios de esta área con ese nombre en la sucursal"
-                        variant="outlined"
-                        density="comfortable"
-                        multiple
-                        clearable
-                        hide-details
-                        class="cfgn__select"
-                      >
-                        <!-- el primero con su nombre y "+N" con los demás (todos se ven al abrir) -->
-                        <template #selection="{ item, index }">
-                          <span
-                            v-if="index === 0"
-                            class="cfgn__primero"
-                          >
-                            <v-icon size="18">mdi-account</v-icon>
-                            {{ item.title }}
-                          </span>
-                          <span
-                            v-else-if="index === 1"
-                            class="cfgn__mas"
-                            :title="(seleccion[n.codigo]?.[a.area] ?? []).slice(1).map(nombreDe).join(', ')"
-                          >
-                            <v-icon size="16">mdi-account-multiple</v-icon>
-                            +{{ (seleccion[n.codigo]?.[a.area]?.length ?? 1) - 1 }}
-                          </span>
-                        </template>
-                      </v-autocomplete>
-                      <p
-                        v-if="!(seleccion[n.codigo]?.[a.area]?.length ?? 0)"
-                        class="cfgn__vacio"
-                      >
-                        <v-icon size="18">
-                          mdi-information-outline
-                        </v-icon>
-                        Nadie de esta área recibe la alerta.
-                      </p>
-                      <p
-                        v-else
-                        class="cfgn__lista"
-                      >
-                        {{ (seleccion[n.codigo]?.[a.area] ?? []).map(nombreDe).join(", ") }}
-                      </p>
-                    </div>
-                  </div>
-
                   <v-alert
                     v-if="n.automatico"
                     type="info"
@@ -693,27 +624,6 @@ onMounted(() => {
   background: var(--cfgn-suave);
   color: var(--cfgn-tono);
   font-weight: 700;
-}
-.cfgn__select :deep(.v-field) {
-  border-radius: 0 0 12px 12px;
-}
-.cfgn__primero {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-right: 8px;
-  font-weight: 700;
-  color: #0f172a;
-}
-.cfgn__mas {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: #e2ecfd;
-  color: #1e4fb0;
-  font-weight: 800;
 }
 .cfgn__vacio,
 .cfgn__lista {

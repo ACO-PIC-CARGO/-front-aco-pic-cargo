@@ -1,9 +1,13 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
   blockingStepName,
   calendarDateLabel,
   clientSteps,
   commentSendState,
+  customsComment,
+  customsDataChanged,
+  customsStepOf,
+  fillCustomsData,
   dayMonth,
   fromDateAndTime,
   isLastSentComment,
@@ -159,4 +163,41 @@ test("a blocked step waits on the first pending step that does not let the next 
 
   expect(blockingStepName(steps)).toBe("Mercancía lista para envío");
   expect(blockingStepName([step({ state: "confirmed" })])).toBeNull();
+});
+
+describe("customs data in comments", () => {
+  const rojo = "Canal rojo: Aduanas asignó canal rojo. No. de Dua (Declaracion de Aduana) xxxxxxxx";
+  const verde = "Canal verde: Aduanas asignó canal verde. Pendiente de autorización de levante.";
+  const retiro = "Retiro pendiente: Coordinamos el retiro para el dia xxxx.";
+  const data = { declaration: "118-2026-10-1", channel: "rojo" };
+
+  test("the example xxxxxxxx is replaced by the channel and the declaration written in Datos de Aduana", () => {
+    expect(fillCustomsData(rojo, data)).toBe("Canal rojo: Aduanas asignó canal rojo. Canal: ROJO. N° de declaración: 118-2026-10-1.");
+    expect(fillCustomsData(verde, { ...data, channel: "VERDE" })).toBe(`${verde} Canal: VERDE. N° de declaración: 118-2026-10-1.`);
+    expect(fillCustomsData(retiro, data)).toBe(retiro);
+    expect(fillCustomsData(rojo, { declaration: "", channel: "" })).toBe(rojo);
+  });
+
+  test("the customs step comment carries the channel and declaration, with or without predefined comments", () => {
+    const step = "Canal / N° de declaración";
+    const options = [{ comment: verde }, { comment: rojo }];
+    expect(customsComment(step, options, data)).toBe(fillCustomsData(rojo, data));
+    expect(customsComment(step, [], data)).toBe("Canal: ROJO. N° de declaración: 118-2026-10-1.");
+    expect(customsComment(step, options, { ...data, channel: "" })).toBe("N° de declaración: 118-2026-10-1.");
+    expect(customsComment(step, options, { declaration: "", channel: "" })).toBeNull();
+    expect(customsComment("Presentado en Aduana", options, data)).toBeNull();
+  });
+
+  test("only a changed channel or declaration adds a comment when the house is saved", () => {
+    expect(customsDataChanged({ declaration: "", channel: "" }, data)).toBe(true);
+    expect(customsDataChanged({ declaration: "118-2026-10-1", channel: "ROJO" }, data)).toBe(false);
+    expect(customsDataChanged(data, { ...data, declaration: "118-2026-10-2" })).toBe(true);
+    expect(customsDataChanged(data, { declaration: "", channel: "" })).toBe(false);
+  });
+
+  test("finds the customs step among the phases", () => {
+    const phases = [{ steps: [{ name: "ETA" }, { name: "Canal / N° de declaración" }] }] as never;
+    expect(customsStepOf(phases)?.name).toBe("Canal / N° de declaración");
+    expect(customsStepOf([] as never)).toBeNull();
+  });
 });

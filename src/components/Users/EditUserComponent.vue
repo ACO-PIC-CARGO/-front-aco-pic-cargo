@@ -17,11 +17,27 @@ const userStore = useUserStore();
 const rolesStore = useRolesStore();
 const securitysStore = useSecuritysStore();
 
-const tab = ref("datos");
+const tab = ref("personal");
+const TABS = [
+  { value: "personal", title: "Personal", icon: "mdi-account" },
+  { value: "datos", title: "Datos del Usuario", icon: "mdi-database" },
+  { value: "posicion", title: "Módulos a Usar", icon: "mdi-puzzle" },
+] as const;
+// campos con borde, compactos y con el mensaje de error solo cuando hay error
+const CAMPO = { variant: "outlined", density: "compact", color: "teal", hideDetails: "auto" } as const;
+// ícono según el nombre del rol (genérico si no coincide)
+const ICONOS_ROL: [RegExp, string][] = [
+  [/ADMIN/i, "mdi-shield-account"],
+  [/OPERA/i, "mdi-cog"],
+  [/PRICING/i, "mdi-tag"],
+  [/TRAFIC|TRÁFIC/i, "mdi-car"],
+  [/MASTER|SISTEMA/i, "mdi-account-group"],
+  [/VEND|VENTA|COMERCIAL/i, "mdi-cart"],
+];
+const iconoRol = (nombre: string) => ICONOS_ROL.find(([re]) => re.test(nombre))?.[1] ?? "mdi-badge-account-outline";
 const headersPosition = [
-  { title: "Código", key: "code" },
   { title: "Rol", key: "name" },
-  { title: "Acción", key: "action" },
+  { title: "Acción", key: "action", align: "center", sortable: false },
 ] as const;
 
 const headersSucursal = [
@@ -43,7 +59,11 @@ const mostrarposicionesflag = ref(true);
 const mostrarsucursal = ref(true);
 const mostrarflag = ref(false);
 const espassword = ref(true);
+const frmPersonal = useTemplateRef("frmPersonal");
 const frmDatos = useTemplateRef("frmDatos");
+const requerido = (v: unknown) => !!String(v ?? "").trim() || "Dato Requerido";
+const correoValido = (v: unknown) =>
+  !String(v ?? "").trim() || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(v).trim()) || "Escribe un correo válido (ej. nombre@empresa.com)";
 const frmPosicion = useTemplateRef("frmPosicion");
 const frmSucursal = useTemplateRef("frmSucursal");
 let savedRoleIds = new Set<number | undefined>();
@@ -219,6 +239,11 @@ function eliminarbranch(sucursal: UsuarioSucursal) {
 }
 
 async function guardarUsuario() {
+  // los formularios están siempre montados (eager): se revisan ambos y se abre la pestaña con el error
+  if (!(await frmPersonal.value!.validate()).valid) {
+    tab.value = "personal";
+    return false;
+  }
   if ((await frmDatos.value!.validate()).valid) {
     if (userStore.positions.filter((v) => !!v.status).length == 0) {
       errPosition.value = "Es necesario asignar al menos una Position, al usuario";
@@ -240,151 +265,211 @@ async function guardarUsuario() {
 
 <template>
   <v-card
-    class="cardDatos pa-4"
+    class="eu pa-4"
     v-if="mostrarflag"
   >
     <v-tabs
       v-model="tab"
-      bg-color="teal-darken-4"
-      color="white"
       grow
-      stacked
+      class="eu__tabs"
+      hide-slider
     >
       <v-tab
-        base-color="rgba(255, 255, 255, 0.6)"
-        value="datos"
+        v-for="t in TABS"
+        :key="t.value"
+        :value="t.value"
+        class="eu__tab"
+        :prepend-icon="t.icon"
       >
-        Datos del Usuario
+        {{ t.title }}
       </v-tab>
-
-      <v-tab
-        base-color="rgba(255, 255, 255, 0.6)"
-        value="posicion"
-      >
-        Módulos a Usar
-      </v-tab>
-
-      <!-- <v-tab base-color="rgba(255, 255, 255, 0.6)" value="sucursal"> Sucursal </v-tab> -->
     </v-tabs>
-    <v-card-actions class="justify-end px-5 pt-4 pb-0">
-      <v-btn
-        @click="guardarUsuario()"
-        color="success"
-        size="small"
-      >
-        Guardar
-      </v-btn>
-    </v-card-actions>
+
     <v-tabs-window v-model="tab">
+      <!-- Personal: datos de la persona (table_entities) -->
       <v-tabs-window-item
-        value="datos"
-        class="px-5 items"
+        value="personal"
+        class="eu__panel"
+        eager
       >
-        <v-form ref="frmDatos">
-          <v-row>
-            <!-- <v-col cols="4">
-              <v-text-field
-                label="Nombre Usuario (*)"
-                id="users"
-                v-model="$store.state.user.model.users"
-                :error-messages="errUsers"
-                readonly
-              ></v-text-field>
-            </v-col> -->
-          </v-row>
-          <v-row class="align-sm-center">
-            <v-col cols="4">
+        <v-form ref="frmPersonal">
+          <v-row density="compact">
+            <v-col
+              cols="12"
+              sm="6"
+              md="4"
+            >
+              <label class="eu__label"><v-icon size="18">mdi-card-account-details-outline</v-icon>Tipo de Documento (*)</label>
               <v-autocomplete
                 :items="appStore.itemsDocumentsPais"
                 item-title="description"
                 item-value="id"
-                label="Tipo de Documento (*)"
                 v-model="userStore.model.id_document"
-                :rules="[(v) => !!v || 'Dato Requerido']"
+                :rules="[requerido]"
+                prepend-inner-icon="mdi-cellphone"
+                placeholder="Seleccione el tipo"
+                v-bind="CAMPO"
               />
             </v-col>
-            <v-col cols="4">
+            <v-col
+              cols="12"
+              sm="6"
+              md="4"
+            >
+              <label class="eu__label"><v-icon size="18">mdi-card-account-details-outline</v-icon>Documento (*)</label>
               <v-text-field
-                label="Documento (*)"
                 v-model="userStore.model.document"
+                :rules="[requerido]"
+                prepend-inner-icon="mdi-card-account-details"
+                placeholder="Ingrese documento"
+                v-bind="CAMPO"
               />
             </v-col>
-          </v-row>
-          <v-row>
-            <v-col cols="4">
+            <v-col
+              cols="12"
+              md="4"
+              class="eu__acciones"
+            >
+              <v-btn
+                class="eu__guardar"
+                size="large"
+                prepend-icon="mdi-content-save"
+                @click="guardarUsuario()"
+              >
+                Guardar
+              </v-btn>
+            </v-col>
+
+            <v-col
+              cols="12"
+              sm="6"
+              md="4"
+            >
+              <label class="eu__label"><v-icon size="18">mdi-account-outline</v-icon>Nombres (*)</label>
               <v-text-field
                 v-model="userStore.model.names"
-                label="Nombres (*)"
-                readonly
+                :rules="[requerido]"
+                prepend-inner-icon="mdi-account-outline"
+                placeholder="Ingrese nombres"
+                v-bind="CAMPO"
               />
             </v-col>
-            <v-col cols="4">
+            <v-col
+              cols="12"
+              sm="6"
+              md="4"
+            >
+              <label class="eu__label"><v-icon size="18">mdi-account-outline</v-icon>Apellido Paterno (*)</label>
               <v-text-field
                 v-model="userStore.model.surname"
-                label="Apellido Paternos (*)"
-                readonly
+                :rules="[requerido]"
+                prepend-inner-icon="mdi-account-outline"
+                placeholder="Ingrese apellido paterno"
+                v-bind="CAMPO"
               />
             </v-col>
-            <v-col cols="4">
+            <v-col
+              cols="12"
+              sm="6"
+              md="4"
+            >
+              <label class="eu__label"><v-icon size="18">mdi-account-supervisor-outline</v-icon>Apellido Materno</label>
               <v-text-field
                 v-model="userStore.model.second_surname"
-                label="Apellido Maternos (*)"
-                readonly
+                prepend-inner-icon="mdi-account-outline"
+                placeholder="Ingrese apellido materno"
+                v-bind="CAMPO"
               />
             </v-col>
-            <v-col cols="4">
+
+            <v-col
+              cols="12"
+              sm="6"
+              md="4"
+            >
+              <label class="eu__label"><v-icon size="18">mdi-phone-outline</v-icon>Teléfono (*)</label>
               <v-text-field
-                label="Teléfono (*)"
                 v-model="userStore.model.phone"
-                :rules="[(v) => !!v || 'Dato Requerido']"
+                :rules="[requerido]"
+                prepend-inner-icon="mdi-phone"
+                placeholder="Ingrese teléfono"
+                v-bind="CAMPO"
               />
             </v-col>
-            <v-col cols="4">
+            <v-col
+              cols="12"
+              sm="6"
+              md="4"
+            >
+              <label class="eu__label"><v-icon size="18">mdi-email-open-outline</v-icon>Correo personal</label>
               <v-text-field
-                label="Correo (*)"
                 v-model="userStore.model.email"
+                prepend-inner-icon="mdi-email-outline"
+                title="Es el correo con el que se creó el usuario; no se cambia aquí."
                 disabled
+                v-bind="CAMPO"
               />
             </v-col>
-            <v-col cols="4">
+            <v-col
+              cols="12"
+              sm="6"
+              md="4"
+            >
+              <label class="eu__label"><v-icon size="18">mdi-calendar-month-outline</v-icon>Fecha Nacimiento</label>
               <v-text-field
                 type="date"
-                label="Fecha Nacimiento"
                 v-model="userStore.model.birthday"
+                prepend-inner-icon="mdi-calendar-blank-outline"
+                v-bind="CAMPO"
               />
             </v-col>
-          </v-row>
-          <v-row>
-            <v-col cols="4">
+
+            <v-col
+              cols="12"
+              sm="6"
+              md="4"
+            >
+              <label class="eu__label"><v-icon size="18">mdi-gender-male-female</v-icon>Sexo (*)</label>
               <v-autocomplete
                 :items="appStore.itemsSex"
                 item-title="name"
                 item-value="id"
-                label="Sexo (*)"
-                :rules="[(v) => !!v || 'Dato Requerido']"
+                :rules="[requerido]"
                 :item-props="(item) => ({ disabled: item.status != 1 })"
                 v-model="userStore.model.id_sex"
+                prepend-inner-icon="mdi-gender-male"
+                placeholder="Seleccione"
+                v-bind="CAMPO"
               />
             </v-col>
-            <v-col cols="4">
+            <v-col
+              cols="12"
+              sm="6"
+              md="4"
+            >
+              <label class="eu__label"><v-icon size="18">mdi-earth</v-icon>País (*)</label>
               <!-- @vue-expect-error the Pais type does not declare status -->
               <v-autocomplete
-                label="Pais (*)"
                 :items="appStore.itemsPais"
                 v-model="userStore.model.id_pais"
                 item-title="name"
                 item-value="id"
                 @update:model-value="ObtenerEstados(userStore.model.id_pais)"
                 :item-props="(item) => ({ disabled: item.status != 1 })"
-                :rules="[(v) => !!v || 'Dato Requerido']"
+                :rules="[requerido]"
+                prepend-inner-icon="mdi-web"
+                placeholder="Seleccione el país"
+                v-bind="CAMPO"
               />
             </v-col>
             <v-col
-              cols="4"
+              cols="12"
+              sm="6"
+              md="4"
               v-if="userStore.model.id_pais"
             >
+              <label class="eu__label"><v-icon size="18">mdi-map-outline</v-icon>Estado (Región) (*)</label>
               <v-autocomplete
-                label="Estado (Región) (*)"
                 :items="appStore.itemsState"
                 v-model="userStore.model.id_state"
                 item-title="name"
@@ -392,102 +477,210 @@ async function guardarUsuario() {
                 :loading="loadingEstado"
                 @update:model-value="ObtenerCity(userStore.model.id_state)"
                 :item-props="(item) => ({ disabled: item.status != 1 })"
+                prepend-inner-icon="mdi-map-marker-outline"
+                placeholder="Estado"
+                v-bind="CAMPO"
               />
             </v-col>
             <v-col
-              cols="4"
+              cols="12"
+              sm="6"
+              md="4"
               v-if="userStore.model.id_state"
             >
+              <label class="eu__label"><v-icon size="18">mdi-city-variant-outline</v-icon>Ciudad (*)</label>
               <v-autocomplete
-                label="Ciudad (*)"
                 :items="appStore.itemsCity"
                 v-model="userStore.model.id_city"
                 item-title="name"
                 item-value="id"
-                :loading="loadingEstado"
+                :loading="loadingCity"
                 @update:model-value="ObtenerDistrito(userStore.model.id_city)"
                 :item-props="(item) => ({ disabled: item.status != 1 })"
+                prepend-inner-icon="mdi-city"
+                placeholder="Ciudad"
+                v-bind="CAMPO"
               />
             </v-col>
             <v-col
-              cols="4"
+              cols="12"
+              sm="6"
+              md="4"
               v-if="userStore.model.id_city"
             >
+              <label class="eu__label"><v-icon size="18">mdi-map-marker-radius-outline</v-icon>Distrito (*)</label>
               <v-autocomplete
-                label="Distritos (*)"
                 :items="appStore.itemsTown"
                 v-model="userStore.model.id_town"
                 item-title="name"
                 item-value="id"
                 :loading="loadingDistrito"
                 :item-props="(item) => ({ disabled: item.status != 1 })"
+                prepend-inner-icon="mdi-map-marker"
+                placeholder="Distrito"
+                v-bind="CAMPO"
               />
             </v-col>
-            <v-col cols="4">
+            <v-col cols="12">
+              <label class="eu__label"><v-icon size="18">mdi-home</v-icon>Dirección (*)</label>
               <v-text-field
                 v-model="userStore.model.address"
-                label="Dirección (*)"
-              />
-            </v-col>
-
-            <v-col cols="4">
-              <v-checkbox
-                label="Cambiar clave"
-                v-model="userStore.model.cambiarClave"
-              />
-            </v-col>
-            <v-col
-              cols="4"
-              v-if="userStore.model.cambiarClave"
-            >
-              <v-text-field
-                :type="espassword ? 'password' : 'text '"
-                v-model="userStore.model.clave"
-                :append-inner-icon="!espassword ? 'mdi-eye' : 'mdi-eye-off'"
-                @click:append-inner="espassword = !espassword"
-                :rules="passwordRules"
-              />
-            </v-col>
-            <v-col
-              cols="4"
-              v-if="userStore.model.cambiarClave"
-            >
-              <v-text-field
-                :type="espassword ? 'password' : 'text '"
-                :append-inner-icon="!espassword ? 'mdi-eye' : 'mdi-eye-off'"
-                v-model="userStore.model.confirmclave"
-                @click:append-inner="espassword = !espassword"
-                :rules="[matchesPassword(() => userStore.model.clave)]"
-              />
-            </v-col>
-
-            <v-col
-              cols="12"
-              class="d-flex align-center"
-            >
-              <span class="mr-4">Activo/ Inactivo</span>
-              <v-switch
-                hide-details
-                :label="
-                  userStore.model.status == 1 ? 'Activo' : 'Inactivo'
-                "
-                v-model="userStore.model.status"
-                :true-value="1"
-                :false-value="0"
+                :rules="[requerido]"
+                prepend-inner-icon="mdi-home"
+                placeholder="Ingrese dirección"
+                v-bind="CAMPO"
               />
             </v-col>
           </v-row>
         </v-form>
       </v-tabs-window-item>
+
+      <!-- Datos del usuario (table_users) -->
+      <v-tabs-window-item
+        value="datos"
+        class="eu__panel"
+        eager
+      >
+        <v-form ref="frmDatos">
+          <v-row density="compact">
+            <v-col
+              cols="12"
+              sm="6"
+              md="4"
+            >
+              <label class="eu__label"><v-icon size="18">mdi-account-key-outline</v-icon>Usuario (inicio de sesión)</label>
+              <v-text-field
+                :model-value="userStore.model.users || userStore.model.email"
+                prepend-inner-icon="mdi-account-circle-outline"
+                disabled
+                v-bind="CAMPO"
+              />
+            </v-col>
+            <v-col
+              cols="12"
+              sm="6"
+              md="4"
+            >
+              <label class="eu__label"><v-icon size="18">mdi-email-open-outline</v-icon>Correo corporativo</label>
+              <v-text-field
+                v-model="userStore.model.email_corporativo"
+                type="email"
+                :rules="[correoValido]"
+                prepend-inner-icon="mdi-email-outline"
+                placeholder="nombre@empresa.com"
+                v-bind="CAMPO"
+              />
+              <p class="eu__ayuda">
+                Va en copia oculta (CCO) del Aviso de llegada que envía este usuario.
+              </p>
+            </v-col>
+            <v-col
+              cols="12"
+              md="4"
+              class="eu__acciones"
+            >
+              <v-btn
+                class="eu__guardar"
+                size="large"
+                prepend-icon="mdi-content-save"
+                @click="guardarUsuario()"
+              >
+                Guardar
+              </v-btn>
+            </v-col>
+
+            <v-col
+              cols="12"
+              sm="6"
+              md="4"
+            >
+              <label class="eu__label"><v-icon size="18">mdi-toggle-switch-outline</v-icon>Estado</label>
+              <div class="eu__caja">
+                <v-switch
+                  hide-details
+                  color="teal"
+                  density="compact"
+                  :label="userStore.model.status == 1 ? 'Activo' : 'Inactivo'"
+                  v-model="userStore.model.status"
+                  :true-value="1"
+                  :false-value="0"
+                />
+              </div>
+            </v-col>
+            <v-col
+              cols="12"
+              sm="6"
+              md="4"
+            >
+              <label class="eu__label"><v-icon size="18">mdi-lock-reset</v-icon>Clave</label>
+              <div class="eu__caja">
+                <v-checkbox
+                  label="Cambiar clave"
+                  hide-details
+                  density="compact"
+                  color="teal"
+                  v-model="userStore.model.cambiarClave"
+                />
+              </div>
+            </v-col>
+            <v-col
+              cols="12"
+              md="4"
+            />
+            <template v-if="userStore.model.cambiarClave">
+              <v-col
+                cols="12"
+                sm="6"
+                md="4"
+              >
+                <label class="eu__label"><v-icon size="18">mdi-lock-outline</v-icon>Nueva clave (*)</label>
+                <v-text-field
+                  :type="espassword ? 'password' : 'text'"
+                  v-model="userStore.model.clave"
+                  :append-inner-icon="!espassword ? 'mdi-eye' : 'mdi-eye-off'"
+                  @click:append-inner="espassword = !espassword"
+                  :rules="passwordRules"
+                  prepend-inner-icon="mdi-lock"
+                  placeholder="Mínimo 8 caracteres"
+                  v-bind="CAMPO"
+                />
+              </v-col>
+              <v-col
+                cols="12"
+                sm="6"
+                md="4"
+              >
+                <label class="eu__label"><v-icon size="18">mdi-lock-check-outline</v-icon>Repite la nueva clave (*)</label>
+                <v-text-field
+                  :type="espassword ? 'password' : 'text'"
+                  :append-inner-icon="!espassword ? 'mdi-eye' : 'mdi-eye-off'"
+                  v-model="userStore.model.confirmclave"
+                  @click:append-inner="espassword = !espassword"
+                  :rules="[matchesPassword(() => userStore.model.clave)]"
+                  prepend-inner-icon="mdi-lock-check"
+                  placeholder="Repite la clave"
+                  v-bind="CAMPO"
+                />
+              </v-col>
+            </template>
+          </v-row>
+        </v-form>
+      </v-tabs-window-item>
+
+      <!-- Módulos a usar: roles y departamento -->
       <v-tabs-window-item
         value="posicion"
-        class="px-5 items"
+        class="eu__panel"
       >
         <v-form ref="frmPosicion">
-          <v-row>
+          <v-row
+            density="compact"
+            class="align-center"
+          >
             <v-col
-              cols="4"
-              class="my-auto"
+              cols="12"
+              sm="6"
+              md="4"
             >
               <!-- @vue-expect-error the value starts as an empty string -->
               <v-autocomplete
@@ -497,21 +690,44 @@ async function guardarUsuario() {
                 v-model="itemPositon"
                 return-object
                 label="Rol"
-                placeholder="Rol"
+                placeholder="Busca un rol"
                 :rules="[(v) => !!v || 'Dato Requerido']"
                 :error-messages="errPosition"
-              />
+                variant="outlined"
+                density="comfortable"
+                color="teal"
+              >
+                <template #item="{ props: itemProps, item }">
+                  <v-list-item
+                    v-bind="itemProps"
+                    :prepend-icon="iconoRol(item.name)"
+                  />
+                </template>
+              </v-autocomplete>
             </v-col>
             <v-col
-              cols="4"
-              class="my-auto"
+              cols="auto"
+              class="eu__agregar"
             >
               <v-btn
+                class="eu__guardar"
+                prepend-icon="mdi-plus"
                 @click="agregarPosicion()"
-                size="small"
-                color="success"
               >
                 Agregar
+              </v-btn>
+            </v-col>
+            <v-spacer />
+            <v-col
+              cols="auto"
+              class="eu__agregar"
+            >
+              <v-btn
+                class="eu__guardar"
+                prepend-icon="mdi-content-save-outline"
+                @click="guardarUsuario()"
+              >
+                Guardar
               </v-btn>
             </v-col>
           </v-row>
@@ -525,54 +741,60 @@ async function guardarUsuario() {
               :headers="headersPosition"
               :items="userStore.positions.filter((v) => !!v.status)"
               item-value="id"
+              class="eu__tabla"
+              no-data-text="El usuario aún no tiene roles. Busca uno y pulsa Agregar."
             >
+              <template #[`item.name`]="{ item }">
+                <v-chip
+                  color="light-blue"
+                  variant="tonal"
+                  class="font-weight-bold"
+                  :prepend-icon="iconoRol(item.name)"
+                >
+                  {{ item.name }}
+                </v-chip>
+              </template>
               <template #[`item.action`]="{ item }">
                 <v-btn
                   variant="text"
                   icon
                   color="red"
+                  :aria-label="`Quitar ${item.name}`"
                   @click="eliminarPosition(item)"
                 >
-                  <v-icon>mdi-delete</v-icon>
+                  <v-icon>mdi-delete-outline</v-icon>
                 </v-btn>
               </template>
             </v-data-table>
           </v-col>
 
           <v-col cols="12">
-            <v-col cols="12">
-              <p class="py-2">
-                Departamento
-              </p>
-
-              <v-radio-group
-                :rules="[(v) => !!v || 'Dato Requerido']"
-                v-model="userStore.model.departamento"
-              >
-                <v-radio
-                  label="Pricing"
-                  :value="1"
-                />
-                <v-radio
-                  label="Operativo"
-                  :value="2"
-                />
-              </v-radio-group>
-            </v-col>
-            <v-col cols="12">
-              <p class="justify">
-                ** Nota Importante **
-              </p>
-            </v-col>
-            <v-col cols="12">
-              <p class="justify">
-                Está acción permitirá al usuario ajustar los montos dentro de
-                la liquidación de costos operativos (Control de Gastos). Es
-                necesario porque, aunque inicialmente se cotizan ciertos
-                valores, pueden surgir pequeños ajustes durante la operación
-                que requieren modificación
-              </p>
-            </v-col>
+            <label class="eu__label"><v-icon size="18">mdi-office-building-outline</v-icon>Departamento</label>
+            <v-radio-group
+              :rules="[(v) => !!v || 'Dato Requerido']"
+              v-model="userStore.model.departamento"
+              inline
+              color="teal"
+            >
+              <v-radio
+                label="Pricing"
+                :value="1"
+              />
+              <v-radio
+                label="Operativo"
+                :value="2"
+              />
+            </v-radio-group>
+            <v-alert
+              type="info"
+              variant="tonal"
+              density="compact"
+              class="mt-2"
+            >
+              <b>Nota importante:</b> esta acción permitirá al usuario ajustar los montos dentro de la liquidación de
+              costos operativos (Control de Gastos). Es necesario porque, aunque inicialmente se cotizan ciertos valores,
+              pueden surgir pequeños ajustes durante la operación que requieren modificación.
+            </v-alert>
           </v-col>
         </v-row>
       </v-tabs-window-item>
@@ -664,22 +886,99 @@ async function guardarUsuario() {
 </template>
 
 <style scoped>
-.cardDatos {
+.eu {
   width: 100%;
   max-width: 100%;
+  border-radius: 16px;
 }
-.items {
-  min-height: 60vh !important;
+.eu__tabs {
+  border-radius: 12px;
+  background: #eef2f6;
 }
-.iconDepartamento {
-  cursor: pointer;
+.eu__tab {
+  border-radius: 12px 12px 0 0;
+  color: #1f2d3d;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
 }
-@media (max-width: 1000px) {
-  .cardDatos {
-    width: 100% !important;
+.eu__tab.v-tab--selected {
+  background: linear-gradient(180deg, #14b3ad 0%, #0e9e98 100%);
+  color: #fff;
+  box-shadow: inset 0 -4px 0 #0b7f7a;
+}
+.eu__panel {
+  min-height: 60vh;
+  padding: 16px 8px 8px;
+}
+.eu__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 4px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #1f2d3d;
+}
+.eu__label .v-icon {
+  color: #334155;
+}
+.eu__panel :deep(.v-field--variant-outlined) {
+  border-radius: 10px;
+  background: #fff;
+}
+.eu__panel :deep(.v-field--error) {
+  background: #fdecec;
+}
+.eu__ayuda {
+  margin: 4px 2px 0;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+.eu__caja {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid rgb(0 0 0 / 22%);
+  border-radius: 10px;
+}
+.eu__acciones {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding-top: 18px !important;
+}
+.eu__agregar {
+  padding-bottom: 22px !important;
+}
+.eu__guardar {
+  border-radius: 10px;
+  background: linear-gradient(180deg, #14b3ad 0%, #0e9e98 100%);
+  color: #fff !important;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+  box-shadow: 0 4px 12px rgb(14 158 152 / 30%);
+}
+.eu__tabla {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+.eu__tabla :deep(thead th) {
+  background: #f8fafc;
+  font-weight: 700 !important;
+}
+@media (max-width: 959px) {
+  .eu__panel {
+    min-height: auto;
   }
-  .items {
-    min-height: auto !important;
+  .eu__acciones {
+    justify-content: stretch;
+    padding-top: 4px !important;
+  }
+  .eu__acciones .v-btn {
+    width: 100%;
   }
 }
 </style>

@@ -51,7 +51,8 @@ async function gestionarExpediente() {
     if (gestion.tipo === "EXP_CREADO" && gestion.id_master) {
       void router.push({ name: "controlMasterEditar", params: { id: gestion.id_master } });
     } else if (gestion.id_house) {
-      void router.push({ name: "trafficVer", params: { id: gestion.id_house } });
+      // embarque de Tráfico: aún no tiene master, se abre su house para trabajarlo
+      void router.push({ name: "trafficEditar", params: { id: gestion.id_house } });
     }
   } catch {
     void Swal.fire({ icon: "error", title: "No se pudo confirmar", text: "Revisa tu conexión e intenta de nuevo." });

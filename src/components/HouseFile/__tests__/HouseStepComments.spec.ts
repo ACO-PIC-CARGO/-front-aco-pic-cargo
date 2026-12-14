@@ -10,6 +10,8 @@ import { VChip, VForm, VTextarea } from "vuetify/components";
 import Swal from "sweetalert2";
 import http from "@/api/http";
 import HouseStepComments from "@/components/HouseFile/HouseStepComments.vue";
+import { useHousesStore } from "@/stores/houses";
+import { useHouseEditStore } from "@/stores/houseEdit";
 import type { HouseTrackingStep } from "@/types/houseTracking";
 
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
@@ -50,7 +52,10 @@ const step: HouseTrackingStep = {
   comments: [],
 };
 
-const predefined = [{ id: 41, comment: "Documentos recibidos." }];
+const predefined = [
+  { id: 41, comment: "Documentos recibidos." },
+  { id: 42, comment: "Canal rojo: Aduanas asignó canal rojo. No. de Dua (Declaracion de Aduana) xxxxxxxx" },
+];
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -71,8 +76,9 @@ function mountComments(withStep = step) {
   );
 }
 
-async function openCommentForm() {
-  const wrapper = mountComments();
+async function openCommentForm(beforeOpen?: () => void, withStep = step) {
+  const wrapper = mountComments(withStep);
+  beforeOpen?.();
   await wrapper.findAll("button").find((button) => button.text().includes("Agregar comentario"))!.trigger("click");
   await flushPromises();
   return wrapper;
@@ -122,5 +128,36 @@ test("a saved comment is deleted only after the user confirms", async () => {
   vi.mocked(Swal.fire).mockResolvedValueOnce({ isConfirmed: true } as never);
   await clickDelete();
   expect(deleteRequests().map(([config]) => config.url)).toEqual(["house_tracking/1/comments/7"]);
+  wrapper.unmount();
+});
+
+test("the customs step fills its comment by itself while Datos de Aduana is being edited", async () => {
+  const wrapper = mountComments({ ...step, name: "Canal / N° de declaración" });
+  // el id llega como texto desde la API y como número en el formulario de edición
+  useHousesStore().house = { id: "1" as unknown as number, canal_aduana: "", nro_declaracion_aduana: "" };
+  const form = useHouseEditStore().form;
+  form.id = 1;
+  form.canal_aduana = "ROJO";
+  form.nro_declaracion_aduana = "118-2026-10-123";
+  await flushPromises();
+
+  expect(wrapper.findComponent(VTextarea).find("textarea").element.value).toBe(
+    "Canal rojo: Aduanas asignó canal rojo. Canal: ROJO. N° de declaración: 118-2026-10-123.",
+  );
+  expect(wrapper.text()).toContain("Completado con los Datos de Aduana");
+
+  form.canal_aduana = "VERDE";
+  await flushPromises();
+  expect(wrapper.findComponent(VTextarea).find("textarea").element.value).toBe(
+    "Canal: VERDE. N° de declaración: 118-2026-10-123.",
+  );
+  wrapper.unmount();
+});
+
+test("other steps do not take the customs data", async () => {
+  const wrapper = await openCommentForm(() => {
+    useHousesStore().house = { id: 1, canal_aduana: "ROJO", nro_declaracion_aduana: "118-2026-10-123" };
+  });
+  expect(wrapper.findComponent(VTextarea).find("textarea").element.value).toBe("");
   wrapper.unmount();
 });

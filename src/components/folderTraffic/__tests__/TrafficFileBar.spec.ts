@@ -91,3 +91,12 @@ test("the bar reloads its file once a quote is associated to the house", async (
   expect(httpMock.mock.calls.filter(([config]) => config.url.endsWith("traffic_by_house"))).toHaveLength(2);
   expect(buttonNamed("Ver cotización")).toBeDefined();
 });
+
+test("the bar shows who is managing the traffic file, or that nobody confirmed it yet", async () => {
+  await mountAs(["VER"], { ...pendingFile, gestion_usuario: "ANA PEREZ", gestion_fecha: "14/12/2026 10:15" } as typeof pendingFile);
+  expect(wrapper!.text()).toContain("Gestionado por ANA PEREZ desde el 14/12/2026 10:15");
+  wrapper!.unmount();
+
+  await mountAs(["VER"]);
+  expect(wrapper!.text()).toContain("Aún nadie confirmó que lo está gestionando");
+});

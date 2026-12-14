@@ -1,0 +1,61 @@
+import { expect, test } from "vitest";
+import { flushPromises, mount } from "@vue/test-utils";
+import { createVuetify } from "vuetify";
+import * as components from "vuetify/components";
+import * as directives from "vuetify/directives";
+import ListaDestinatarios from "@/components/Configuracion/ListaDestinatarios.vue";
+import type { GrupoLista } from "@/components/Configuracion/ListaDestinatarios.vue";
+
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
+// Juan tiene los dos roles: marcarlo en uno lo marca en ambos
+const grupos: GrupoLista[] = [
+  { key: "adm", title: "Administrador", items: [{ value: 1, title: "Juan Perez (juan@x.com)" }, { value: 2, title: "Ana Ruiz (ana@x.com)" }] },
+  { key: "ope", title: "Operaciones", items: [{ value: 1, title: "Juan Perez (juan@x.com)" }, { value: 3, title: "Luis Vega (luis@x.com)" }] },
+];
+
+const montar = (seleccion: number[] = []) => {
+  const wrapper = mount(ListaDestinatarios, {
+    props: { grupos, modelValue: seleccion, "onUpdate:modelValue": (v: number[]) => wrapper.setProps({ modelValue: v }) },
+    global: { plugins: [createVuetify({ components, directives })] },
+  });
+  return wrapper;
+};
+const marcarCasilla = async (input: ReturnType<ReturnType<typeof montar>["find"]>) => {
+  await input.trigger("click");
+  await input.trigger("input");
+  await flushPromises();
+};
+const elegidos = (wrapper: ReturnType<typeof montar>) => [...(wrapper.props("modelValue") as number[])].sort();
+const casillaDeGrupo = (wrapper: ReturnType<typeof montar>, titulo: string) =>
+  wrapper.findAll(".ldest__fila--grupo").find((f) => f.text().includes(titulo))!.find("input");
+
+test("marking a role marks all its users, and Seleccionar todos marks every user once", async () => {
+  const wrapper = montar();
+  await flushPromises();
+  await marcarCasilla(casillaDeGrupo(wrapper, "Administrador"));
+  expect(elegidos(wrapper)).toEqual([1, 2]);
+
+  // Operaciones queda a medias: Juan ya está marcado por Administrador
+  expect(wrapper.findAll(".ldest__fila--grupo").find((f) => f.text().includes("Operaciones"))!.text()).toContain("1 de 2");
+
+  await marcarCasilla(wrapper.find(".ldest__todos input"));
+  expect(elegidos(wrapper)).toEqual([1, 2, 3]);
+  expect(wrapper.text()).toContain("3 de 3 elegidos");
+  wrapper.unmount();
+});
+
+test("searching opens the matching roles and Seleccionar los encontrados marks only those", async () => {
+  const wrapper = montar();
+  await wrapper.find("input[type='text']").setValue("luis");
+  await flushPromises();
+  expect(wrapper.text()).toContain("Luis Vega");
+  expect(wrapper.text()).not.toContain("Ana Ruiz");
+  await marcarCasilla(wrapper.find(".ldest__todos input"));
+  expect(elegidos(wrapper)).toEqual([3]);
+  wrapper.unmount();
+});

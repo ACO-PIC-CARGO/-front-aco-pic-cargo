@@ -28,6 +28,8 @@ const userDetail = (extra: Record<string, unknown> = {}) => ({
   id_document: 1,
   document: "12345678",
   names: "ANA",
+  surname: "RAMOS",
+  address: "AV. QA 123",
   phone: "999888777",
   id_sex: 1,
   id_pais: 1,
@@ -148,5 +150,37 @@ test("the role picker offers the roles the user may assign, and a role added fro
   expect(wrapper.findAll("tr").some((tableRow) => tableRow.text().includes("VENTAS"))).toBe(true);
   const paths = vi.mocked(http).mock.calls.map(([config]) => (config as unknown as { url: string }).url);
   expect(paths.some((url) => url.includes("cargar_posicion"))).toBe(false);
+  wrapper.unmount();
+});
+
+test("opens on Personal, and Guardar sends the edited names and the corporate email", async () => {
+  const wrapper = await mountEditor(userDetail({ email: "ana@gmail.com", email_corporativo: "ana@gmail.com" }));
+  vi.mocked(http).mockClear();
+  expect(wrapper.find(".v-tab--selected").text()).toContain("Personal");
+
+  const store = useUserStore();
+  store.model.names = "ANA LUCIA";
+  store.model.second_surname = "VEGA";
+  store.model.email_corporativo = "ana.ramos@empresa.com";
+  await clickButton(wrapper, "Guardar");
+
+  const update = vi.mocked(http).mock.calls.find(([config]) => (config as unknown as { url: string }).url.endsWith("actualizar_usuario"));
+  expect((update![0] as unknown as { data: Record<string, unknown> }).data).toMatchObject({
+    names: "ANA LUCIA",
+    surname: "RAMOS",
+    second_surname: "VEGA",
+    email_corporativo: "ana.ramos@empresa.com",
+  });
+  wrapper.unmount();
+});
+
+test("a malformed corporate email is not sent and opens Datos del Usuario", async () => {
+  const wrapper = await mountEditor(userDetail({ email_corporativo: "no-es-correo" }));
+  vi.mocked(http).mockClear();
+  await clickButton(wrapper, "Guardar");
+
+  const paths = vi.mocked(http).mock.calls.map(([config]) => (config as unknown as { url: string }).url);
+  expect(paths.some((url) => url.endsWith("actualizar_usuario"))).toBe(false);
+  expect(wrapper.find(".v-tab--selected").text()).toContain("Datos del Usuario");
   wrapper.unmount();
 });

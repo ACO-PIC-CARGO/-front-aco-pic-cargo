@@ -196,6 +196,13 @@ const cabCotizaciones = [
     estado: true,
   },
   {
+    key: "subtipo_embarque",
+    title: "SUB TIPO",
+    align: "center",
+    groupable: true,
+    estado: true,
+  },
+  {
     key: "incoterms",
     title: "INCOTERMS",
     align: "center",
@@ -1480,6 +1487,12 @@ onMounted(async () => {
             data-label="T. C."
           >
             {{ item.tipo_de_carga }}
+          </td>
+          <td
+            @click="toggleRowDetail(item, cellDetail)"
+            data-label="Sub tipo de embarque"
+          >
+            {{ item.subtipo_embarque || "—" }}
           </td>
           <td
             @click="toggleRowDetail(item, cellDetail)"

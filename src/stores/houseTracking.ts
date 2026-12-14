@@ -6,7 +6,9 @@ import { v4 as uuidv4 } from "uuid";
 import { hasFailed, notifySuccess, request } from "@/utils/request";
 import type { ApiResponse } from "@/types/api";
 import type { HouseTrackingPhase, WeightCheck } from "@/types/houseTracking";
-import { todayIn } from "@/components/HouseFile/houseTrackingFormat";
+import { customsComment, customsStepOf, todayIn } from "@/components/HouseFile/houseTrackingFormat";
+import type { CustomsData } from "@/components/HouseFile/houseTrackingFormat";
+import { useTrackingStepCommentsStore } from "@/stores/trackingStepComments";
 import { useBranchTimeZoneStore } from "@/stores/branchTimeZone";
 import { useHousesStore } from "@/stores/houses";
 
@@ -54,6 +56,18 @@ export const useHouseTrackingStore = defineStore("houseTracking", () => {
   const addComment = (houseId: number, stepId: number, comment: string) =>
     mutate(houseId, { method: "post", url: `${stepUrl(houseId, stepId)}/comments`, data: { comment } });
 
+  // Datos de Aduana guardados en el house: comentario en el paso "Canal / N° de declaración" con el canal y la declaración
+  async function addCustomsComment(houseId: number, data: CustomsData): Promise<string | null> {
+    if (!phases.value.length) await load(houseId);
+    const step = customsStepOf(phases.value);
+    if (!step) return null;
+    const stepComments = useTrackingStepCommentsStore();
+    await stepComments.load(step.id);
+    const text = customsComment(step.name, stepComments.commentsOf(step.id), data);
+    if (!text || step.comments.some((item) => item.comment === text)) return null;
+    return addComment(houseId, step.id, text);
+  }
+
   const deleteComment = (houseId: number, commentId: number) =>
     mutate(houseId, { method: "delete", url: `${houseUrl(houseId)}/comments/${commentId}` });
 
@@ -93,6 +107,7 @@ export const useHouseTrackingStore = defineStore("houseTracking", () => {
     unconfirm,
     keepRate,
     addComment,
+    addCustomsComment,
     deleteComment,
     sendComment,
     withdrawComment,

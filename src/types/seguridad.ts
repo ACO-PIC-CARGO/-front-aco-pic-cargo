@@ -67,6 +67,7 @@ export interface FormUsuario {
   address?: string;
   birthday?: string;
   email?: string;
+  email_corporativo?: string | null;
   estadoflag?: boolean;
   cambiarClave?: boolean;
   clave?: string;

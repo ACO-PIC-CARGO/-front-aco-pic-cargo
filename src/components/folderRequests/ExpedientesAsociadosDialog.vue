@@ -206,6 +206,13 @@ watch(abierto, (visible) => {
                 <span class="expas__expcod">
                   {{ f.expediente }}
                   <small v-if="f.correlativo">Corr. {{ f.correlativo }}</small>
+                  <!-- número de la factura / proforma del proveedor debajo del expediente -->
+                  <span
+                    v-for="fa in facturas(f)"
+                    :key="'num-' + fa.id"
+                    class="expas__facnum"
+                    :class="{ 'expas__sin': !fa.numero }"
+                  >{{ fa.numero ? `${tipoFactura(fa)} N.° ${fa.numero}` : `${tipoFactura(fa)} sin número` }}</span>
                 </span>
                 <v-btn
                   icon="mdi-eye-outline"
@@ -303,11 +310,6 @@ watch(abierto, (visible) => {
                   :key="fa.id"
                   class="expas__factura"
                 >
-                  <!-- número de la factura / proforma a la vista (si se registró) -->
-                  <span
-                    class="expas__facnum"
-                    :class="{ 'expas__sin': !fa.numero }"
-                  >{{ fa.numero ? `${tipoFactura(fa)} N.° ${fa.numero}` : `${tipoFactura(fa)} sin número` }}</span>
                   <v-btn
                     size="small"
                     variant="tonal"
@@ -318,7 +320,7 @@ watch(abierto, (visible) => {
                     :title="`Ver ${etiquetaFactura(fa)}`"
                     @click="abrirArchivo(fa.path, fa.nombre)"
                   >
-                    Ver factura
+                    {{ facturas(f).length > 1 && fa.numero ? `Ver ${fa.numero}` : "Ver factura" }}
                   </v-btn>
                   <v-btn
                     size="small"
@@ -540,6 +542,9 @@ watch(abierto, (visible) => {
   max-width: 100%;
 }
 .expas__facnum {
+  margin-top: 2px;
+  color: #344054;
+  font-size: 0.75rem;
   font-weight: 700;
   overflow-wrap: anywhere;
   text-align: left;

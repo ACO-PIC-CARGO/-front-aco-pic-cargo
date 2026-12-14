@@ -343,6 +343,8 @@ export interface CotizacionListado {
   telefono?: string;
   sentido?: string;
   tipo_de_carga?: string;
+  /** Individual / Grupal (table_shipment_subtype) */
+  subtipo_embarque?: string | null;
   incoterms?: string;
   origen?: string;
   destino?: string;

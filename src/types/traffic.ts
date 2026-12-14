@@ -100,6 +100,9 @@ export interface TrafficFileOfHouse {
   quote_kind: QuoteKind | null;
   id_quote: number | null;
   sent: boolean;
+  /** "Ya lo estoy gestionando" del aviso de Tráfico: pasa al master al enviarlo a Operaciones */
+  gestion_usuario?: string | null;
+  gestion_fecha?: string | null;
 }
 
 export interface TrafficMasterOption {

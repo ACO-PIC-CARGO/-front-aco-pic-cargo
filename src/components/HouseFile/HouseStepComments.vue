@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import Swal from "sweetalert2";
 import { useBranchTimeZoneStore } from "@/stores/branchTimeZone";
 import { useHouseTrackingStore } from "@/stores/houseTracking";
 import { useTrackingStepCommentsStore } from "@/stores/trackingStepComments";
+import { useHousesStore } from "@/stores/houses";
+import { useHouseEditStore } from "@/stores/houseEdit";
 import SendToTrackingButton from "./SendToTrackingButton.vue";
-import { commentSendState, isLastSentComment, stepDateTimeLabel } from "./houseTrackingFormat";
+import { commentSendState, customsComment, customsDataLine, fillCustomsData, isCustomsStep, isLastSentComment, stepDateTimeLabel } from "./houseTrackingFormat";
+import type { CustomsData } from "./houseTrackingFormat";
 import type { HouseTrackingComment, HouseTrackingStep } from "@/types/houseTracking";
 import { usePermissions } from "@/composables/usePermissions";
 import { useHouseScreen } from "@/composables/useHouseScreen";
@@ -30,20 +33,64 @@ const options = computed(() => stepComments.commentsOf(props.step.id));
 const isValidComment = computed(() => comment.value.trim().length > 0 && comment.value.trim().length <= COMMENT_MAX);
 const lengthRules = [(value: string) => value.trim().length <= COMMENT_MAX || COMMENT_MESSAGE];
 
-async function open() {
+// Datos de Aduana (N° de declaración y canal): al editar, lo que se está escribiendo; si no, lo guardado del house
+const housesStore = useHousesStore();
+const houseEdit = useHouseEditStore();
+const customs = computed<CustomsData>(() => {
+  const editing = !!houseEdit.form.id && Number(houseEdit.form.id) === Number(housesStore.house?.id);
+  const source = editing ? houseEdit.form : housesStore.house;
+  return { declaration: String(source?.nro_declaracion_aduana ?? ""), channel: String(source?.canal_aduana ?? "") };
+});
+// texto puesto desde Datos de Aduana: se actualiza solo mientras nadie lo cambie a mano
+const autoFilled = ref("");
+function fillFromCustoms() {
+  if (comment.value.trim() && comment.value !== autoFilled.value) return;
+  const text = customsComment(props.step.name, options.value, customs.value) ?? "";
+  if (!text && comment.value !== autoFilled.value) return;
+  comment.value = text;
+  autoFilled.value = text;
+}
+// paso "Canal / N° de declaración": apenas hay canal o declaración, el comentario se abre y se llena solo
+const customsStep = computed(() => isCustomsStep(props.step.name));
+const alreadyCommented = (text: string) => props.step.comments.some((item) => item.comment.trim() === text.trim());
+watch(
+  [customs, () => props.step.comments],
+  () => {
+    if (!customsStep.value) return;
+    if (adding.value) {
+      // el house se guardó y el comentario de Aduana ya quedó registrado: se cierra el borrador
+      if (comment.value === autoFilled.value && autoFilled.value && alreadyCommented(autoFilled.value)) close();
+      else fillFromCustoms();
+      return;
+    }
+    const line = customsDataLine(customs.value);
+    if (line && can(houseScreen, "NUEVO") && !props.step.comments.some((item) => item.comment.includes(line))) void open();
+  },
+  { immediate: true, deep: true },
+);
+
+// abierto solo (Datos de Aduana): sin autofocus, para no quitarle el foco a quien está escribiendo la declaración
+const openedByHand = ref(false);
+async function open(byHand = false) {
+  openedByHand.value = byHand;
   adding.value = true;
+  // canal y declaración al instante; al llegar los predefinidos del paso se completa con el del canal
+  fillFromCustoms();
   loadingOptions.value = true;
   serverError.value = (await stepComments.load(props.step.id)) ?? "";
   loadingOptions.value = false;
+  fillFromCustoms();
 }
 
 function close() {
   adding.value = false;
   comment.value = "";
+  autoFilled.value = "";
   serverError.value = "";
 }
 
-function appendPredefined(text: string) {
+function appendPredefined(predefined: string) {
+  const text = fillCustomsData(predefined, customs.value);
   const written = comment.value.trimEnd();
   comment.value = written ? `${written} ${text}` : text;
 }
@@ -147,7 +194,7 @@ async function remove(item: HouseTrackingComment) {
           size="small"
           prepend-icon="mdi-plus-circle-outline"
           class="text-none"
-          @click="open"
+          @click="open(true)"
         >
           Agregar comentario
         </v-btn>
@@ -194,8 +241,18 @@ async function remove(item: HouseTrackingComment) {
           density="compact"
           bg-color="surface"
           hide-details="auto"
-          autofocus
+          :autofocus="openedByHand"
         />
+        <span
+          v-if="autoFilled && comment === autoFilled"
+          class="text-body-small text-medium-emphasis d-flex align-center ga-1"
+        >
+          <v-icon
+            icon="mdi-information-outline"
+            size="14"
+          />
+          Completado con los Datos de Aduana (canal y N° de declaración). Puedes cambiarlo antes de guardar.
+        </span>
         <div class="d-flex flex-wrap align-center ga-2">
           <v-spacer />
           <v-btn

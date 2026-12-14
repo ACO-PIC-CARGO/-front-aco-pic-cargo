@@ -52,6 +52,7 @@ export const useUserStore = defineStore("user", () => {
     address: "",
     birthday: "",
     email: "",
+    email_corporativo: "",
     cambiarClave: false,
     clave: "",
     confirmclave: "",

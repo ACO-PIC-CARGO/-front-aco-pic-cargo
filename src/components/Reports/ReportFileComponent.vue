@@ -142,7 +142,7 @@ async function _generatePDF(): Promise<boolean | undefined> {
     showDenyButton: true,
     showCancelButton: true,
     confirmButtonText: "Versión nueva",
-    denyButtonText: "Versión detallada",
+    denyButtonText: "Versión anterior",
     cancelButtonText: "Cancelar",
     denyButtonColor: "#00897B",
   });

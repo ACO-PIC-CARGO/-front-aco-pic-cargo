@@ -33,6 +33,7 @@ import {
   PERMISOS_AUTORIZA,
 } from "@/utils/adminCredentials";
 import { trafficEditLocked } from "@/utils/trafficSend";
+import { customsDataChanged } from "@/components/HouseFile/houseTrackingFormat";
 import type { HouseNotice, NotificacionHouse } from "@/types/operaciones";
 import type { TrafficFileOfHouse } from "@/types/traffic";
 
@@ -120,13 +121,25 @@ async function finishEditing() {
   await appRouter.replace({ name: viewRoute, params: { id: houseId.value } });
 }
 
+const customsOf = (source: { nro_declaracion_aduana?: unknown; canal_aduana?: unknown } | null | undefined) => ({
+  declaration: String(source?.nro_declaracion_aduana ?? ""),
+  channel: String(source?.canal_aduana ?? ""),
+});
+
 async function saveChanges() {
+  const customsBefore = customsOf(housesStore.house);
+  const customsAfter = customsOf(houseEdit.form);
   const reason = await houseEdit.save(housesStore.house);
   if (reason) {
     Swal.fire({ icon: "warning", text: reason });
     return;
   }
   notifySuccess("Guardamos los cambios del house.");
+  // canal / N° de declaración nuevos: quedan como comentario del paso "Canal / N° de declaración" del tracking
+  if (customsDataChanged(customsBefore, customsAfter)) {
+    const customsError = await houseTrackingStore.addCustomsComment(houseId.value, customsAfter);
+    if (customsError) Swal.fire({ icon: "warning", text: `Guardamos el house, pero no el comentario de Aduana: ${customsError}` });
+  }
   await finishEditing();
 }
 

@@ -65,6 +65,17 @@ const openExpenses = () => router.push({ name: "billControlGastos", params: { id
       >
         {{ file.sent ? "Enviado a operaciones" : "Pendiente de enviar a operaciones" }}
       </v-chip>
+      <!-- quién marcó "Ya lo estoy gestionando" (al enviarlo a Operaciones, el master queda con este gestor) -->
+      <v-chip
+        size="small"
+        variant="outlined"
+        :color="file.gestion_usuario ? 'success' : 'grey'"
+        :prepend-icon="file.gestion_usuario ? 'mdi-account-check-outline' : 'mdi-account-clock-outline'"
+      >
+        {{ file.gestion_usuario
+          ? `Gestionado por ${file.gestion_usuario} desde el ${file.gestion_fecha}`
+          : "Aún nadie confirmó que lo está gestionando" }}
+      </v-chip>
       <v-spacer />
       <v-btn
         v-if="file.id_quote"
