@@ -1799,7 +1799,7 @@ watch(idRole, async () => {
       </v-card>
     </v-dialog>
 
-    <v-dialog v-model="dialogProveedor" width="35%">
+    <v-dialog v-model="dialogProveedor" width="60%" min-width="720">
       <v-card>
         <v-card-title> Seleccionar proveedor: </v-card-title>
         <v-card-text>
@@ -1819,6 +1819,8 @@ watch(idRole, async () => {
             <thead>
               <tr>
                 <th />
+                <th>ID</th>
+                <th>Proveedor</th>
                 <th>Contacto</th>
                 <th>Correo</th>
               </tr>
@@ -1828,6 +1830,8 @@ watch(idRole, async () => {
                 <td>
                   <v-checkbox v-model="dato.selected" />
                 </td>
+                <td>{{ dato.id_entitie }}</td>
+                <td>{{ dato.nombre_proveedor }}</td>
                 <td>{{ dato.contacto }}</td>
                 <td>{{ dato.email }}</td>
               </tr>

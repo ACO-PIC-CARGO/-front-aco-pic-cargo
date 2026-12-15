@@ -215,13 +215,18 @@ describe("entities store", () => {
   });
 
   test("getVerProveedor loads the route supplier and spreads the detail into the step lists", async () => {
-    respond({ ver_proveedor: accepted([{ id: 64, bussiness_name: "ACME", ...detailLists }]) });
+    respond({
+      ver_proveedor: accepted([{ id: 64, bussiness_name: "ACME", ...detailLists }]),
+      proveedor_notas_pago: accepted([{ id: 64, nota_pago: "Pagar solo por transferencia" }]),
+    });
     currentRoute.value.params = { id: 64 };
     const entities = useEntitiesStore();
 
     await entities.getVerProveedor();
 
-    expect(sentUrls()).toEqual(["ver_proveedor?id=64"]);
+    // las "Notas para pagos" se piden a la vez que la ficha
+    expect(sentUrls()).toEqual(["proveedor_notas_pago", "ver_proveedor?id=64"]);
+    expect(entities.proveedor.nota_pago).toBe("Pagar solo por transferencia");
     expect(entities.proveedor.bussiness_name).toBe("ACME");
     expect(entities.lstTelefonos).toEqual([{ id_tipotelefono: "2", telefono: "999" }]);
     expect(entities.lstContactos).toEqual([{ nombre: "Luis", id_tipotelefono: "3", telefono: "888" }]);
@@ -491,7 +496,7 @@ describe("entities store", () => {
   });
 
   test("actualizarProveedor saves a step of a provider whose step 1 is incomplete", async () => {
-    respond({ actualizar_proveedor: accepted([]) });
+    respond({ actualizar_proveedor: accepted([]), proveedor_nota_pago: accepted([]) });
     const entities = useEntitiesStore();
     Object.assign(entities.proveedor, { nombrecompleto: "MSL DEL PERU S.A.C.", id_tipoproveedor: "", id_tipotransaccion: null, id_pais: null });
     entities.lstTelefonos = [{ id_tipotelefono: "2", telefono: "999" }];
@@ -499,7 +504,8 @@ describe("entities store", () => {
 
     expect(await entities.actualizarProveedor()).toBe(true);
 
-    expect(sentUrls()).toEqual(["actualizar_proveedor"]);
+    // la nota para pagos se guarda aparte, después del proveedor
+    expect(sentUrls()).toEqual(["actualizar_proveedor", "proveedor_nota_pago"]);
   });
 
   test("eliminarPersona removes a provider, shows the result and leaves the list to the caller", async () => {

@@ -71,6 +71,8 @@ async function send() {
           class="mb-4"
         >
           Pricing actualizará la tarifa de la cotización {{ state.nro_quote }} para que puedas continuar con el envío.
+          Solo se actualiza el correlativo 0001 del Control de Gastos (montos Pricing); los montos de Operaciones y los demás
+          correlativos no se modifican.
         </v-alert>
         <v-form
           ref="formRef"

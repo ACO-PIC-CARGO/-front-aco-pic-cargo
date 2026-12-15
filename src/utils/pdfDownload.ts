@@ -113,3 +113,25 @@ export const downloadPdf = (config: AxiosRequestConfig, fileName: string): Promi
 
 export const downloadExcel = (config: AxiosRequestConfig, fileName: string): Promise<boolean> =>
   downloadFile(config, fileName, "spreadsheetml", "Excel");
+
+// Abre el diálogo de impresión del navegador con el PDF (iframe oculto); si el navegador no lo permite, lo abre en otra pestaña.
+const PRINT_FRAME_ID = "pdfPrintFrame";
+export const printBlob = (pdf: Blob): void => {
+  const url = URL.createObjectURL(pdf);
+  document.getElementById(PRINT_FRAME_ID)?.remove();
+  const frame = document.createElement("iframe");
+  frame.id = PRINT_FRAME_ID;
+  frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
+  frame.src = url;
+  frame.onload = () => {
+    try {
+      frame.contentWindow?.focus();
+      frame.contentWindow?.print();
+    } catch {
+      window.open(url, "_blank");
+    }
+  };
+  document.body.appendChild(frame);
+  // el diálogo de impresión puede quedar abierto un buen rato: se libera después
+  setTimeout(() => URL.revokeObjectURL(url), URL_LIFETIME_MS * 10);
+};

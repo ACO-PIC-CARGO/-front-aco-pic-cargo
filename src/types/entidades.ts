@@ -98,6 +98,8 @@ export interface InformacionEntrega {
 export interface DatoTarifaProveedor {
   id?: number;
   code?: string;
+  id_entitie?: number;
+  nombre_proveedor?: string;
   contacto: string;
   email: string;
   telefono?: string;

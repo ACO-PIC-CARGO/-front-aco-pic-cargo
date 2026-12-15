@@ -12,6 +12,7 @@ import type { CotizacionListado } from "@/types/cotizacion";
 import type { CotizacionAsociableHouse, ServicioHouse } from "@/types/operaciones";
 import { sessionBranchId } from "@/utils/sesion";
 import { generateIdempotencyKey } from "@/utils/idempotencia";
+import { validarReemplazoAprobacion } from "@/utils/validarReemplazoAprobacion";
 import { usePermissions } from "@/composables/usePermissions";
 import type { BegEndHouseRaiz, TipoEmbarqueRaiz } from "@/types/app";
 import { isoFromDayMonthYear } from "@/components/HouseFile/houseEditForm";
@@ -292,7 +293,31 @@ async function _setHouseEdit() {
     loadingBotonGuardarHouse = false;
   }
 }
+// «Reemplazar» no puede dar de baja proformas/facturas ni montos en Operaciones: aviso aparte del de pagos
+// (no oculta el combo, así se puede cambiar a «Sumar»).
+const avisoReemplazo = ref("");
+const validandoReemplazo = ref(false);
+let revisionReemplazo = 0;
+async function revisarReemplazo() {
+  const revision = ++revisionReemplazo;
+  avisoReemplazo.value = "";
+  validandoReemplazo.value = true;
+  try {
+    const aviso = await validarReemplazoAprobacion({
+      id_master: housesStore.house_master,
+      id_house: route.params.id as string,
+      id_opcion: id_opcion.value,
+      id_opcion_house: null,
+    });
+    if (revision === revisionReemplazo) avisoReemplazo.value = aviso;
+  } catch {
+    if (revision === revisionReemplazo) avisoReemplazo.value = "No pudimos revisar si el expediente ya tiene proformas o montos en Operaciones. Intenta de nuevo.";
+  } finally {
+    if (revision === revisionReemplazo) validandoReemplazo.value = false;
+  }
+}
 async function validarExistePagosMaster() {
+  void revisarReemplazo();
   activarBtnContinuar.value = true;
   textValidacionPago.value = "";
   if (id_opcion.value == "1") {
@@ -988,6 +1013,18 @@ onMounted(async () => {
         <p class="text-red mx-5 my-0">
           {{ textValidacionPago }}
         </p>
+        <p
+          v-if="validandoReemplazo"
+          class="text-medium-emphasis mx-5 my-0"
+        >
+          Revisando si el expediente ya tiene proformas o montos en Operaciones…
+        </p>
+        <p
+          v-if="avisoReemplazo"
+          class="text-red mx-5 my-0"
+        >
+          {{ avisoReemplazo }}
+        </p>
         <v-card-actions>
           <v-spacer />
           <!-- <v-btn class="mx-1" small color="success" @click="aprobar"> -->
@@ -996,7 +1033,7 @@ onMounted(async () => {
             size="small"
             color="success"
             @click="asociarCotizacionP"
-            :disabled="activarBtnContinuar"
+            :disabled="activarBtnContinuar || !!avisoReemplazo || validandoReemplazo"
           >
             ASOCIAR COTIZACIÓN
           </v-btn>
@@ -1047,6 +1084,18 @@ onMounted(async () => {
         <p class="text-red mx-5 my-0">
           {{ textValidacionPago }}
         </p>
+        <p
+          v-if="validandoReemplazo"
+          class="text-medium-emphasis mx-5 my-0"
+        >
+          Revisando si el expediente ya tiene proformas o montos en Operaciones…
+        </p>
+        <p
+          v-if="avisoReemplazo"
+          class="text-red mx-5 my-0"
+        >
+          {{ avisoReemplazo }}
+        </p>
         <v-card-actions>
           <v-spacer />
           <!-- <v-btn class="mx-1" small color="success" @click="aprobar"> -->
@@ -1055,7 +1104,7 @@ onMounted(async () => {
             size="small"
             color="success"
             @click="asociarCotizacionA"
-            :disabled="activarBtnContinuar"
+            :disabled="activarBtnContinuar || !!avisoReemplazo || validandoReemplazo"
           >
             ASOCIAR COTIZACIÓN
           </v-btn>

@@ -1,15 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, useTemplateRef } from "vue";
+import { computed, onMounted } from "vue";
 import { useAppStore } from "@/stores/app";
 import { useMastersStore } from "@/stores/masters";
-import { useMasterusuariosStore } from "@/stores/masterusuarios";
 import FormatFecha from "@/components/comun/FormatFecha.vue";
-import { RANGOS_CONTROL_GASTOS, fechasPorDefecto } from "@/utils/controlGastosFechas";
+import { RANGOS_CONTROL_GASTOS } from "@/utils/controlGastosFechas";
 
 const appStore = useAppStore();
 const mastersStore = useMastersStore();
-const masterusuariosStore = useMasterusuariosStore();
-const frmFiltro = useTemplateRef("frmFiltro");
 const filtro = computed(() => appStore.controlgastosfiltro);
 
 // Mismas props para todos los campos: el panel se lee como un solo formulario.
@@ -34,7 +31,7 @@ const estadoAdministrativo = estado("status_administrativo");
 
 const CAMPOS = [
   "id_sentido", "id_shipment", "id_incoterms", "id_origen", "id_destino", "id_operador", "id_agente", "id_coloader",
-  "id_canal", "id_motonave", "id_condicion", "nro_mbl", "nro_manifiesto",
+  "id_motonave", "id_condicion", "nro_mbl", "nro_manifiesto",
 ] as const;
 const activos = computed(() => {
   const f = filtro.value;
@@ -70,17 +67,7 @@ async function filtrar() {
 
 async function limpiar() {
   appStore.spiner = true;
-  frmFiltro.value!.reset();
-  await nextTick();
-
-  // vuelve al rango por defecto: Fecha Disponibilidad del 1 de enero a hoy
-  Object.assign(appStore.controlgastosfiltro, fechasPorDefecto());
-  appStore.controlgastosfiltro.status_operativo = "";
-  appStore.controlgastosfiltro.status_administrativo = "";
-  appStore.controlgastosfiltro.pagina = 1;
-  appStore.controlgastosfiltro.limite = 10;
-
-  await appStore._getControlList();
+  await appStore.limpiarFiltroControlGastos();
   cerrar();
   appStore.spiner = false;
 }
@@ -129,7 +116,6 @@ onMounted(() => {
     </header>
 
     <v-form
-      ref="frmFiltro"
       class="filtro-cg__body"
       @submit.prevent="filtrar"
     >
@@ -163,14 +149,6 @@ onMounted(() => {
             item-title="name"
             item-value="id"
             label="Incoterms"
-          />
-          <v-autocomplete
-            v-model="appStore.controlgastosfiltro.id_canal"
-            v-bind="campo"
-            :items="masterusuariosStore.lstCanales"
-            item-title="descripcion"
-            item-value="id"
-            label="Canal"
           />
           <v-autocomplete
             v-model="appStore.controlgastosfiltro.id_origen"

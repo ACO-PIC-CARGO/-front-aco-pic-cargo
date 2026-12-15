@@ -4,6 +4,7 @@ import { shortDate } from "@/utils/dates";
 import { editadoEnBancos, operacionBanco, tieneVariosExpedientes, usuarioCorto } from "@/utils/solicitudVista";
 import ExpedienteVarios from "@/components/folderRequests/ExpedienteVarios.vue";
 import SoporteHoras from "@/components/folderBilling/SoporteHoras.vue";
+import { imprimirGerencia } from "@/utils/imprimirGerencia";
 import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useDisplay } from "vuetify";
@@ -165,7 +166,10 @@ function verSalida(s: SolicitudPagoBandeja) {
 }
 
 // Aprobar / rechazar: Administración perfil 04, Gerencia perfil 01. Al cambiar, se recargan todas las pestañas
-const { revisando, revisar } = useRevisionSolicitudPago(() => emit("actualizado"));
+const { revisando, revisar, confirmarDebito } = useRevisionSolicitudPago(() => emit("actualizado"));
+// Debitado Banco: se confirma con la solicitud aprobada por Administración y Gerencia
+const puedeConfirmarDebito = (s: SolicitudPagoBandeja) =>
+  puedeModificar.value && !s.debitadobancoflag && (s.codigo_estado === "LISTO" || s.codigo_estado === "PAGADO");
 // Rechazar: botón propio, solo el paso pendiente y solo quien puede aprobarlo
 const { dialogRechazo, rechazoSel, puedeRechazar, tituloRechazar, abrirRechazo } = useRechazoSolicitud();
 const motivoDe = (s: SolicitudPagoBandeja) =>
@@ -214,6 +218,7 @@ const filtrosVacios = (): FiltrosBandejaSolicitudPago => ({
   desde: "",
   hasta: "",
   pendiente_pago: [],
+  debitado: [],
 });
 const filtros = ref<FiltrosBandejaSolicitudPago>(filtrosVacios());
 // el panel edita un borrador; se aplica con "Aplicar filtros"
@@ -227,6 +232,11 @@ const OPCIONES_SI_NO = [
   { title: "Sí", value: "SI" },
   { title: "No", value: "NO" },
 ] as const;
+const OPCIONES_DEBITADO = [
+  { title: "Debitado", value: "SI" },
+  { title: "No debitado", value: "NO" },
+] as const;
+const debitadoDe = (f: FiltrosBandejaSolicitudPago) => (f.debitado.length === 1 ? f.debitado[0] : undefined);
 const pendientePagoDe = (f: FiltrosBandejaSolicitudPago) =>
   esHistorico.value && f.pendiente_pago.length === 1 ? f.pendiente_pago[0] : undefined;
 const opcionesEstado = computed(() =>
@@ -256,6 +266,8 @@ const filtrosActivos = computed(() => {
   if (f.tipopago) chips.push({ clave: "tipopago", texto: `Método: ${titulo(opcionesMetodo.value, f.tipopago)}` });
   const cancelado = pendientePagoDe(f);
   if (cancelado) chips.push({ clave: "pendiente_pago", texto: `Proveedor cancelado: ${cancelado === "SI" ? "Sí" : "No"}` });
+  const debitado = debitadoDe(f);
+  if (debitado) chips.push({ clave: "debitado", texto: debitado === "SI" ? "Debitado en banco" : "No debitado en banco" });
   return chips;
 });
 const hayFiltros = computed(() => filtrosActivos.value.length > 0 || !!busqueda.value.trim());
@@ -284,6 +296,7 @@ const headers = computed(() => [
   columna("Estado", "estado"),
   columna("Administración", "adm"),
   columna("Gerencia", "ger"),
+  ...(esRechazadas.value ? [] : [columna("Debitado Banco", "debitado")]),
   ...(esRechazadas.value
     ? [columna("Motivo", "motivo_rechazo")]
     : [columna("Fecha de pago", "fechapago"), columna("Soporte", "soporte")]),
@@ -303,6 +316,7 @@ function parametros(paginar: boolean) {
     banco: f.banco || undefined,
     tipopago: f.tipopago || undefined,
     pendiente_pago: pendientePagoDe(f),
+    debitado: esRechazadas.value ? undefined : debitadoDe(f),
     desde: f.desde || undefined,
     hasta: f.hasta || undefined,
     ...(paginar ? { page: pagina.value, limit: porPagina.value } : {}),
@@ -379,6 +393,7 @@ function limpiarBorrador() {
 function quitarFiltro(clave: keyof FiltrosBandejaSolicitudPago | "fechas") {
   if (clave === "fechas") filtros.value = { ...filtros.value, desde: "", hasta: "" };
   else if (clave === "pendiente_pago") filtros.value = { ...filtros.value, pendiente_pago: [] };
+  else if (clave === "debitado") filtros.value = { ...filtros.value, debitado: [] };
   else filtros.value = { ...filtros.value, [clave]: clave === "desde" || clave === "hasta" || clave === "expediente" ? "" : null };
   irPrimeraPagina();
 }
@@ -500,6 +515,17 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
         accion: () => abrirArchivo(factura.ruta, factura.name),
       });
     }
+  }
+  // factura / proforma + solicitud + Control de Gastos + soporte bancario en un solo PDF (en segundo plano)
+  if (item.codigo_estado !== "ELIMINADA") {
+    lista.push({
+      titulo: "Imprimir Gerencia",
+      detalle: "Imprime juntos la factura o proforma, la solicitud, el Control de Gastos y el soporte bancario.",
+      icono: "mdi-file-pdf-box",
+      color: "rojo",
+      soloVer: true,
+      accion: () => void imprimirGerencia(item.id),
+    });
   }
   const viva = !anuladaSolicitud(item);
   // la del reporte (varios expedientes o administrativa) se edita desde el reporte
@@ -997,6 +1023,40 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
             </div>
           </template>
         </template>
+        <template #[`item.debitado`]="{ item }">
+          <div class="spb__aprob">
+            <template v-if="item.debitadobancoflag">
+              <v-chip
+                size="small"
+                color="success"
+                variant="tonal"
+                prepend-icon="mdi-bank-check"
+                class="mb-1"
+              >
+                Sí
+              </v-chip>
+              <div class="spb__aprobuser">
+                {{ usuarioCorto(item.usuario_debitobanco) }}
+              </div>
+              <span class="spb__aprobfecha">{{ formatoFecha(item.fecha_debitobanco ?? null) }}<template v-if="horaDe(item.fecha_debitobanco)"><br>{{ horaDe(item.fecha_debitobanco) }}</template></span>
+            </template>
+            <v-btn
+              v-else-if="puedeConfirmarDebito(item)"
+              size="small"
+              variant="tonal"
+              color="teal-darken-2"
+              class="spb__revisar"
+              :loading="revisando === item.id"
+              @click="confirmarDebito(item)"
+            >
+              Confirmar Débito Banco
+            </v-btn>
+            <span
+              v-else
+              class="spb__muted"
+            >—</span>
+          </div>
+        </template>
         <template #[`item.fechapago`]="{ item }">
           <span
             v-if="item.fechapago"
@@ -1362,6 +1422,24 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
               v-for="o in OPCIONES_SI_NO"
               :key="o.value"
               v-model="borrador.pendiente_pago"
+              :value="o.value"
+              :label="o.title"
+              color="primary"
+              density="compact"
+              hide-details
+            />
+          </div>
+        </div>
+        <div
+          v-if="!esRechazadas"
+          class="spb__field"
+        >
+          <label>Debitado Banco</label>
+          <div class="spb__sino">
+            <v-checkbox
+              v-for="o in OPCIONES_DEBITADO"
+              :key="o.value"
+              v-model="borrador.debitado"
               :value="o.value"
               :label="o.title"
               color="primary"

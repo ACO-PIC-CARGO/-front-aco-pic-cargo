@@ -30,7 +30,7 @@ export interface GeneratedQuotePayload {
   /** FCL: contenedor y cantidad (ej. 40S x 1) */
   contenedor?: string | null;
   cantidad_contenedor?: number | string | null;
-  /** bot: vendedor asignado en Chatwoot (table_quote.nombrevendedor_chatwoot) */
+  /** bot: vendedor asignado en Chatwoot (table_quote.nombrevendedor_chatwoot); calculadora: asesor de la última nota de llamada del cliente */
   nombrevendedor_chatwoot?: string | null;
 }
 

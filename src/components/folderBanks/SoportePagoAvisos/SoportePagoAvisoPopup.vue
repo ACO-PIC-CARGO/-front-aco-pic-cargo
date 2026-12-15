@@ -91,6 +91,7 @@ const ETIQUETA_TIPO: Record<string, string> = {
   SOPORTE_SUBIDO: "Pago realizado",
   SOPORTE_ELIMINADO: "Soporte eliminado",
   PAGO_SOLICITADO: "Solicitud de pago",
+  PAGO_NUEVO: "Nuevo pago",
   COBRO_SOLICITADO: "Confirmar ingreso",
   COBRO_CONFIRMADO: "Ingreso confirmado",
 };
@@ -102,6 +103,8 @@ const TIPOS_NUEVOS: Record<string, { eyebrow: string; titulo: string; icono: str
   monto: string; fecha: string; por: string; soporte: string }> = {
   PAGO_SOLICITADO: { eyebrow: "Pago a proveedor", titulo: "Solicitud de pago al proveedor", icono: "mdi-email-arrow-right-outline",
     tono: "info", monto: "Monto a pagar", fecha: "Fecha de solicitud", por: "Solicitado por", soporte: "Soporte" },
+  PAGO_NUEVO: { eyebrow: "Pago a proveedor", titulo: "Nuevo pago a proveedor", icono: "mdi-cash-plus",
+    tono: "info", monto: "Monto a pagar", fecha: "Fecha de registro", por: "Registrado por", soporte: "Soporte" },
   COBRO_SOLICITADO: { eyebrow: "Ingresos", titulo: "Solicitud de confirmación de ingreso", icono: "mdi-cash-clock",
     tono: "info", monto: "Monto del pago", fecha: "Fecha de depósito", por: "Enviado por", soporte: "Voucher del cliente" },
   COBRO_CONFIRMADO: { eyebrow: "Ingresos", titulo: "Ingreso confirmado", icono: "mdi-bank-check",
@@ -120,8 +123,11 @@ const detalles = computed(() => {
     ];
     if (aviso.proveedor) filas.push({ icon: "mdi-domain", label: "Proveedor", value: aviso.proveedor });
     if (aviso.codigo_cobro) filas.push({ icon: "mdi-pound", label: "Solicitud", value: aviso.codigo_cobro });
+    // nuevo pago con proveedores en distintas monedas: el monto de cada uno ya va junto al proveedor
+    if (!(aviso.tipo === "PAGO_NUEVO" && (aviso.monto === null || aviso.monto === undefined))) {
+      filas.push({ icon: "mdi-cash", label: conf.monto, value: montoConMoneda(aviso.monto, aviso.moneda), destacado: true });
+    }
     filas.push(
-      { icon: "mdi-cash", label: conf.monto, value: montoConMoneda(aviso.monto, aviso.moneda), destacado: true },
       { icon: "mdi-calendar-check", label: conf.fecha, value: fechaCorta(aviso.fechapago) },
       { icon: "mdi-account-arrow-up-outline", label: conf.por, value: `${aviso.usuario || "—"} · ${fechaCorta(aviso.created_at)}` },
     );
@@ -230,7 +236,7 @@ function verCotizacion() {
             <span
               class="spl__cell"
               data-label="Monto"
-            ><span class="spl__monto">{{ montoConMoneda(a.monto, a.moneda) }}</span></span>
+            ><span class="spl__monto">{{ a.tipo === "PAGO_NUEVO" && (a.monto === null || a.monto === undefined) ? "Varias monedas" : montoConMoneda(a.monto, a.moneda) }}</span></span>
             <span
               class="spl__cell spl__fecha"
               data-label="Fecha de Pago"
@@ -314,6 +320,11 @@ function verCotizacion() {
           <template v-if="current.tipo === 'PAGO_SOLICITADO'">
             Se solicitó a Administración el pago al proveedor del expediente <strong>{{ soloExpediente(current.expediente) }}</strong>.
             Revísala en <strong>Bancos &gt; Solicitudes de Pago</strong>.
+          </template>
+          <template v-else-if="current.tipo === 'PAGO_NUEVO'">
+            Se registró un nuevo pago a proveedor en la cotización <strong>N.° {{ current.quote_code || "—" }}</strong>,
+            del expediente <strong>{{ soloExpediente(current.expediente) }}</strong>.
+            Revísalo en el paso <strong>«Pago a proveedor»</strong> del instructivo.
           </template>
           <template v-else-if="current.tipo === 'COBRO_SOLICITADO'">
             Operaciones envió el pago del cliente <strong>{{ current.cliente || "—" }}</strong> para que se confirme el ingreso.

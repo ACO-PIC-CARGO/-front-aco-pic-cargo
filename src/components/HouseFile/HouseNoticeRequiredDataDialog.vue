@@ -143,6 +143,7 @@ async function save() {
               :readonly="false"
             />
           </v-col>
+          <!-- Monto oculto por ahora; para volver a mostrarlo, descomentar.
           <v-col cols="12">
             <v-text-field
               v-model.number="houseEdit.form.monto"
@@ -152,6 +153,7 @@ async function save() {
               :readonly="false"
             />
           </v-col>
+          -->
         </v-row>
         <v-alert
           v-if="errorMessage"

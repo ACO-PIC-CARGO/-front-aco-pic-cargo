@@ -37,14 +37,15 @@ const headers = [
   //   value: "code_control",
   // },
 
-  { title: "Versión", key: "posicion" },
   { title: "Nro MBL", key: "nro_mbl" },
   { title: "Sentido", key: "namemodality" },
   { title: "Embarque", key: "nameshipment" },
+  { title: "Incoterms", key: "nameinconterms" },
   { title: "Origen", key: "nameportbegin" },
   { title: "Destino", key: "nameportend" },
 
   { title: "Consignatario", key: "nameconsigner" },
+  { title: "Fecha Disponibilidad", key: "fecha_disponibilidad" },
   { title: "Fecha Etd", key: "fecha_etd" },
   { title: "Fecha Eta", key: "fecha_eta" },
 
@@ -83,6 +84,18 @@ onMounted(async () => {
     appStore._getShipment(),
   ]);
 });
+
+const limpiando = ref(false);
+async function limpiarFiltro() {
+  limpiando.value = true;
+  search.value = "";
+  page.value = 1;
+  try {
+    await appStore.limpiarFiltroControlGastos();
+  } finally {
+    limpiando.value = false;
+  }
+}
 
 async function cerrarDialog() {
   dialogUrl.value = false;
@@ -156,6 +169,15 @@ function verControlGasto(master: MasterListadoControlGasto) {
           >
             FILTRAR
           </v-btn>
+          <v-btn
+            variant="outlined"
+            color="primary"
+            prepend-icon="mdi-filter-remove-outline"
+            :loading="limpiando"
+            @click="limpiarFiltro"
+          >
+            LIMPIAR FILTRO
+          </v-btn>
           <v-spacer />
           <v-btn
             v-if="can('listControlGastos', 'NUEVO')"
@@ -212,6 +234,10 @@ function verControlGasto(master: MasterListadoControlGasto) {
 
         <template #[`item.nameconsigner`]="{ item }">
           <span class="list-control__consignatario">{{ item.nameconsigner }}</span>
+        </template>
+
+        <template #[`item.fecha_disponibilidad`]="{ item }">
+          <span class="text-no-wrap">{{ item.fecha_disponibilidad }}</span>
         </template>
 
         <template #[`item.fecha_etd`]="{ item }">

@@ -14,6 +14,7 @@ import { usePermissions } from "@/composables/usePermissions";
 import { useQuoteTrafficSend, type ApprovalAmounts } from "@/composables/useQuoteTrafficSend";
 import QuoteInTrafficNotice from "@/components/folderTraffic/QuoteInTrafficNotice.vue";
 import { generateIdempotencyKey } from "@/utils/idempotencia";
+import { validarReemplazoAprobacion } from "@/utils/validarReemplazoAprobacion";
 import type { AprobacionCotizacion, ExpedienteMaster, HouseAsociadoMaster, OpcionCosto } from "@/types/cotizacion";
 import type { ProveedorPricing } from "@/types/entidades";
 
@@ -464,7 +465,31 @@ async function abrirModalAprobar() {
     }
   }
 }
+// «Reemplazar» no puede dar de baja proformas/facturas ni montos en Operaciones: aviso aparte del de pagos
+// (no oculta el combo, así se puede cambiar a «Sumar»).
+const avisoReemplazo = ref("");
+const validandoReemplazo = ref(false);
+let revisionReemplazo = 0;
+async function revisarReemplazo() {
+  const revision = ++revisionReemplazo;
+  avisoReemplazo.value = "";
+  validandoReemplazo.value = true;
+  try {
+    const aviso = await validarReemplazoAprobacion({
+      id_master: id_exp.value,
+      id_house: id_house.value,
+      id_opcion: id_opcion.value,
+      id_opcion_house: id_opcion_house.value,
+    });
+    if (revision === revisionReemplazo) avisoReemplazo.value = aviso;
+  } catch {
+    if (revision === revisionReemplazo) avisoReemplazo.value = "No pudimos revisar si el expediente ya tiene proformas o montos en Operaciones. Intenta de nuevo.";
+  } finally {
+    if (revision === revisionReemplazo) validandoReemplazo.value = false;
+  }
+}
 async function validarExistePagosMaster() {
+  void revisarReemplazo();
   loading.value = true;
   activarBtnContinuar.value = true;
   textValidacionPago.value = "";
@@ -492,6 +517,7 @@ async function validarExistePagosMaster() {
   loading.value = false;
 }
 async function validarExistePagosHouse() {
+  void revisarReemplazo();
   activarBtnContinuar.value = true;
   textValidacionPago.value = "";
   if (!Number(id_house.value)) {
@@ -1160,6 +1186,18 @@ function getProveedor(element: OpcionCosto) {
           <p class="text-red mx-5 my-0">
             {{ textValidacionPago }}
           </p>
+          <p
+            v-if="validandoReemplazo"
+            class="text-medium-emphasis mx-5 my-0"
+          >
+            Revisando si el expediente ya tiene proformas o montos en Operaciones…
+          </p>
+          <p
+            v-if="avisoReemplazo"
+            class="text-red mx-5 my-0"
+          >
+            {{ avisoReemplazo }}
+          </p>
         </v-card-text>
 
         <v-card-actions>
@@ -1169,7 +1207,7 @@ function getProveedor(element: OpcionCosto) {
             size="small"
             color="success"
             @click="aprobar()"
-            :disabled="activarBtnContinuar"
+            :disabled="activarBtnContinuar || !!avisoReemplazo || validandoReemplazo"
             :loading="loading"
           >
             APROBAR
@@ -1221,6 +1259,18 @@ function getProveedor(element: OpcionCosto) {
         <p class="text-red mx-5 my-0">
           {{ textValidacionPago }}
         </p>
+        <p
+          v-if="validandoReemplazo"
+          class="text-medium-emphasis mx-5 my-0"
+        >
+          Revisando si el expediente ya tiene proformas o montos en Operaciones…
+        </p>
+        <p
+          v-if="avisoReemplazo"
+          class="text-red mx-5 my-0"
+        >
+          {{ avisoReemplazo }}
+        </p>
         <v-card-actions>
           <v-spacer />
           <v-btn
@@ -1228,7 +1278,7 @@ function getProveedor(element: OpcionCosto) {
             size="small"
             color="success"
             @click="buscarHouseAsociadosAMaster"
-            :disabled="activarBtnContinuar"
+            :disabled="activarBtnContinuar || !!avisoReemplazo || validandoReemplazo"
             :loading="loading"
           >
             CONITNUAR

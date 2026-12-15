@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
+import { useRoute } from "vue-router";
 import { useAppStore } from "@/stores/app";
 import { useMastersStore } from "@/stores/masters";
 import MasterField from "./MasterField.vue";
@@ -9,6 +10,10 @@ defineProps<{ isFormActionsDisabled?: boolean }>();
 
 const appStore = useAppStore();
 const mastersStore = useMastersStore();
+const route = useRoute();
+// master guardado con houses: peso y volumen son la suma de sus houses (se cambian en cada house)
+const cargaDesdeHouses = computed(() => Boolean(route.params.id) && Number(mastersStore.master_cantidad_house) > 0);
+const HINT_CARGA_HOUSES = "Es la suma de sus houses: cámbialo en cada house.";
 const itemsMotonave = computed(() => appStore.itemsMotonave);
 const itemsContainers = computed(() => appStore.itemsContainers);
 const itemsFleteCon = computed(() => appStore.itemsFleteCon);
@@ -304,6 +309,9 @@ onMounted(async () => {
               type="number"
               class="master-unit-field"
               v-model="mastersStore.master_peso"
+              :readonly="cargaDesdeHouses"
+              :hint="cargaDesdeHouses ? HINT_CARGA_HOUSES : undefined"
+              :persistent-hint="cargaDesdeHouses"
             >
               <template #append>
                 <span class="master-unit">kg</span>
@@ -324,6 +332,9 @@ onMounted(async () => {
               type="number"
               class="master-unit-field"
               v-model="mastersStore.master_volumen"
+              :readonly="cargaDesdeHouses"
+              :hint="cargaDesdeHouses ? HINT_CARGA_HOUSES : undefined"
+              :persistent-hint="cargaDesdeHouses"
             >
               <template #append>
                 <span class="master-unit">m³</span>

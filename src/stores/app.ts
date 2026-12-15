@@ -1747,6 +1747,18 @@ export const useAppStore = defineStore("app", () => {
     _setItemsDataControlList(response.estadoflag ? response.data : []);
   }
 
+  // Quita todos los filtros del listado de control de gastos y vuelve al rango de fechas por defecto.
+  async function limpiarFiltroControlGastos(): Promise<void> {
+    controlgastosfiltro.value = {
+      ...fechasPorDefecto(),
+      status_operativo: "",
+      status_administrativo: "",
+      pagina: 1,
+      limite: 10,
+    } as FiltroControlGastosRaiz;
+    await _getControlList();
+  }
+
   async function _getAccountList(): Promise<void> {
     const data = {
       id_branch: sessionBranchId(),
@@ -2468,6 +2480,7 @@ export const useAppStore = defineStore("app", () => {
     _getRole,
     _getTotalesProveedor,
     _getControlList,
+    limpiarFiltroControlGastos,
     _getAccountList,
     _getBanksList,
     _getPerformance,

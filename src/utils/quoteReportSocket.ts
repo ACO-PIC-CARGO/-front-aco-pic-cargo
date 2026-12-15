@@ -3,7 +3,7 @@ import { io } from "socket.io-client";
 import Swal from "sweetalert2";
 import "@/styles/quote-report-alert.css";
 import axios from "@/api/http";
-import { downloadBlob } from "@/utils/pdfDownload";
+import { downloadBlob, printBlob } from "@/utils/pdfDownload";
 import { sessionBranchId, sessionUser } from "@/utils/sesion";
 
 interface QuoteReportId {
@@ -210,6 +210,7 @@ async function recoverPendingReport(
   report: QuoteReportId,
   shouldContinue: () => boolean = () => true,
   onFinished: () => void = () => undefined,
+  imprimir = false,
 ): Promise<void> {
   if (!shouldContinue()) return;
   try {
@@ -219,16 +220,21 @@ async function recoverPendingReport(
     if (type.includes("application/pdf")) {
       const disposition = String(response.headers["content-disposition"] || "");
       const name = /filename="?([^";]+)"?/i.exec(disposition)?.[1] || "REPORTE_COTIZACIONES.pdf";
-      downloadBlob(response.data, name);
       onFinished();
       forgetPending(report);
       dismissReport(report);
+      if (imprimir) {
+        printBlob(response.data);
+        showQuoteReportAlert("success", "Listo para imprimir", "Se abrió la ventana de impresión con todos los documentos.", "Aceptar");
+        return;
+      }
+      downloadBlob(response.data, name);
       showQuoteReportAlert("success", "Reporte generado", REPORT_SUCCESS_MESSAGE, "Aceptar");
       return;
     }
     const result: unknown = JSON.parse(await response.data.text());
     if (isRecord(result) && result.status === "pending") {
-      window.setTimeout(() => void recoverPendingReport(report, shouldContinue, onFinished), 5000);
+      window.setTimeout(() => void recoverPendingReport(report, shouldContinue, onFinished, imprimir), 5000);
       return;
     }
     if (isRecord(result) && result.status === "failed" && typeof result.mensaje === "string") {
@@ -270,7 +276,14 @@ export function resumeQuoteReports(): void {
   }
 }
 
-export async function requestQuoteReport(config: AxiosRequestConfig, fallbackFileName: string): Promise<void> {
+export interface OpcionesReporte {
+  /** al estar listo se abre la impresión en vez de descargarlo */
+  imprimir?: boolean;
+  /** título del aviso mientras se genera */
+  titulo?: string;
+}
+
+export async function requestQuoteReport(config: AxiosRequestConfig, fallbackFileName: string, opciones: OpcionesReporte = {}): Promise<void> {
   try {
     await connectQuoteReportSocket();
   } catch {
@@ -344,9 +357,14 @@ export async function requestQuoteReport(config: AxiosRequestConfig, fallbackFil
       return;
     }
 
-    downloadBlob(file, response.fileName || fallbackFileName);
     forgetPending(response);
     dismissReport(response);
+    if (opciones.imprimir) {
+      printBlob(file);
+      showQuoteReportAlert("success", "Listo para imprimir", "Se abrió la ventana de impresión con todos los documentos.", "Aceptar");
+      return;
+    }
+    downloadBlob(file, response.fileName || fallbackFileName);
     showQuoteReportAlert(
       "success",
       "Reporte generado",
@@ -396,6 +414,7 @@ export async function requestQuoteReport(config: AxiosRequestConfig, fallbackFil
           request,
           () => !completed && activeRequest === request,
           () => { completed = true; cleanup(); },
+          !!opciones.imprimir,
         ), 5000);
       }
     } catch (error) {
@@ -446,8 +465,8 @@ export async function requestQuoteReport(config: AxiosRequestConfig, fallbackFil
   quoteReportSocket.on("connect", onReconnect);
   showQuoteReportAlert(
     "info",
-    "Generando Reporte",
-    "El documento se descargará automáticamente cuando esté listo.",
+    opciones.titulo ?? "Generando Reporte",
+    opciones.imprimir ? "Se abrirá la impresión cuando esté listo." : "El documento se descargará automáticamente cuando esté listo.",
     "Puedes continuar trabajando",
   );
   await sendRequest();

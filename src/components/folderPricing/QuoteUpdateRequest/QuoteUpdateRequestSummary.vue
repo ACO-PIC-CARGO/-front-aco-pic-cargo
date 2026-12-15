@@ -81,7 +81,8 @@ const original = computed(() => ({
           class="mb-4"
         >
           Al guardar se registra una cotización nueva con estos cambios y se asocia al House. Si cambias los datos de la carga o
-          los costos, también se actualizan sus ingresos y costos en el Control de Gastos.
+          los costos, se actualizan los montos Pricing del correlativo 0001 del Control de Gastos; los montos de Operaciones y
+          los demás correlativos no se modifican.
         </v-alert>
         <QuoteUpdateFields
           :model-value="requested"

@@ -579,7 +579,7 @@ onMounted(async () => {
           <span class="mg-tarjeta__icono"><v-icon size="40">mdi-alert</v-icon></span>
           <span class="mg-tarjeta__sep" />
           <span class="mg-tarjeta__texto">
-            <strong>¡Embarques sin gestión confirmada!</strong>
+            <strong>¡Embarques abiertos sin gestión confirmada!</strong>
             <small>Requieren atención inmediata</small>
           </span>
           <span class="mg-tarjeta__numero">{{ dosDigitos(sinGestion) }}</span>
@@ -591,7 +591,7 @@ onMounted(async () => {
           <span class="mg-tarjeta__icono"><v-icon size="30">mdi-check-bold</v-icon></span>
           <span class="mg-tarjeta__sep" />
           <span class="mg-tarjeta__texto">
-            <strong>Embarques con gestión confirmada</strong>
+            <strong>Embarques abiertos con gestión confirmada</strong>
           </span>
           <span class="mg-tarjeta__numero">{{ dosDigitos(conGestion) }}</span>
         </div>
@@ -1385,15 +1385,23 @@ onMounted(async () => {
   background: #eeeeee;
 }
 
-.rowRed {
-  background: #e2e8ec;
+/* colores de fila: el <tr> lo pinta Vuetify por dentro, por eso van con :deep (si no, el scoped no los alcanza) */
+.master-list__table :deep(tr.rowRed) > td {
+  background: #e2e8ec !important;
   color: #000000;
 }
-
-.rowNull {
-  background: white;
-  color: #ffffff;
+.master-list__table :deep(tr.rowRedMark) > td {
+  background: #b6c8d4 !important;
+  color: #000000;
 }
+/* carga llegada (verde) y a 5 días de llegar (amarillo), igual que la leyenda */
+.master-list__table :deep(tr.rowLlego) > td {
+  background: #00ea80 !important;
+}
+.master-list__table :deep(tr.rowLlegar) > td {
+  background: #fddd0c !important;
+}
+
 /* expediente inactivo (anulado): toda la fila en rojo */
 .master-list__table :deep(tr.rowNull) > td {
   color: #b71c1c !important;
@@ -1404,18 +1412,6 @@ onMounted(async () => {
   background: #ffc9c9 !important;
 }
 
-.rowRedMark {
-  background: #b6c8d4;
-  color: #000000;
-}
-
-.rowLlego {
-  background: #00ea80;
-}
-
-.rowLlegar {
-  background: #fddd0c;
-}
 
 .circle__legends {
   height: 20px;

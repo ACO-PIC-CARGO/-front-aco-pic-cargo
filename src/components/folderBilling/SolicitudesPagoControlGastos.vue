@@ -14,6 +14,7 @@ import SoportePagoDialog from "./SoportePagoDialog.vue";
 import SolicitudPagoVerDialog from "./SolicitudPagoVerDialog.vue";
 import SolicitudesPagoMovil from "./SolicitudesPagoMovil.vue";
 import SoporteHoras from "./SoporteHoras.vue";
+import ImprimirGerenciaBtn from "./ImprimirGerenciaBtn.vue";
 import RechazarSolicitudDialog from "./RechazarSolicitudDialog.vue";
 import { useRechazoSolicitud, verMotivoRechazo } from "@/composables/useRechazoSolicitud";
 import ClientePagoChip from "./ClientePagoChip.vue";
@@ -661,6 +662,11 @@ defineExpose({ cargar });
                   aria-label="Ver solicitud de pago"
                   data-modo-ver="permitido"
                   @click="verSolicitud(s)"
+                />
+                <!-- factura / proforma + solicitud + Control de Gastos + soporte bancario en un solo PDF, para Gerencia -->
+                <ImprimirGerenciaBtn
+                  v-if="!anuladaSolicitud(s)"
+                  :id-solicitud="s.id"
                 />
                 <v-btn
                   v-if="pagosInstructivoDe(s).length"

@@ -104,5 +104,39 @@ export function useRevisionSolicitudPago(alTerminar: () => unknown, opciones: Op
     if (decision.isConfirmed) await enviar(s, opciones.rutaAprobar, { tipo });
   }
 
-  return { revisando, revisar };
+  // Bancos > Solicitudes de Pago: el monto ya salió del banco (transferencias internacionales que tardan en debitarse)
+  async function confirmarDebito(s: SolicitudARevisar) {
+    const monto = Number(s.monto || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fila = (icono: string, etiqueta: string, valor: string) =>
+      `<div class="aprob-modal__row"><i class="mdi ${icono}" aria-hidden="true"></i>` +
+      `<span class="aprob-modal__label">${etiqueta}</span><span class="aprob-modal__value">${valor}</span></div>`;
+    const decision = await Swal.fire({
+      iconHtml: '<i class="mdi mdi-bank-check" aria-hidden="true"></i>',
+      title: "CONFIRMAR DÉBITO EN BANCO",
+      html:
+        '<p class="aprob-modal__question">¿ESTÁS SEGURO DE QUE QUIERES CONFIRMAR QUE ESTE MONTO YA SE DEBITÓ DEL BANCO?</p>' +
+        '<div class="aprob-modal__box">' +
+        fila("mdi-storefront-outline", `ID ${opciones.etiquetaEntidad}:`, escapar(s.id_proveedor)) +
+        fila("mdi-account-outline", `${opciones.etiquetaEntidad}:`, escapar(s.proveedor)) +
+        fila("mdi-cash-multiple", "MONTO:", `${monto} ${escapar(s.moneda ?? "")}`.trim()) +
+        "</div>" +
+        '<p class="aprob-modal__question">Se guardará tu usuario con la fecha y hora; no se puede deshacer.</p>',
+      showCancelButton: true,
+      buttonsStyling: false,
+      confirmButtonText: '<i class="mdi mdi-check" aria-hidden="true"></i> CONFIRMAR',
+      cancelButtonText: '<i class="mdi mdi-close" aria-hidden="true"></i> CANCELAR',
+      customClass: {
+        popup: "aprob-modal",
+        icon: "aprob-modal__icon",
+        title: "aprob-modal__title",
+        htmlContainer: "aprob-modal__content",
+        actions: "aprob-modal__actions",
+        confirmButton: "aprob-modal__btn aprob-modal__btn--ok",
+        cancelButton: "aprob-modal__btn aprob-modal__btn--cancel",
+      },
+    });
+    if (decision.isConfirmed) await enviar(s, "solicitud_pago_confirmar_debito", {});
+  }
+
+  return { revisando, revisar, confirmarDebito };
 }

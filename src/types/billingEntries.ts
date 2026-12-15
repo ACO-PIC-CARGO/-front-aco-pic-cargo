@@ -539,6 +539,10 @@ export interface SolicitudPagoBandeja {
   nro_factura?: string | null;
   /** Control de Gastos: Proveedor (true, funciona como el instructivo) | Operativo (false) */
   pagoproveedorflag?: boolean | null;
+  /** Debitado Banco: quién y cuándo confirmó que el monto salió del banco */
+  debitadobancoflag?: boolean | null;
+  usuario_debitobanco?: string | null;
+  fecha_debitobanco?: string | null;
 }
 
 export interface OpcionFiltroSolicitudPago {
@@ -558,4 +562,6 @@ export interface FiltrosBandejaSolicitudPago {
   hasta: string;
   // Histórico: "Proveedor cancelado" Sí / No (Sí = lo mismo que Pendiente de Pago)
   pendiente_pago: ("SI" | "NO")[];
+  // Debitado / No debitado en el banco (con los dos o ninguno no filtra)
+  debitado: ("SI" | "NO")[];
 }

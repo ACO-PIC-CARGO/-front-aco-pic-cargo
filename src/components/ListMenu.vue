@@ -10,6 +10,7 @@ import type { ItemMenu, SucursalSesion, UsuarioSesion } from "@/types/sesion";
 import { clearSession } from "@/utils/sesion";
 import { logoutSession } from "@/api/sessionRefresh";
 import SesionesActivas from "@/components/comun/SesionesActivas.vue";
+import MiPerfil from "@/components/comun/MiPerfil.vue";
 import { QUOTE_FORM_ROUTES } from "@/components/folderAduanaQuote/aduanaQuoteRoutes";
 import { chosenOptionTitle } from "@/utils/selectOptions";
 
@@ -36,7 +37,21 @@ const dialogSesiones = ref(false);
 const mostrarFlag = ref(true);
 const branch: SucursalSesion = JSON.parse(sessionStorage.getItem("dataBranch") as string)[0];
 const sucursal: string = JSON.parse(sessionStorage.getItem("dataBranch") as string)[0].trade_name;
-const person: UsuarioSesion = JSON.parse(sessionStorage.getItem("dataUser") as string)[0];
+const person = ref<UsuarioSesion>(JSON.parse(sessionStorage.getItem("dataUser") as string)[0]);
+const dialogPerfil = ref(false);
+
+// Mi perfil guardó el nombre: se ve al instante y queda en la sesión guardada
+// (también en localStorage, de donde la copian las pestañas nuevas; ver main.ts)
+function alActualizarPerfil(nombrecompleto: string) {
+  person.value = { ...person.value, nombrecompleto };
+  for (const storage of [sessionStorage, localStorage]) {
+    const dataUser = JSON.parse(storage.getItem("dataUser") ?? "null") as UsuarioSesion[] | null;
+    if (dataUser?.[0]) {
+      dataUser[0] = { ...dataUser[0], nombrecompleto };
+      storage.setItem("dataUser", JSON.stringify(dataUser));
+    }
+  }
+}
 
 onMounted(() => {
   subscriptionsStore.reloadPlanAccess();
@@ -191,42 +206,97 @@ watch(actualizarCostosFlag, () => {
                 </v-avatar>
               </v-btn>
             </template>
-            <v-card min-width="200px">
-              <div class="d-flex justify-center py-3">
-                <div class="mx-auto text-center">
-                  <v-avatar color="brown">
+            <v-card class="cuenta">
+              <div class="cuenta__head">
+                <span class="cuenta__avatar">
+                  <v-avatar
+                    size="64"
+                    color="white"
+                  >
                     <v-img
                       v-if="branch.logo"
                       :src="branch.logo"
+                      alt=""
                     />
                     <v-img
                       v-else
                       src="/img/png/user.png"
+                      alt=""
                     />
                   </v-avatar>
-                  <h5 class="mt-3">
+                  <span
+                    class="cuenta__online"
+                    title="Conectado"
+                  />
+                </span>
+                <div class="cuenta__datos">
+                  <p class="cuenta__nombre">
                     {{ person.nombrecompleto }}
-                  </h5>
-
-                  <!-- <v-divider class="my-3"></v-divider> -->
-                  <!-- <v-btn depressed rounded text disabled> Edit Account </v-btn> -->
-                  <v-divider class="my-3" />
-                  <v-btn
-                    @click="dialogSesiones = true"
-                    rounded
-                    variant="text"
-                    prepend-icon="mdi-devices"
-                  >
-                    Sesiones activas
-                  </v-btn>
-                  <v-btn
-                    @click="cerrarSesion"
-                    rounded
-                    variant="text"
-                  >
-                    Cerrar Sesión
-                  </v-btn>
+                  </p>
+                  <p class="cuenta__rol">
+                    <v-icon size="18">
+                      mdi-account
+                    </v-icon>
+                    Usuario del Sistema
+                  </p>
                 </div>
+              </div>
+
+              <div class="cuenta__opciones">
+                <button
+                  type="button"
+                  class="cuenta__opcion"
+                  @click="dialogPerfil = true"
+                >
+                  <v-icon
+                    class="cuenta__icono"
+                    size="30"
+                  >
+                    mdi-account
+                  </v-icon>
+                  <span class="cuenta__texto">
+                    <strong>Mi perfil</strong>
+                    <small>Ver y editar tu información</small>
+                  </span>
+                  <v-icon class="cuenta__chevron">
+                    mdi-chevron-right
+                  </v-icon>
+                </button>
+                <button
+                  type="button"
+                  class="cuenta__opcion"
+                  @click="dialogSesiones = true"
+                >
+                  <v-icon
+                    class="cuenta__icono"
+                    size="30"
+                  >
+                    mdi-monitor-dashboard
+                  </v-icon>
+                  <span class="cuenta__texto">
+                    <strong>Sesiones activas</strong>
+                    <small>Gestiona tus sesiones</small>
+                  </span>
+                  <v-icon class="cuenta__chevron">
+                    mdi-chevron-right
+                  </v-icon>
+                </button>
+                <button
+                  type="button"
+                  class="cuenta__opcion cuenta__opcion--salir"
+                  @click="cerrarSesion"
+                >
+                  <v-icon
+                    class="cuenta__icono"
+                    size="30"
+                  >
+                    mdi-logout
+                  </v-icon>
+                  <span class="cuenta__texto">
+                    <strong>Cerrar Sesión</strong>
+                    <small>Salir del sistema</small>
+                  </span>
+                </button>
               </div>
             </v-card>
           </v-menu>
@@ -531,6 +601,10 @@ watch(actualizarCostosFlag, () => {
       </v-card>
     </v-dialog>
     <SesionesActivas v-model="dialogSesiones" />
+    <MiPerfil
+      v-model="dialogPerfil"
+      @actualizado="alActualizarPerfil"
+    />
   </div>
 </template>
 
@@ -601,5 +675,129 @@ watch(actualizarCostosFlag, () => {
   display: block;
   width: 100%;
   padding: 8px 16px;
+}
+/* menú de la cuenta: cabecera azul con avatar y opciones en filas (Mi perfil, Sesiones activas, Cerrar sesión) */
+.cuenta.v-card {
+  width: 360px;
+  max-width: calc(100vw - 24px);
+  border-radius: 22px !important;
+  overflow: hidden;
+  box-shadow: 0 18px 40px rgba(10, 31, 68, 0.22) !important;
+}
+.cuenta__head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 22px 20px;
+  overflow: hidden;
+  color: #fff;
+  background: linear-gradient(135deg, #0a3a9c 0%, #0b4fbf 55%, #1f74e0 100%);
+}
+.cuenta__head::after {
+  content: "";
+  position: absolute;
+  right: -60px;
+  bottom: -90px;
+  width: 260px;
+  height: 180px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+}
+.cuenta__avatar {
+  position: relative;
+  flex: 0 0 auto;
+  border: 3px solid #fff;
+  border-radius: 50%;
+}
+.cuenta__online {
+  position: absolute;
+  right: 0;
+  bottom: 2px;
+  width: 16px;
+  height: 16px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #22c55e;
+}
+.cuenta__datos {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+.cuenta__nombre {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.25;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.cuenta__rol {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0;
+  font-size: 0.95rem;
+  opacity: 0.92;
+}
+.cuenta__opciones {
+  padding: 8px 10px 10px;
+}
+.cuenta__opcion {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 14px 12px;
+  border-radius: 14px;
+  text-align: left;
+  color: #0a1f44;
+  transition: background-color 0.15s ease;
+}
+.cuenta__opcion + .cuenta__opcion:not(.cuenta__opcion--salir) {
+  border-top: 1px solid #e3eaf5;
+  border-radius: 0 0 14px 14px;
+}
+.cuenta__opcion:hover,
+.cuenta__opcion:focus-visible {
+  background: #f1f6ff;
+  outline: none;
+}
+.cuenta__icono {
+  flex: 0 0 auto;
+  color: #0b3f99;
+}
+.cuenta__texto {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+.cuenta__texto strong {
+  font-size: 1rem;
+  font-weight: 800;
+}
+.cuenta__texto small {
+  font-size: 0.85rem;
+  color: #5b6b84;
+}
+.cuenta__chevron {
+  flex: 0 0 auto;
+  color: #6b7a93;
+}
+.cuenta__opcion--salir {
+  margin-top: 6px;
+  background: #fdecef;
+  color: #d0122b;
+}
+.cuenta__opcion--salir .cuenta__icono,
+.cuenta__opcion--salir small {
+  color: #e0475b;
+}
+.cuenta__opcion--salir:hover,
+.cuenta__opcion--salir:focus-visible {
+  background: #fbdde3;
 }
 </style>

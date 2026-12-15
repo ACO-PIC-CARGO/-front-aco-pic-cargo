@@ -13,7 +13,9 @@ export type TipoAvisoSoporte = "SOPORTE_SUBIDO" | "SOPORTE_ELIMINADO" | "PAGO_SO
   // a quien rechazó: editaron un documento en "Pagos hechos" y la solicitud volvió a Solicitado
   | "MODIFICADA_CLIENTE" | "MODIFICADA_PAGO" | "MODIFICADA_FACTURA" | "MODIFICADA_BANCOS"
   // al aprobar una cotización: expediente creado (directo o de Tráfico a Operaciones) y embarque enviado a Tráfico
-  | "EXP_CREADO" | "EXP_TRAFICO";
+  | "EXP_CREADO" | "EXP_TRAFICO"
+  // "Ingresar Nuevo Pago" del instructivo de una cotización aprobada
+  | "PAGO_NUEVO";
 
 export const esAvisoModificada = (tipo: string) => tipo.startsWith("MODIFICADA_");
 export const esAvisoExpediente = (tipo: string) => tipo === "EXP_CREADO" || tipo === "EXP_TRAFICO";
