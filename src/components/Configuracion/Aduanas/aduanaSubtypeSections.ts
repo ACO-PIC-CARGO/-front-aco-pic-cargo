@@ -1,0 +1,22 @@
+import type { AduanaSubtypeConcept, AduanaSubtypeConceptForm } from "@/types/aduanaCatalog";
+
+export const amountOf = (count: number, one: string, many: string) => (count === 1 ? `1 ${one}` : `${count} ${many}`);
+
+export const cascadeDetail = (sections: number, concepts: number) =>
+  [sections && amountOf(sections, "sección", "secciones"), concepts && amountOf(concepts, "concepto", "conceptos")]
+    .filter(Boolean)
+    .join(" y ");
+
+export function conceptsBySection(concepts: AduanaSubtypeConcept[]) {
+  const groups = new Map<number, AduanaSubtypeConcept[]>();
+  for (const concept of concepts) groups.set(concept.section_id, [...(groups.get(concept.section_id) ?? []), concept]);
+  return groups;
+}
+
+export const conceptFormFrom = (concept: AduanaSubtypeConcept): AduanaSubtypeConceptForm => ({
+  id: concept.id,
+  section_id: concept.section_id,
+  concept: concept.concept,
+  cost: concept.cost,
+  active: concept.active,
+});

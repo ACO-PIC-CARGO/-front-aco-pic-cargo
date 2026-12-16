@@ -16,6 +16,8 @@ import type {
   AduanaSubtypeConcept,
   AduanaSubtypeConceptForm,
   AduanaSubtypeForm,
+  AduanaSubtypeSection,
+  AduanaSubtypeSectionForm,
   AduanaTax,
   AduanaTaxForm,
 } from "@/types/aduanaCatalog";
@@ -41,6 +43,7 @@ export const useAduanaCatalogStore = defineStore("aduanaCatalog", () => {
   const notes = ref<AduanaNote[]>([]);
   const subtypes = ref<AduanaSubtype[]>([]);
   const subtypeConcepts = ref<AduanaSubtypeConcept[]>([]);
+  const subtypeSections = ref<AduanaSubtypeSection[]>([]);
 
   async function loadServices() {
     const answer = await request<AduanaService>({ method: "get", url: url("aduana_catalog_services"), headers: JSON_HEADERS });
@@ -144,6 +147,33 @@ export const useAduanaCatalogStore = defineStore("aduanaCatalog", () => {
   const removeSubtype = (id: number) =>
     request({ method: "delete", url: url(`aduana_catalog_subtypes/${id}`), headers: JSON_HEADERS });
 
+  async function loadSubtypeSections(subtypeId: number) {
+    const answer = await request<AduanaSubtypeSection>({
+      method: "get",
+      url: url("aduana_catalog_subtype_sections"),
+      headers: JSON_HEADERS,
+      params: { subtype_id: subtypeId },
+    });
+    subtypeSections.value = answer.estadoflag ? answer.data : [];
+    return answer;
+  }
+
+  const saveSubtypeSection = (form: AduanaSubtypeSectionForm) =>
+    saveTo<{ id: number }>("aduana_catalog_subtype_sections", form.id, {
+      subtype_id: form.subtype_id,
+      name: form.name,
+      active: form.active,
+    });
+  const removeSubtypeSection = (id: number) =>
+    request({ method: "delete", url: url(`aduana_catalog_subtype_sections/${id}`), headers: JSON_HEADERS });
+  const moveSubtypeConcepts = (ids: number[], sectionId: number) =>
+    request({
+      method: "put",
+      url: url("aduana_catalog_subtype_concepts/move"),
+      headers: JSON_HEADERS,
+      data: { ids, section_id: sectionId },
+    });
+
   async function loadSubtypeConcepts(subtypeId: number) {
     const answer = await request<AduanaSubtypeConcept>({
       method: "get",
@@ -157,7 +187,7 @@ export const useAduanaCatalogStore = defineStore("aduanaCatalog", () => {
 
   const saveSubtypeConcept = (form: AduanaSubtypeConceptForm) =>
     saveTo("aduana_catalog_subtype_concepts", form.id, {
-      subtype_id: form.subtype_id,
+      section_id: form.section_id,
       concept: form.concept,
       cost: form.cost,
       active: form.active,
@@ -170,6 +200,11 @@ export const useAduanaCatalogStore = defineStore("aduanaCatalog", () => {
     loadSubtypes,
     saveSubtype,
     removeSubtype,
+    subtypeSections,
+    loadSubtypeSections,
+    saveSubtypeSection,
+    removeSubtypeSection,
+    moveSubtypeConcepts,
     subtypeConcepts,
     loadSubtypeConcepts,
     saveSubtypeConcept,

@@ -157,6 +157,7 @@ export interface AduanaSubtype {
   id: number;
   name: string;
   active: boolean;
+  sections: number;
   concepts: number;
 }
 
@@ -166,9 +167,25 @@ export interface AduanaSubtypeForm {
   active: boolean;
 }
 
+export interface AduanaSubtypeSection {
+  id: number;
+  subtype_id: number;
+  name: string;
+  active: boolean;
+  concepts: number;
+}
+
+export interface AduanaSubtypeSectionForm {
+  id: number | null;
+  subtype_id: number;
+  name: string;
+  active: boolean;
+}
+
 export interface AduanaSubtypeConcept {
   id: number;
   subtype_id: number;
+  section_id: number;
   concept: string;
   cost: string;
   active: boolean;
@@ -176,7 +193,7 @@ export interface AduanaSubtypeConcept {
 
 export interface AduanaSubtypeConceptForm {
   id: number | null;
-  subtype_id: number;
+  section_id: number | null;
   concept: string;
   cost: string | number | null;
   active: boolean;

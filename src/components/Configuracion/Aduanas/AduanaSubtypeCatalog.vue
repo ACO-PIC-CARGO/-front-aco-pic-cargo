@@ -3,7 +3,8 @@ import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef } from "
 import { storeToRefs } from "pinia";
 import { useDisplay } from "vuetify";
 import Swal from "sweetalert2";
-import AduanaSubtypeConcepts from "@/components/Configuracion/Aduanas/AduanaSubtypeConcepts.vue";
+import AduanaSubtypeSections from "@/components/Configuracion/Aduanas/AduanaSubtypeSections.vue";
+import { cascadeDetail } from "@/components/Configuracion/Aduanas/aduanaSubtypeSections";
 import { useDialogSave } from "@/composables/useDialogSave";
 import { usePermissions } from "@/composables/usePermissions";
 import { useAduanaCatalogStore } from "@/stores/aduanaCatalog";
@@ -33,11 +34,14 @@ const isEditing = computed(() => Boolean(draft.value.id));
 const nameRules = [(value: string) => value.trim().length > 0 || "Escribe el nombre del subtipo."];
 const emptyText = canCreate ? "Aún no hay subtipos. Pulsa Agregar para crear el primero." : "Aún no hay subtipos.";
 
-const conceptCount = (count: number) => (count === 1 ? "1 concepto" : `${count} conceptos`);
-const subtypeSummary = (item: AduanaSubtype) =>
-  item.active ? conceptCount(item.concepts) : `${conceptCount(item.concepts)} · Inactivo`;
-const deleteWarning = (count: number) =>
-  count ? `También se eliminarán ${count === 1 ? "su concepto" : `sus ${count} conceptos`}. ${KEEP_IT_HINT}` : KEEP_IT_HINT;
+const subtypeSummary = (item: AduanaSubtype) => {
+  const detail = cascadeDetail(item.sections, item.concepts) || "Sin secciones";
+  return item.active ? detail : `${detail} · Inactivo`;
+};
+const deleteWarning = (item: AduanaSubtype) => {
+  const detail = cascadeDetail(item.sections, item.concepts);
+  return detail ? `También se eliminarán ${detail}. ${KEEP_IT_HINT}` : KEEP_IT_HINT;
+};
 
 /** Reloads the list; keeps the chosen subtype, or picks the first one. */
 async function load() {
@@ -79,7 +83,7 @@ async function remove(subtype: AduanaSubtype) {
   const { isConfirmed } = await Swal.fire({
     icon: "warning",
     titleText: `¿Eliminar el subtipo «${subtype.name}»?`,
-    text: deleteWarning(subtype.concepts),
+    text: deleteWarning(subtype),
     showCancelButton: true,
     confirmButtonText: "Eliminar",
     cancelButtonText: "Cancelar",
@@ -188,7 +192,7 @@ onMounted(load);
         cols="12"
         md="9"
       >
-        <AduanaSubtypeConcepts
+        <AduanaSubtypeSections
           v-if="selected"
           :key="selected.id"
           :subtype="selected"
@@ -198,7 +202,7 @@ onMounted(load);
           v-else
           type="info"
           variant="tonal"
-          :text="subtypes.length ? 'Elige un subtipo de la lista para ver y editar sus conceptos.' : 'Crea un subtipo para agregarle conceptos.'"
+          :text="subtypes.length ? 'Elige un subtipo de la lista para ver y editar sus secciones.' : 'Crea un subtipo para agregarle secciones.'"
         />
       </v-col>
     </v-row>
