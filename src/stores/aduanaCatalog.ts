@@ -12,6 +12,10 @@ import type {
   AduanaRegimeForm,
   AduanaService,
   AduanaServiceForm,
+  AduanaSubtype,
+  AduanaSubtypeConcept,
+  AduanaSubtypeConceptForm,
+  AduanaSubtypeForm,
   AduanaTax,
   AduanaTaxForm,
 } from "@/types/aduanaCatalog";
@@ -22,10 +26,10 @@ import { sessionBranchId } from "@/utils/sesion";
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const url = (path: string) => import.meta.env.VITE_URL_MAIN + path;
 
-const saveTo = (path: string, id: number | string | null, data: object) =>
+const saveTo = <Row = unknown>(path: string, id: number | string | null, data: object) =>
   id
-    ? request({ method: "put", url: url(`${path}/${id}`), headers: JSON_HEADERS, data })
-    : request({ method: "post", url: url(path), headers: JSON_HEADERS, data });
+    ? request<Row>({ method: "put", url: url(`${path}/${id}`), headers: JSON_HEADERS, data })
+    : request<Row>({ method: "post", url: url(path), headers: JSON_HEADERS, data });
 
 export const useAduanaCatalogStore = defineStore("aduanaCatalog", () => {
   const services = ref<AduanaService[]>([]);
@@ -35,6 +39,8 @@ export const useAduanaCatalogStore = defineStore("aduanaCatalog", () => {
   const costMultipliers = ref<AduanaCostMultiplier[]>([]);
   const taxes = ref<AduanaTax[]>([]);
   const notes = ref<AduanaNote[]>([]);
+  const subtypes = ref<AduanaSubtype[]>([]);
+  const subtypeConcepts = ref<AduanaSubtypeConcept[]>([]);
 
   async function loadServices() {
     const answer = await request<AduanaService>({ method: "get", url: url("aduana_catalog_services"), headers: JSON_HEADERS });
@@ -127,7 +133,47 @@ export const useAduanaCatalogStore = defineStore("aduanaCatalog", () => {
     });
   const removeNote = (id: Id) => request({ method: "delete", url: url(`aduana_catalog_notes/${id}`), headers: JSON_HEADERS });
 
+  async function loadSubtypes() {
+    const answer = await request<AduanaSubtype>({ method: "get", url: url("aduana_catalog_subtypes"), headers: JSON_HEADERS });
+    subtypes.value = answer.estadoflag ? answer.data : [];
+    return answer;
+  }
+
+  const saveSubtype = (form: AduanaSubtypeForm) =>
+    saveTo<{ id: number }>("aduana_catalog_subtypes", form.id, { name: form.name, active: form.active });
+  const removeSubtype = (id: number) =>
+    request({ method: "delete", url: url(`aduana_catalog_subtypes/${id}`), headers: JSON_HEADERS });
+
+  async function loadSubtypeConcepts(subtypeId: number) {
+    const answer = await request<AduanaSubtypeConcept>({
+      method: "get",
+      url: url("aduana_catalog_subtype_concepts"),
+      headers: JSON_HEADERS,
+      params: { subtype_id: subtypeId },
+    });
+    subtypeConcepts.value = answer.estadoflag ? answer.data : [];
+    return answer;
+  }
+
+  const saveSubtypeConcept = (form: AduanaSubtypeConceptForm) =>
+    saveTo("aduana_catalog_subtype_concepts", form.id, {
+      subtype_id: form.subtype_id,
+      concept: form.concept,
+      cost: form.cost,
+      active: form.active,
+    });
+  const removeSubtypeConcept = (id: number) =>
+    request({ method: "delete", url: url(`aduana_catalog_subtype_concepts/${id}`), headers: JSON_HEADERS });
+
   return {
+    subtypes,
+    loadSubtypes,
+    saveSubtype,
+    removeSubtype,
+    subtypeConcepts,
+    loadSubtypeConcepts,
+    saveSubtypeConcept,
+    removeSubtypeConcept,
     notes,
     loadNotes,
     saveNote,

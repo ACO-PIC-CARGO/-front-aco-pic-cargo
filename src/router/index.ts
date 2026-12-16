@@ -1004,6 +1004,11 @@ const routes = [
         component: () => import("../views/Configuracion/Aduanas/AduanaNotes.vue"),
       },
       {
+        path: "configuracion/aduanas/subtipos",
+        name: "aduanaSubtypes",
+        component: () => import("../views/Configuracion/Aduanas/AduanaSubtypes.vue"),
+      },
+      {
         path: "aduana/cotizar",
         name: "aduanaQuoteNew",
         component: () => import("../views/AduanaQuote/AduanaQuoteForm.vue"),

@@ -152,3 +152,32 @@ export interface AduanaTaxForm {
   base_tax_ids: string[];
   active: boolean;
 }
+
+export interface AduanaSubtype {
+  id: number;
+  name: string;
+  active: boolean;
+  concepts: number;
+}
+
+export interface AduanaSubtypeForm {
+  id: number | null;
+  name: string;
+  active: boolean;
+}
+
+export interface AduanaSubtypeConcept {
+  id: number;
+  subtype_id: number;
+  concept: string;
+  cost: string;
+  active: boolean;
+}
+
+export interface AduanaSubtypeConceptForm {
+  id: number | null;
+  subtype_id: number;
+  concept: string;
+  cost: string | number | null;
+  active: boolean;
+}
