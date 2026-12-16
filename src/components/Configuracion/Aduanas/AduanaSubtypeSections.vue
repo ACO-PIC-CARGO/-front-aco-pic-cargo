@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef } from "vue";
-import { storeToRefs } from "pinia";
 import { useDisplay } from "vuetify";
 import Swal from "sweetalert2";
 import AduanaSubtypeConceptDialog from "@/components/Configuracion/Aduanas/AduanaSubtypeConceptDialog.vue";
@@ -32,7 +31,6 @@ const headers = [
 ] as const;
 
 const store = useAduanaCatalogStore();
-const { subtypeSections, subtypeConcepts } = storeToRefs(store);
 const { smAndDown, xs } = useDisplay();
 const { can } = usePermissions();
 const canCreate = can(SCREEN, "NUEVO");
@@ -40,7 +38,10 @@ const canEdit = can(SCREEN, "MODIFICAR");
 const canDelete = can(SCREEN, "ELIMINAR");
 
 const loading = shallowRef(false);
-const grouped = computed(() => conceptsBySection(subtypeConcepts.value));
+// Kept per pane, not in the store: a late answer for a subtype the user already left must not replace this one's.
+const sections = ref<AduanaSubtypeSection[]>([]);
+const concepts = ref<AduanaSubtypeConcept[]>([]);
+const grouped = computed(() => conceptsBySection(concepts.value));
 const collapsed = ref(new Set<Id>());
 const selection = ref<SectionSelection>({});
 const selectedIds = computed(() => Object.values(selection.value).flat());
@@ -79,11 +80,16 @@ const sectionDeleteWarning = (section: AduanaSubtypeSection) => {
 /** Reloads sections and concepts; drops from the selection the concepts that are gone or changed section. */
 async function load() {
   loading.value = true;
-  const answers = await Promise.all([store.loadSubtypeSections(props.subtype.id), store.loadSubtypeConcepts(props.subtype.id)]);
+  const [sectionAnswer, conceptAnswer] = await Promise.all([
+    store.loadSubtypeSections(props.subtype.id),
+    store.loadSubtypeConcepts(props.subtype.id),
+  ]);
   loading.value = false;
-  const failed = answers.find(hasFailed);
+  sections.value = sectionAnswer.estadoflag ? sectionAnswer.data : [];
+  concepts.value = conceptAnswer.estadoflag ? conceptAnswer.data : [];
+  const failed = [sectionAnswer, conceptAnswer].find(hasFailed);
   if (failed) Swal.fire({ icon: "error", text: failed.mensaje });
-  selection.value = pruneSelection(selection.value, subtypeConcepts.value);
+  selection.value = pruneSelection(selection.value, concepts.value);
 }
 
 /** Reload after a change that alters the subtype's counts in the left list. */
@@ -223,13 +229,13 @@ onMounted(load);
 
     <div class="d-flex flex-column ga-4 pa-4">
       <p
-        v-if="!loading && !subtypeSections.length"
+        v-if="!loading && !sections.length"
         class="text-body-medium text-medium-emphasis"
       >
         {{ emptySectionsText }}
       </p>
       <v-card
-        v-for="section in subtypeSections"
+        v-for="section in sections"
         :key="section.id"
         variant="outlined"
       >
@@ -396,7 +402,7 @@ onMounted(load);
         </template>
         <v-list density="compact">
           <v-list-item
-            v-for="section in subtypeSections"
+            v-for="section in sections"
             :key="section.id"
             :title="sectionLabel(section)"
             @click="moveSelected(section)"
@@ -473,7 +479,7 @@ onMounted(load);
 
     <AduanaSubtypeConceptDialog
       v-model="conceptDialog"
-      :sections="subtypeSections"
+      :sections="sections"
       :concept="editingConcept"
       :preset-section-id="presetSectionId"
       @saved="refresh"
