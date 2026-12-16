@@ -6,12 +6,13 @@ import { conceptFormFrom } from "@/components/Configuracion/Aduanas/aduanaSubtyp
 import { useDialogSave } from "@/composables/useDialogSave";
 import { useAduanaCatalogStore } from "@/stores/aduanaCatalog";
 import type { AduanaSubtypeConcept, AduanaSubtypeConceptForm, AduanaSubtypeSection } from "@/types/aduanaCatalog";
+import type { Id } from "@/types/aduanaQuote";
 import { notifySuccess } from "@/utils/request";
 
 const props = defineProps<{
   sections: AduanaSubtypeSection[];
   concept: AduanaSubtypeConcept | null;
-  presetSectionId: number | null;
+  presetSectionId: Id | null;
 }>();
 const emit = defineEmits<{ saved: [] }>();
 const open = defineModel<boolean>({ required: true });

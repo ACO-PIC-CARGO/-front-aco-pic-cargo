@@ -1,4 +1,5 @@
 import type { AduanaSubtypeConcept, AduanaSubtypeConceptForm } from "@/types/aduanaCatalog";
+import type { Id } from "@/types/aduanaQuote";
 
 export const amountOf = (count: number, one: string, many: string) => (count === 1 ? `1 ${one}` : `${count} ${many}`);
 
@@ -8,7 +9,7 @@ export const cascadeDetail = (sections: number, concepts: number) =>
     .join(" y ");
 
 export function conceptsBySection(concepts: AduanaSubtypeConcept[]) {
-  const groups = new Map<number, AduanaSubtypeConcept[]>();
+  const groups = new Map<Id, AduanaSubtypeConcept[]>();
   for (const concept of concepts) groups.set(concept.section_id, [...(groups.get(concept.section_id) ?? []), concept]);
   return groups;
 }

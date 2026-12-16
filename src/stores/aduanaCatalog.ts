@@ -164,9 +164,9 @@ export const useAduanaCatalogStore = defineStore("aduanaCatalog", () => {
       name: form.name,
       active: form.active,
     });
-  const removeSubtypeSection = (id: number) =>
+  const removeSubtypeSection = (id: Id) =>
     request({ method: "delete", url: url(`aduana_catalog_subtype_sections/${id}`), headers: JSON_HEADERS });
-  const moveSubtypeConcepts = (ids: number[], sectionId: number) =>
+  const moveSubtypeConcepts = (ids: Id[], sectionId: Id) =>
     request({
       method: "put",
       url: url("aduana_catalog_subtype_concepts/move"),
@@ -192,7 +192,7 @@ export const useAduanaCatalogStore = defineStore("aduanaCatalog", () => {
       cost: form.cost,
       active: form.active,
     });
-  const removeSubtypeConcept = (id: number) =>
+  const removeSubtypeConcept = (id: Id) =>
     request({ method: "delete", url: url(`aduana_catalog_subtype_concepts/${id}`), headers: JSON_HEADERS });
 
   return {

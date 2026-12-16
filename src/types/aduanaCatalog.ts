@@ -1,3 +1,5 @@
+import type { Id } from "@/types/aduanaQuote";
+
 export type BillingNature = "AGENT_FEE" | "GOVERNMENT_FEE" | "THIRD_PARTY";
 
 export interface AduanaService {
@@ -168,32 +170,32 @@ export interface AduanaSubtypeForm {
 }
 
 export interface AduanaSubtypeSection {
-  id: number;
-  subtype_id: number;
+  id: Id;
+  subtype_id: Id;
   name: string;
   active: boolean;
   concepts: number;
 }
 
 export interface AduanaSubtypeSectionForm {
-  id: number | null;
-  subtype_id: number;
+  id: Id | null;
+  subtype_id: Id;
   name: string;
   active: boolean;
 }
 
 export interface AduanaSubtypeConcept {
-  id: number;
-  subtype_id: number;
-  section_id: number;
+  id: Id;
+  subtype_id: Id;
+  section_id: Id;
   concept: string;
   cost: string;
   active: boolean;
 }
 
 export interface AduanaSubtypeConceptForm {
-  id: number | null;
-  section_id: number | null;
+  id: Id | null;
+  section_id: Id | null;
   concept: string;
   cost: string | number | null;
   active: boolean;

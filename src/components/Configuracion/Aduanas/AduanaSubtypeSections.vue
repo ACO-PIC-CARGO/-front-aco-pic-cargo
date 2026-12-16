@@ -9,6 +9,7 @@ import { useDialogSave } from "@/composables/useDialogSave";
 import { usePermissions } from "@/composables/usePermissions";
 import { useAduanaCatalogStore } from "@/stores/aduanaCatalog";
 import type { AduanaSubtype, AduanaSubtypeConcept, AduanaSubtypeSection, AduanaSubtypeSectionForm } from "@/types/aduanaCatalog";
+import type { Id } from "@/types/aduanaQuote";
 import { hasFailed, notifySuccess } from "@/utils/request";
 
 const props = defineProps<{ subtype: AduanaSubtype }>();
@@ -34,8 +35,8 @@ const canDelete = can(SCREEN, "ELIMINAR");
 
 const loading = shallowRef(false);
 const grouped = computed(() => conceptsBySection(subtypeConcepts.value));
-const collapsed = ref(new Set<number>());
-const selectedIds = ref<number[]>([]);
+const collapsed = ref(new Set<Id>());
+const selectedIds = ref<Id[]>([]);
 const moving = shallowRef(false);
 
 const sectionDialog = shallowRef(false);
@@ -51,7 +52,7 @@ const sectionNameRules = [(value: string) => value.trim().length > 0 || "Escribe
 
 const conceptDialog = shallowRef(false);
 const editingConcept = ref<AduanaSubtypeConcept | null>(null);
-const presetSectionId = ref<number | null>(null);
+const presetSectionId = ref<Id | null>(null);
 
 const emptySectionsText = computed(() =>
   canCreate
@@ -85,7 +86,7 @@ async function refresh() {
   emit("changed");
 }
 
-function toggleCollapsed(id: number) {
+function toggleCollapsed(id: Id) {
   const next = new Set(collapsed.value);
   if (!next.delete(id)) next.add(id);
   collapsed.value = next;
@@ -137,7 +138,7 @@ async function removeSection(section: AduanaSubtypeSection) {
   await refresh();
 }
 
-function openConceptDialog(concept: AduanaSubtypeConcept | null, sectionId: number | null) {
+function openConceptDialog(concept: AduanaSubtypeConcept | null, sectionId: Id | null) {
   editingConcept.value = concept;
   presetSectionId.value = sectionId;
   conceptDialog.value = true;
