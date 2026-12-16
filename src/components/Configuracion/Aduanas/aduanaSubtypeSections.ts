@@ -21,3 +21,13 @@ export const conceptFormFrom = (concept: AduanaSubtypeConcept): AduanaSubtypeCon
   cost: concept.cost,
   active: concept.active,
 });
+
+/** Selected concept ids per section id; each table keeps its own so a header checkbox reflects only its rows. */
+export type SectionSelection = Record<string, Id[]>;
+
+export function pruneSelection(selection: SectionSelection, concepts: AduanaSubtypeConcept[]): SectionSelection {
+  const sectionOf = new Map(concepts.map((concept) => [String(concept.id), String(concept.section_id)]));
+  return Object.fromEntries(
+    Object.entries(selection).map(([sectionId, ids]) => [sectionId, ids.filter((id) => sectionOf.get(String(id)) === sectionId)]),
+  );
+}

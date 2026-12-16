@@ -4,7 +4,13 @@ import { storeToRefs } from "pinia";
 import { useDisplay } from "vuetify";
 import Swal from "sweetalert2";
 import AduanaSubtypeConceptDialog from "@/components/Configuracion/Aduanas/AduanaSubtypeConceptDialog.vue";
-import { amountOf, conceptFormFrom, conceptsBySection } from "@/components/Configuracion/Aduanas/aduanaSubtypeSections";
+import {
+  amountOf,
+  conceptFormFrom,
+  conceptsBySection,
+  pruneSelection,
+  type SectionSelection,
+} from "@/components/Configuracion/Aduanas/aduanaSubtypeSections";
 import { useDialogSave } from "@/composables/useDialogSave";
 import { usePermissions } from "@/composables/usePermissions";
 import { useAduanaCatalogStore } from "@/stores/aduanaCatalog";
@@ -36,7 +42,8 @@ const canDelete = can(SCREEN, "ELIMINAR");
 const loading = shallowRef(false);
 const grouped = computed(() => conceptsBySection(subtypeConcepts.value));
 const collapsed = ref(new Set<Id>());
-const selectedIds = ref<Id[]>([]);
+const selection = ref<SectionSelection>({});
+const selectedIds = computed(() => Object.values(selection.value).flat());
 const moving = shallowRef(false);
 
 const sectionDialog = shallowRef(false);
@@ -69,15 +76,14 @@ const sectionDeleteWarning = (section: AduanaSubtypeSection) => {
   return section.concepts ? `También se eliminarán ${amountOf(section.concepts, "concepto", "conceptos")}. ${keepIt}` : keepIt;
 };
 
-/** Reloads sections and concepts; drops from the selection the concepts that no longer exist. */
+/** Reloads sections and concepts; drops from the selection the concepts that are gone or changed section. */
 async function load() {
   loading.value = true;
   const answers = await Promise.all([store.loadSubtypeSections(props.subtype.id), store.loadSubtypeConcepts(props.subtype.id)]);
   loading.value = false;
   const failed = answers.find(hasFailed);
   if (failed) Swal.fire({ icon: "error", text: failed.mensaje });
-  const existing = new Set(subtypeConcepts.value.map((concept) => concept.id));
-  selectedIds.value = selectedIds.value.filter((id) => existing.has(id));
+  selection.value = pruneSelection(selection.value, subtypeConcepts.value);
 }
 
 /** Reload after a change that alters the subtype's counts in the left list. */
@@ -173,7 +179,7 @@ async function moveSelected(section: AduanaSubtypeSection) {
   moving.value = false;
   if (answer.estadoflag) {
     notifySuccess(answer.mensaje);
-    selectedIds.value = [];
+    selection.value = {};
   } else {
     Swal.fire({ icon: "warning", text: answer.mensaje });
   }
@@ -305,7 +311,7 @@ onMounted(load);
           >
             <v-divider />
             <v-data-table
-              v-model="selectedIds"
+              v-model="selection[section.id]"
               :show-select="canEdit"
               :headers="headers"
               :items="grouped.get(section.id) ?? []"
@@ -399,7 +405,7 @@ onMounted(load);
       </v-menu>
       <v-btn
         variant="text"
-        @click="selectedIds = []"
+        @click="selection = {}"
       >
         Quitar selección
       </v-btn>
