@@ -5,6 +5,7 @@ import {
   onBeforeMount,
   onMounted,
   onUnmounted,
+  provide,
   ref,
   useTemplateRef,
   watch,
@@ -31,6 +32,8 @@ import LoadingComponent from "../../components/comun/LoadingComponent.vue";
 import BtnIrAlListado from "../../components/comun/BtnIrAlListado.vue";
 import BotonesHeader from "../../components/comun/BotonesHeader.vue";
 import PlanStatusBadge from "../../components/SubscriptionPackages/PlanStatusBadge.vue";
+import TareasBandeja from "@/components/Tareas/TareasBandeja.vue";
+import { SOCKET_AVISOS } from "@/components/Tareas/tareasApi";
 import { useCalculadorasStore } from "@/stores/calculadoras";
 import { useEntitiesStore } from "@/stores/entities";
 import { useMasterusuariosStore } from "@/stores/masterusuarios";
@@ -95,6 +98,8 @@ const socket = io(import.meta.env.VITE_URL_MAIN, {
   transports: ["polling"],
   auth: (cb) => cb({ token: sessionStorage.getItem("auth-token") }),
 });
+// las pantallas (p. ej. historial de solicitudes) escuchan los avisos por este mismo socket
+provide(SOCKET_AVISOS, socket);
 socket.on("connect_error", (err) => {
   console.error("Error al conectar con Socket.IO:", err);
 });
@@ -1729,6 +1734,8 @@ watch(idRole, async () => {
         id="house-header-actions"
         class="d-flex align-center ga-2 mr-2"
       />
+      <!-- sobre: solicitudes de tareas entre usuarios (toma el color de texto de la barra) -->
+      <TareasBandeja :socket="socket" />
       <PlanStatusBadge />
       <BotonesHeader />
       <BtnIrAlListado />

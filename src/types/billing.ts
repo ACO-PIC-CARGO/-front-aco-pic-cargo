@@ -32,9 +32,25 @@ export interface FacturaListado {
   correlativo: string;
   cliente: string;
   url: string;
-  estatus: number;
+  estatus: number | boolean;
   existe_fiscal?: boolean;
   motivo_anulacion?: string | null;
+  nro_master?: number | null;
+  code_master?: string | null;
+  pais_origen?: string | null;
+  pais_destino?: string | null;
+  shipment?: string | null;
+  symbol?: string | null;
+  total_monto?: number | string | null;
+  total_igv?: number | string | null;
+  total?: number | string | null;
+  estado?: string | null;
+  id_master?: number | null;
+  id_branch?: number | null;
+  fiscal_url?: string | null;
+  fiscal_nombre?: string | null;
+  fiscal_usuario?: string | null;
+  fiscal_fecha?: string | null;
 }
 
 export interface EncabezadoTabla {

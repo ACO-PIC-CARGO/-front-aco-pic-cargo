@@ -34,7 +34,10 @@ async function offers(actions: string[]) {
   const pinia = createPinia();
   setActivePinia(pinia);
   wrapper?.unmount();
-  wrapper = mount(ListadoFacturacion, { global: { plugins: [createVuetify({ components, directives }), pinia] } });
+  // el panel lateral de filtros necesita el layout de la app (App.vue); aquí se simula
+  wrapper = mount(ListadoFacturacion, {
+    global: { plugins: [createVuetify({ components, directives }), pinia], stubs: { VNavigationDrawer: true } },
+  });
   await flushPromises();
   return { ver: wrapper.find(".mdi-file-pdf-box").exists(), anular: wrapper.find(".mdi-cancel").exists() };
 }

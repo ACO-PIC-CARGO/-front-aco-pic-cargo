@@ -38,3 +38,11 @@ export function abrirArchivo(url: string | null | undefined, nombre?: string | n
   visorArchivo.nombre = nombre ?? "";
   visorArchivo.abierto = true;
 }
+
+// Siempre en el modal, también en escritorio (p. ej. la factura fiscal de la Lista de Facturas)
+export function verArchivoEnModal(url: string | null | undefined, nombre?: string | null) {
+  if (!url) return;
+  visorArchivo.url = url;
+  visorArchivo.nombre = nombre ?? "";
+  visorArchivo.abierto = true;
+}
