@@ -19,7 +19,22 @@ export const conceptFormFrom = (concept: AduanaSubtypeConcept): AduanaSubtypeCon
   section_id: concept.section_id,
   concept: concept.concept,
   cost: concept.cost,
+  multiplier_code: concept.multiplier_code,
+  use_minimum: concept.use_minimum,
+  minimum: concept.use_minimum ? Number(concept.minimum) : null,
   active: concept.active,
+});
+
+const amountOrNull = (value: number | string | null) => (value === null || String(value).trim() === "" ? null : Number(value));
+
+export const conceptPayload = (form: AduanaSubtypeConceptForm) => ({
+  section_id: form.section_id,
+  concept: form.concept,
+  cost: form.cost,
+  multiplier_code: form.multiplier_code,
+  use_minimum: form.use_minimum,
+  minimum: form.use_minimum ? amountOrNull(form.minimum) : null,
+  active: form.active,
 });
 
 /** Selected concept ids per section id; each table keeps its own so a header checkbox reflects only its rows. */

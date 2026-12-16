@@ -1,13 +1,19 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useDisplay } from "vuetify";
+import Swal from "sweetalert2";
 import { nonNegativeAmount } from "@/components/Configuracion/Pricing/amountRule";
 import { conceptFormFrom } from "@/components/Configuracion/Aduanas/aduanaSubtypeSections";
 import { useDialogSave } from "@/composables/useDialogSave";
 import { useAduanaCatalogStore } from "@/stores/aduanaCatalog";
-import type { AduanaSubtypeConcept, AduanaSubtypeConceptForm, AduanaSubtypeSection } from "@/types/aduanaCatalog";
+import type {
+  AduanaSubtypeConcept,
+  AduanaSubtypeConceptForm,
+  AduanaSubtypeMultiplier,
+  AduanaSubtypeSection,
+} from "@/types/aduanaCatalog";
 import type { Id } from "@/types/aduanaQuote";
-import { notifySuccess } from "@/utils/request";
+import { hasFailed, notifySuccess } from "@/utils/request";
 
 const props = defineProps<{
   sections: AduanaSubtypeSection[];
@@ -21,7 +27,17 @@ const CONCEPT_MAX = 150;
 const store = useAduanaCatalogStore();
 const { xs } = useDisplay();
 
-const blank = (): AduanaSubtypeConceptForm => ({ id: null, section_id: props.presetSectionId, concept: "", cost: null, active: true });
+const blank = (): AduanaSubtypeConceptForm => ({
+  id: null,
+  section_id: props.presetSectionId,
+  concept: "",
+  cost: null,
+  multiplier_code: null,
+  use_minimum: false,
+  minimum: null,
+  active: true,
+});
+const multipliers = ref<AduanaSubtypeMultiplier[]>([]);
 const draft = ref<AduanaSubtypeConceptForm>(blank());
 const form = useTemplateRef("form");
 const { saving, serverError, save } = useDialogSave(open, form, persist);
@@ -35,6 +51,8 @@ const required = (message: string) => (value: unknown) =>
 const sectionRules = [required("Elige la sección.")];
 const conceptRules = [required("Escribe el concepto.")];
 const costRules = [required("Escribe el costo."), nonNegativeAmount];
+const multiplierRules = [required("Elige el multiplicador.")];
+const minimumRules = [required("Escribe el valor mínimo."), nonNegativeAmount];
 
 watch(open, async (isOpen) => {
   if (!isOpen) return;
@@ -42,6 +60,12 @@ watch(open, async (isOpen) => {
   serverError.value = "";
   await nextTick();
   form.value?.resetValidation();
+});
+
+onMounted(async () => {
+  const answer = await store.loadSubtypeMultipliers();
+  multipliers.value = answer.estadoflag ? answer.data : [];
+  if (hasFailed(answer)) Swal.fire({ icon: "error", text: answer.mensaje });
 });
 
 async function persist() {
@@ -84,6 +108,18 @@ async function persist() {
             :counter="CONCEPT_MAX"
             :maxlength="CONCEPT_MAX"
           />
+          <v-select
+            id="aduana-subtype-concept-multiplier"
+            v-model="draft.multiplier_code"
+            class="mt-2"
+            :items="multipliers"
+            item-title="name"
+            item-value="code"
+            label="Multiplicador"
+            hint="Define cuántas veces se cobra el costo en la cotización."
+            persistent-hint
+            :rules="multiplierRules"
+          />
           <v-text-field
             id="aduana-subtype-concept-cost"
             v-model="draft.cost"
@@ -94,6 +130,25 @@ async function persist() {
             step="0.01"
             prefix="US$"
             :rules="costRules"
+          />
+          <v-switch
+            v-model="draft.use_minimum"
+            label="Considerar valor mínimo"
+            color="success"
+            hide-details
+          />
+          <v-text-field
+            v-if="draft.use_minimum"
+            id="aduana-subtype-concept-minimum"
+            v-model="draft.minimum"
+            label="Valor mínimo"
+            type="number"
+            min="0"
+            step="0.01"
+            prefix="US$"
+            hint="Si el cálculo da menos, la cotización cobra este valor."
+            persistent-hint
+            :rules="minimumRules"
           />
           <v-switch
             v-model="draft.active"

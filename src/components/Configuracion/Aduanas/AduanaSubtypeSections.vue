@@ -25,7 +25,9 @@ const NAME_MAX = 100;
 const MONEY = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const headers = [
   { title: "Concepto", key: "concept" },
+  { title: "Multiplicador", key: "multiplier", sortable: false },
   { title: "Costo", key: "cost", align: "end" },
+  { title: "Valor mínimo", key: "minimum", align: "end", sortable: false },
   { title: "Estado", key: "active", sortable: false },
   { title: "Acciones", key: "actions", sortable: false, align: "end" },
 ] as const;
@@ -331,8 +333,21 @@ onMounted(load);
               <template #[`item.concept`]="{ item }">
                 <span class="font-weight-medium">{{ item.concept }}</span>
               </template>
+              <template #[`item.multiplier`]="{ item }">
+                {{ item.multiplier ?? item.multiplier_code }}
+              </template>
               <template #[`item.cost`]="{ item }">
                 <span class="text-no-wrap">{{ MONEY.format(Number(item.cost)) }}</span>
+              </template>
+              <template #[`item.minimum`]="{ item }">
+                <span
+                  v-if="item.use_minimum"
+                  class="text-no-wrap"
+                >{{ MONEY.format(Number(item.minimum)) }}</span>
+                <span
+                  v-else
+                  class="text-medium-emphasis"
+                >No aplica</span>
               </template>
               <template #[`item.active`]="{ item }">
                 <v-chip

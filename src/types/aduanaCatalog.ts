@@ -190,6 +190,10 @@ export interface AduanaSubtypeConcept {
   section_id: Id;
   concept: string;
   cost: string;
+  multiplier_code: string;
+  multiplier: string | null;
+  use_minimum: boolean;
+  minimum: string;
   active: boolean;
 }
 
@@ -198,5 +202,14 @@ export interface AduanaSubtypeConceptForm {
   section_id: Id | null;
   concept: string;
   cost: string | number | null;
+  multiplier_code: string | null;
+  use_minimum: boolean;
+  minimum: string | number | null;
   active: boolean;
+}
+
+/** A multiplier of the branch, once per code, as a subtype concept offers it. */
+export interface AduanaSubtypeMultiplier {
+  code: string;
+  name: string;
 }

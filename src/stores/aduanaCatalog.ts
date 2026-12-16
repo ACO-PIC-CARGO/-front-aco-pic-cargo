@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { ref } from "vue";
 import { costsPayload } from "@/components/Configuracion/Aduanas/aduanaCostRules";
 import { taxPayload } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
+import { conceptPayload } from "@/components/Configuracion/Aduanas/aduanaSubtypeSections";
 import type {
   AduanaCostForm,
   AduanaCostIncoterm,
@@ -16,6 +17,7 @@ import type {
   AduanaSubtypeConcept,
   AduanaSubtypeConceptForm,
   AduanaSubtypeForm,
+  AduanaSubtypeMultiplier,
   AduanaSubtypeSection,
   AduanaSubtypeSectionForm,
   AduanaTax,
@@ -178,12 +180,9 @@ export const useAduanaCatalogStore = defineStore("aduanaCatalog", () => {
     });
 
   const saveSubtypeConcept = (form: AduanaSubtypeConceptForm) =>
-    saveTo("aduana_catalog_subtype_concepts", form.id, {
-      section_id: form.section_id,
-      concept: form.concept,
-      cost: form.cost,
-      active: form.active,
-    });
+    saveTo("aduana_catalog_subtype_concepts", form.id, conceptPayload(form));
+  const loadSubtypeMultipliers = () =>
+    request<AduanaSubtypeMultiplier>({ method: "get", url: url("aduana_catalog_subtype_multipliers"), headers: JSON_HEADERS });
   const removeSubtypeConcept = (id: Id) =>
     request({ method: "delete", url: url(`aduana_catalog_subtype_concepts/${id}`), headers: JSON_HEADERS });
 
@@ -197,6 +196,7 @@ export const useAduanaCatalogStore = defineStore("aduanaCatalog", () => {
     removeSubtypeSection,
     moveSubtypeConcepts,
     loadSubtypeConcepts,
+    loadSubtypeMultipliers,
     saveSubtypeConcept,
     removeSubtypeConcept,
     notes,
