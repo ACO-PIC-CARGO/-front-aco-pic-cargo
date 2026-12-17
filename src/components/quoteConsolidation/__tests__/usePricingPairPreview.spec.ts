@@ -25,7 +25,7 @@ const BLOCK: AduanaBlock = {
   goods_taxes: 110,
   total: 410,
 };
-const PAIR: QuotePair = { pricing_quote_id: PRICING_ID, pricing_code: "14779", aduana_quote_id: "40", aduana_code: "45-A", sent: false, send_stop: null, block: BLOCK };
+const PAIR: QuotePair = { pricing_quote_id: PRICING_ID, pricing_code: "14779", aduana_quote_id: "40", aduana_code: "45-A", sent: false, block: BLOCK };
 
 /** A Pricing import quote with a local sale of 200 and an Aduana sale of 100 that the pair replaces. */
 const PRICING_QUOTE = {
