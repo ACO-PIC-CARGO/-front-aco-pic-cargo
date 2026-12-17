@@ -60,7 +60,7 @@ const totalsOf = (line: QuoteLine) => lineTotals(line, store.context);
       {{
         readonly
           ? "Esta opción no tiene costos."
-          : "No hay servicios marcados. Márcalos en Datos de la Carga o agrega un costo con el botón +."
+          : "No hay conceptos marcados. Márcalos en Datos de la Carga o agrega un costo con el botón +."
       }}
     </p>
     <v-expansion-panels
@@ -79,7 +79,7 @@ const totalsOf = (line: QuoteLine) => lineTotals(line, store.context);
             v-if="!section.lines.length"
             class="pa-3"
           >
-            Este servicio aún no tiene costos en esta opción.
+            Esta sección aún no tiene costos en esta opción.
             <template v-if="!readonly">
               Agrégalos con el botón + de Costos.
             </template>
