@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { lineFromConcept, newOption, quoteTaxFrom } from "@/components/folderAduanaQuote/aduanaQuoteLines";
-import { quotePreview, type PreviewCompany, type PreviewSource } from "@/components/folderAduanaQuote/aduanaQuotePreview";
+import { quotePreview, serviceRows, type PreviewCompany, type PreviewSource } from "@/components/folderAduanaQuote/aduanaQuotePreview";
 import type { AduanaTax } from "@/types/aduanaCatalog";
 import type { QuoteCargo, QuoteHeader, QuoteLine, QuoteOption, QuoteSection } from "@/types/aduanaQuote";
 
@@ -148,5 +148,35 @@ describe("quotePreview", () => {
 
     expect(preview({ fcl: true, cargo: fclCargo }).containers).toBe("2 x 40HC");
     expect(preview().containers).toBeNull();
+  });
+});
+
+describe("serviceRows", () => {
+  const sold = () =>
+    preview({
+      options: [option({ lines: [line("Despacho", "Honorario", 500), line("Despacho", "Por m3", 25, "2"), line("Almacenaje", "Bodega", 80)] })],
+    }).options[0]!;
+
+  test("Costo detallado por cada item prices every concept on its own, with its quantity and unit sale", () => {
+    expect(serviceRows(sold(), "DETALLE")).toEqual([
+      { name: "Honorario", concepts: null, detail: { concept: "Honorario", quantity: 1, unitSale: 500, saleTotal: 500, percent: false }, amount: 500 },
+      { name: "Por m3", concepts: null, detail: { concept: "Por m3", quantity: 4, unitSale: 25, saleTotal: 100, percent: false }, amount: 100 },
+      { name: "Bodega", concepts: null, detail: { concept: "Bodega", quantity: 1, unitSale: 80, saleTotal: 80, percent: false }, amount: 80 },
+    ]);
+  });
+
+  test("Totales por servicios gives one total per section and names its concepts without pricing them", () => {
+    expect(serviceRows(sold(), "TOTAL")).toEqual([
+      { name: "Despacho", concepts: "Honorario, Por m3", detail: null, amount: 600 },
+      { name: "Almacenaje", concepts: "Bodega", detail: null, amount: 80 },
+    ]);
+  });
+
+  test("the total without breakdown names every concept and prices none of them", () => {
+    expect(serviceRows(sold(), "AGRUPADO")).toEqual([
+      { name: "Honorario", concepts: null, detail: null, amount: null },
+      { name: "Por m3", concepts: null, detail: null, amount: null },
+      { name: "Bodega", concepts: null, detail: null, amount: null },
+    ]);
   });
 });

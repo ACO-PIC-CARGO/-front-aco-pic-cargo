@@ -129,8 +129,11 @@ test("a viewed quote opens its preview without changing it", async () => {
 
   await openStep("Notas");
   await press(PREVIEW);
+  every<HTMLElement>(".v-overlay--active label").find((label) => label.textContent === "Totales por servicios")?.click();
+  await flushPromises();
+  await press("Aceptar");
 
-  expect(every(".v-overlay--active")[0]?.textContent).toContain("CLIENTE SA");
+  expect(every(".v-overlay--active").map((overlay) => overlay.textContent).join()).toContain("CLIENTE SA");
   expect(current()).toBe(opened);
   expect(updates()).toEqual([]);
 });

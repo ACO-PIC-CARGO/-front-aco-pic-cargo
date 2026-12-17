@@ -8,7 +8,8 @@ import type { EmpresaCotizacion } from "@/types/cotizacion";
 import { withChosenOption } from "@/utils/selectOptions";
 import { sessionSucursal } from "@/utils/sesion";
 import { dayMonthYear, money } from "./aduanaQuoteFormat";
-import { quotePreview, type PreviewCompany } from "./aduanaQuotePreview";
+import { quotePreview, serviceRows, type PreviewCompany, type PreviewLine, type ReportType } from "./aduanaQuotePreview";
+import AduanaQuoteReportTypeDialog from "./AduanaQuoteReportTypeDialog.vue";
 import { filled } from "./aduanaQuoteQuantity";
 
 const PERU_ISO = "9589";
@@ -21,6 +22,7 @@ const store = useAduanaQuoteStore();
 const pricingStore = usePricingStore();
 const subtypeStore = useShipmentSubtypeStore();
 const page = shallowRef(1);
+const reportType = shallowRef<ReportType | null>(null);
 const company = shallowRef<PreviewCompany>({ name: "", logo: null, document: "", address: "", phone: "", peru: false });
 
 const preview = computed(() =>
@@ -31,10 +33,12 @@ const preview = computed(() =>
   }),
 );
 const option = computed(() => preview.value.options[page.value - 1] ?? null);
+const rows = computed(() => (option.value && reportType.value ? serviceRows(option.value, reportType.value) : []));
 const customs = computed(() => (company.value.peru ? "SUNAT" : "Aduana"));
 
 const usd = (value: number) => `US$${money(value)}`;
 const withUnit = (value: number, unit: string) => (value ? `${value} ${unit}` : "—");
+const lineDetail = (line: PreviewLine) => (line.percent ? `${line.unitSale}%` : `${line.quantity} × ${usd(line.unitSale)}`);
 
 /** Branch data as Pricing's preview reads it: the session branch first, then the branch record. */
 async function loadCompany() {
@@ -55,13 +59,20 @@ async function loadCompany() {
 watch(open, (opened) => {
   if (!opened) return;
   page.value = 1;
+  reportType.value = null;
   loadCompany();
 });
 </script>
 
 <template>
+  <AduanaQuoteReportTypeDialog
+    :open="open && !reportType"
+    @choose="(type) => (reportType = type)"
+    @cancel="open = false"
+  />
+
   <v-dialog
-    v-model="open"
+    :model-value="open && reportType !== null"
     scrollable
     persistent
     max-width="80%"
@@ -234,33 +245,46 @@ watch(open, (opened) => {
 
           <section class="services-card">
             <div class="section-heading">
-              <h2><v-icon icon="mdi-database" /> Conceptos de Gastos (Servicios Logísticos)</h2>
-              <strong>Monto</strong>
+              <h2>
+                <v-icon icon="mdi-database" />
+                {{ reportType === "TOTAL" ? "Servicios Logísticos" : "Conceptos de Gastos (Servicios Logísticos)" }}
+              </h2>
+              <strong v-if="reportType === 'TOTAL'">Total del servicio</strong>
+              <strong v-else-if="reportType === 'DETALLE'">Monto</strong>
             </div>
-            <template
-              v-for="section in option.sections"
-              :key="section.name"
-            >
-              <div class="total-service-row">
+            <template v-if="reportType === 'TOTAL'">
+              <div
+                v-for="row in rows"
+                :key="row.name"
+                class="total-service-row"
+              >
                 <v-icon
                   icon="mdi-check"
                   class="service-check"
                 />
-                <strong class="total-service-description">{{ section.name }}</strong>
-                <strong class="service-amount">{{ usd(section.total) }}</strong>
+                <div class="total-service-description">
+                  <strong>{{ row.name }}</strong>
+                  <span>{{ row.concepts }}</span>
+                </div>
+                <strong class="service-amount">{{ usd(row.amount ?? 0) }}</strong>
               </div>
+            </template>
+            <template v-else>
               <div
-                v-for="(line, lineIndex) in section.lines"
-                :key="`${section.name}-${lineIndex}`"
+                v-for="(row, rowIndex) in rows"
+                :key="rowIndex"
                 class="detail-service-row"
               >
                 <span>
-                  {{ line.concept }}
-                  <small class="line-quantity">
-                    {{ line.percent ? `${line.unitSale}%` : `${line.quantity} × ${usd(line.unitSale)}` }}
+                  {{ row.name }}
+                  <small
+                    v-if="row.detail"
+                    class="line-quantity"
+                  >
+                    {{ lineDetail(row.detail) }}
                   </small>
                 </span>
-                <strong>{{ usd(line.saleTotal) }}</strong>
+                <strong v-if="row.amount !== null">{{ usd(row.amount) }}</strong>
               </div>
             </template>
             <div class="service-grand-total">
@@ -614,7 +638,6 @@ watch(open, (opened) => {
 
 .detail-service-row {
   justify-content: space-between;
-  padding-left: 48px;
 }
 
 .detail-service-row strong,
@@ -629,7 +652,7 @@ watch(open, (opened) => {
 }
 
 .total-service-row {
-  min-height: 35px;
+  min-height: 43px;
 }
 
 .service-check {
@@ -638,9 +661,18 @@ watch(open, (opened) => {
 }
 
 .total-service-description {
+  display: grid;
   flex: 1;
+  gap: 1px;
   min-width: 0;
+}
+
+.total-service-description strong {
   font-size: 14px;
+}
+
+.total-service-description span {
+  font-size: 11px;
 }
 
 .service-amount {
@@ -974,10 +1006,6 @@ watch(open, (opened) => {
 
   .section-heading h2 {
     font-size: 13px;
-  }
-
-  .detail-service-row {
-    padding-left: 14px;
   }
 
   .notes-card {
