@@ -4,7 +4,7 @@ import Swal from "sweetalert2";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import AduanaQuoteCargoFields from "./AduanaQuoteCargoFields.vue";
 import AduanaQuoteMainFields from "./AduanaQuoteMainFields.vue";
-import AduanaQuoteServices from "./AduanaQuoteServices.vue";
+import AduanaQuoteConcepts from "./AduanaQuoteConcepts.vue";
 import { cargoProblem } from "./aduanaQuoteRules";
 
 const emit = defineEmits<{ continue: [] }>();
@@ -68,7 +68,7 @@ defineExpose({ findProblem });
       v-if="showsServices"
       cols="12"
     >
-      <AduanaQuoteServices ref="servicesFields" />
+      <AduanaQuoteConcepts ref="servicesFields" />
       <div
         v-if="!store.saved?.is_complete && !store.readonly"
         class="d-flex justify-end mt-4"

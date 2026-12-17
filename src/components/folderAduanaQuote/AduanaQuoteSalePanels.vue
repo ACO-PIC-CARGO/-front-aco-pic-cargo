@@ -38,11 +38,11 @@ const totalsOf = (line: QuoteLine) => lineTotals(line, store.context);
     </div>
     <v-expansion-panels multiple>
       <v-expansion-panel
-        v-for="section in sections.filter((item) => item.lines.length)"
-        :key="String(section.service.service_id)"
+        v-for="section in sections"
+        :key="section.section.name"
         class="my-1"
       >
-        <v-expansion-panel-title>{{ section.service.name }} : {{ currencyFormat(section.sale) }}</v-expansion-panel-title>
+        <v-expansion-panel-title>{{ section.section.name.toUpperCase() }} : {{ currencyFormat(section.sale) }}</v-expansion-panel-title>
         <v-expansion-panel-text class="sale-panel">
           <v-table density="compact">
             <thead>

@@ -1,8 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { optionSections, optionTotals, taxResults, type LineContext } from "@/components/folderAduanaQuote/aduanaQuoteLines";
+import { optionSections, optionTotals, sectionsOf, taxResults, type LineContext } from "@/components/folderAduanaQuote/aduanaQuoteLines";
 import { quotePayload } from "@/components/folderAduanaQuote/aduanaQuotePayload";
-import { servicesOnRoute, stateFromSaved, withLiveAmounts } from "@/components/folderAduanaQuote/aduanaQuoteSaved";
-import type { CostCandidate, QuoteService } from "@/types/aduanaQuote";
+import { stateFromSaved, withLiveAmounts } from "@/components/folderAduanaQuote/aduanaQuoteSaved";
 import { savedQuote, savedTax } from "./savedQuoteFixture";
 
 const contextOf = (state: ReturnType<typeof stateFromSaved>): LineContext => ({
@@ -50,7 +49,7 @@ describe("saved amounts", () => {
     expect(optionTotals(option, contextOf(state))).toEqual({
       cost: 30, sale: 300, profit: 270, conceptTaxes: 49, goodsTaxes: 90, total: 439,
     });
-    expect(optionSections(option, state.services, [], contextOf(state)).map(({ service, cost, sale }) => [service.name, cost, sale])).toEqual([
+    expect(optionSections(option, sectionsOf([], state.options), contextOf(state)).map(({ section, cost, sale }) => [section.name, cost, sale])).toEqual([
       ["Despacho", 30, 300],
     ]);
     expect(taxResults(option.goods_taxes, { FOB: 5 })).toMatchObject([{ code: "ADV", amount: 90, formula: "Monto manual" }]);
@@ -76,36 +75,5 @@ describe("withLiveAmounts", () => {
     const [edited] = withLiveAmounts(stateFromSaved(savedQuote({ options: [option] })).options);
 
     expect(taxResults(edited!.goods_taxes, {}).map((result) => result.amount)).toEqual([5, 20]);
-  });
-});
-
-describe("servicesOnRoute", () => {
-  const service = (id: number, name: string, included: boolean): QuoteService => ({ service_id: id, name, position: id, included });
-  const candidate = (id: string, name: string): CostCandidate => ({
-    id: `c${id}`, service_id: id, service: name, service_position: Number(id), concept: name, provider_id: null, provider: null,
-    multiplier_code: "1", price: "10", minimum: "0", use_minimum: false,
-  });
-  const flags = (services: QuoteService[]) => services.map(({ name, included }) => [name, included]);
-  const options = stateFromSaved(savedQuote()).options;
-
-  test("keeps what was saved although the catalog would decide otherwise", () => {
-    const saved = [service(2, "Almacén", false), service(3, "Permisos", true)];
-    const offered = [candidate("2", "Almacén"), candidate("3", "Permisos")];
-
-    expect(flags(servicesOnRoute(saved, offered, []))).toEqual([["Almacén", false], ["Permisos", true]]);
-  });
-
-  test("a service added to the catalog later starts unchecked once the quote has costs, as it has none", () => {
-    const saved = [service(1, "Despacho", true)];
-    const offered = [candidate("1", "Despacho"), candidate("4", "Nuevo")];
-
-    expect(flags(servicesOnRoute(saved, offered, options))).toEqual([["Despacho", true], ["Nuevo", false]]);
-    expect(flags(servicesOnRoute(saved, offered, []))).toEqual([["Despacho", true], ["Nuevo", true]]);
-  });
-
-  test("a checked service the route does not offer stays", () => {
-    const saved = [service(1, "Despacho", true), service(9, "Especial", true)];
-
-    expect(flags(servicesOnRoute(saved, [candidate("1", "Despacho")], []))).toEqual([["Despacho", true], ["Especial", true]]);
   });
 });

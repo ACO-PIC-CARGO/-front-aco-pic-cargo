@@ -83,24 +83,16 @@ describe("cargoProblem", () => {
 });
 
 describe("routeKeyOf", () => {
-  const header = { modality_id: 1, shipment_id: 2, incoterm_id: 9, port_origin_id: 10, port_destination_id: 20, regime_id: "5" } as QuoteHeader;
+  const header = {
+    aduana_subtype_id: "7", modality_id: 1, shipment_id: 2, incoterm_id: 9, port_origin_id: 10, port_destination_id: 20, regime_id: "5",
+  } as QuoteHeader;
 
-  test("container quantities never change the route; container types do, on FCL only", () => {
-    const two = cargo({ containers: [{ container_id: 1, quantity: 2 }] });
-    const five = cargo({ containers: [{ container_id: 1, quantity: 5 }] });
-    const other = cargo({ containers: [{ container_id: 4, quantity: 2 }] });
-
-    expect(routeKeyOf(header, two, true)).toBe(routeKeyOf(header, five, true));
-    expect(routeKeyOf(header, two, true)).not.toBe(routeKeyOf(header, other, true));
-    expect(routeKeyOf(header, two, false)).toBe(routeKeyOf(header, other, false));
-  });
-
-  test("the incoterm picks the costs, as in Pricing; ports and regime no longer do", () => {
-    const route = cargo();
-
-    expect(routeKeyOf(header, route, false)).not.toBe(routeKeyOf({ ...header, incoterm_id: 10 }, route, false));
-    expect(routeKeyOf(header, route, false)).toBe(
-      routeKeyOf({ ...header, port_origin_id: 11, port_destination_id: 21, regime_id: 6 }, route, false),
+  test("the Aduanas subtype and the direction decide the catalog lines; shipment, incoterm, ports and regime do not", () => {
+    expect(routeKeyOf(header)).not.toBe(routeKeyOf({ ...header, aduana_subtype_id: "8" }));
+    expect(routeKeyOf(header)).not.toBe(routeKeyOf({ ...header, modality_id: 2 }));
+    expect(routeKeyOf(header)).toBe(
+      routeKeyOf({ ...header, shipment_id: 3, incoterm_id: 10, port_origin_id: 11, port_destination_id: 21, regime_id: 6 }),
     );
+    expect(routeKeyOf(header)).toBe(routeKeyOf({ ...header, aduana_subtype_id: 7 }));
   });
 });

@@ -145,10 +145,10 @@ const datosEmbarque = computed(() => {
   return datos;
 });
 const serviciosVista = computed(() =>
-  quote.value.services.map((servicio) => ({
-    nombre: servicio.name,
-    si: servicio.included,
-    icono: /almac/i.test(servicio.name) ? "mdi-warehouse" : "mdi-file-document-check-outline",
+  [...new Set(quote.value.options.flatMap((option) => option.lines.map((line) => line.section_name)))].map((nombre) => ({
+    nombre,
+    si: true,
+    icono: /almac/i.test(nombre) ? "mdi-warehouse" : "mdi-file-document-check-outline",
   })),
 );
 const detallesImportantes = computed(() => {

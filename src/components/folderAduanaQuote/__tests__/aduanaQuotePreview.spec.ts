@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { lineFromCandidate, newOption, quoteTaxFrom } from "@/components/folderAduanaQuote/aduanaQuoteLines";
+import { lineFromConcept, newOption, quoteTaxFrom } from "@/components/folderAduanaQuote/aduanaQuoteLines";
 import { quotePreview, type PreviewCompany, type PreviewSource } from "@/components/folderAduanaQuote/aduanaQuotePreview";
 import type { AduanaTax } from "@/types/aduanaCatalog";
-import type { QuoteCargo, QuoteHeader, QuoteLine, QuoteOption, QuoteService } from "@/types/aduanaQuote";
+import type { QuoteCargo, QuoteHeader, QuoteLine, QuoteOption, QuoteSection } from "@/types/aduanaQuote";
 
 const TODAY = "2026-12-04";
 const UNIT_COST = 777.77;
@@ -19,29 +19,30 @@ const tax = (fields: Partial<AduanaTax> = {}): AduanaTax => ({
 const IGV = tax();
 const DTA = tax({ id: "4", code: "DTA", name: "DTA fijo", calc: "FIXED", amount: "300", applies_by_default: false, base: [] });
 
-const line = (serviceId: number, concept: string, unitSale: number, multiplierCode = "1"): QuoteLine => ({
-  ...lineFromCandidate({
-    id: concept, service_id: serviceId, service: "", service_position: 1, concept, provider_id: 5, provider: "PROVEEDOR SA",
-    multiplier_code: multiplierCode, price: unitSale, minimum: 0, use_minimum: false,
+const line = (section: string, concept: string, unitSale: number, multiplierCode = "1"): QuoteLine => ({
+  ...lineFromConcept({
+    id: concept, section_id: section, section, concept, multiplier_code: multiplierCode, cost: unitSale, minimum: 0, use_minimum: false,
   }),
+  provider_id: 5,
+  provider: "PROVEEDOR SA",
   unit_cost: UNIT_COST,
 });
 
 const cargo: QuoteCargo = { containers: [], packages: 2, weight_kg: 500, volume_m3: 4, fob: 10000, freight: 1000, insurance: 50 };
-const services: QuoteService[] = [
-  { service_id: 1, name: "Despacho", position: 1, included: true },
-  { service_id: 2, name: "Almacenaje", position: 2, included: false },
-  { service_id: 3, name: "Transporte", position: 3, included: true },
+const sections: QuoteSection[] = [
+  { section_id: "Despacho", name: "Despacho" },
+  { section_id: "Almacenaje", name: "Almacenaje" },
+  { section_id: "Transporte", name: "Transporte" },
 ];
 const header: QuoteHeader = {
   status_id: 1, priority_id: null, marketing_id: null, client_id: 7, client_name: "CLIENTE SA", client_phone: "+52 999",
   seller_id: 4, pricing_user_id: null, modality_id: 1, shipment_id: 3, shipment_subtype_id: 5, incoterm_id: 6, regime_id: null,
-  port_origin_id: 10, port_destination_id: 20, dangerous_goods: false, goods_description: "Repuestos", supplier_name: "",
+  aduana_subtype_id: 7, port_origin_id: 10, port_destination_id: 20, dangerous_goods: false, goods_description: "Repuestos", supplier_name: "",
   supplier_phone: "", supplier_address: "",
 };
 const option = (fields: Partial<QuoteOption> = {}): QuoteOption => ({
   ...newOption(1, TODAY),
-  lines: [line(1, "Honorario", 500), line(1, "Por m3", 25, "2")],
+  lines: [line("Despacho", "Honorario", 500), line("Despacho", "Por m3", 25, "2")],
   goods_taxes: [quoteTaxFrom(IGV), quoteTaxFrom(DTA)],
   ...fields,
 });
@@ -49,7 +50,7 @@ const option = (fields: Partial<QuoteOption> = {}): QuoteOption => ({
 const source = (fields: Partial<PreviewSource> = {}): PreviewSource => ({
   header,
   cargo,
-  services,
+  sections,
   options: [option()],
   notes: { MAIN: ["Tarifa sujeta a cambios"], INCLUDES: ["Despacho"], EXCLUDES: ["Almacenaje"] },
   context: { cargo, multipliers: [], shipmentId: 3 },
@@ -73,10 +74,10 @@ describe("quotePreview", () => {
     expect(preview({ options }).options.map((item) => item.number)).toEqual([2, 3]);
   });
 
-  test("groups the sales by checked service and skips unchecked services and services without lines", () => {
-    const options = [option({ lines: [line(1, "Honorario", 500), line(2, "Bodega", 80)] })];
+  test("groups the sales by section, in the sections' order, and skips sections without lines", () => {
+    const options = [option({ lines: [line("Almacenaje", "Bodega", 80), line("Despacho", "Honorario", 500)] })];
 
-    expect(preview({ options }).options[0]!.sections.map((section) => section.name)).toEqual(["Despacho"]);
+    expect(preview({ options }).options[0]!.sections.map((section) => section.name)).toEqual(["Despacho", "Almacenaje"]);
   });
 
   test("each sale line carries its quantity, unit sale and total from the quote's multipliers", () => {

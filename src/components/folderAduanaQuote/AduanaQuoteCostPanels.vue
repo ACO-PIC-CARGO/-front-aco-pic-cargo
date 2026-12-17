@@ -23,7 +23,7 @@ const emit = defineEmits<{
 const store = useAduanaQuoteStore();
 const { readonly } = storeToRefs(store);
 const priceRules = [amountRule("Escribe un número de 0 o más.")];
-const keyOf = (section: OptionSection | undefined) => String(section?.service.service_id);
+const keyOf = (section: OptionSection | undefined) => String(section?.section.name);
 const shownCount = shallowRef(1);
 const opened = shallowRef<string[]>(props.stepByStep ? [keyOf(props.sections[0])] : []);
 const shown = computed(() => (props.stepByStep ? props.sections.slice(0, shownCount.value) : props.sections));
@@ -73,7 +73,7 @@ const totalsOf = (line: QuoteLine) => lineTotals(line, store.context);
         :value="keyOf(section)"
         class="my-1"
       >
-        <v-expansion-panel-title>{{ section.service.name }}: {{ currencyFormat(section.cost) }}</v-expansion-panel-title>
+        <v-expansion-panel-title>{{ section.section.name.toUpperCase() }}: {{ currencyFormat(section.cost) }}</v-expansion-panel-title>
         <v-expansion-panel-text class="cost-panel">
           <p
             v-if="!section.lines.length"

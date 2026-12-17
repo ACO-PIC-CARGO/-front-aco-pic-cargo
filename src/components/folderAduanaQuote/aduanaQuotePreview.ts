@@ -1,4 +1,4 @@
-import type { Amount, Id, QuoteCargo, QuoteHeader, QuoteNotes, QuoteOption, QuoteService } from "@/types/aduanaQuote";
+import type { Amount, Id, QuoteCargo, QuoteHeader, QuoteNotes, QuoteOption, QuoteSection } from "@/types/aduanaQuote";
 import { isPercentCharge } from "./aduanaQuoteCharge";
 import { incotermTitle } from "./aduanaQuoteFormat";
 import { goodsComponents, lineTotals, optionSections, optionTotals, taxResults, type LineContext } from "./aduanaQuoteLines";
@@ -18,7 +18,7 @@ export interface PreviewCompany {
 export interface PreviewSource {
   header: QuoteHeader;
   cargo: QuoteCargo;
-  services: QuoteService[];
+  sections: QuoteSection[];
   options: QuoteOption[];
   notes: QuoteNotes;
   context: LineContext;
@@ -65,10 +65,8 @@ const previewOption = (option: QuoteOption, source: PreviewSource): PreviewOptio
     number: option.number,
     validUntil: option.valid_until,
     transitDays: option.transit_days,
-    sections: optionSections(option, source.services, [], source.context)
-      .filter((section) => section.lines.length)
-      .map((section) => ({
-        name: section.service.name,
+    sections: optionSections(option, source.sections, source.context).map((section) => ({
+        name: section.section.name,
         total: section.sale,
         lines: section.lines.map((line) => {
           const { quantity, sale_total } = lineTotals(line, source.context);

@@ -8,22 +8,21 @@ import { isFcl } from "@/components/folderAduanaQuote/aduanaQuoteCargo";
 import { markAduanaQuoteNoticeSeenForQuote } from "@/components/folderAduanaQuote/aduanaQuoteFlowApi";
 import { profitColor } from "@/components/folderAduanaQuote/aduanaQuoteFormat";
 import {
+  conceptLines,
   copyOption,
   firstOption,
   optionTotals,
-  reloadCatalogLines,
   reloadGoodsTaxes,
-  servicesFromCandidates,
-  servicesWithLines,
-  toggleService,
+  sectionsOf,
+  toggleConcept,
   withoutOption,
   type LineContext,
 } from "@/components/folderAduanaQuote/aduanaQuoteLines";
 import { defaultNotes } from "@/components/folderAduanaQuote/aduanaQuoteNotes";
 import { quotePayload } from "@/components/folderAduanaQuote/aduanaQuotePayload";
-import { servicesOnRoute, stateFromSaved, withLiveAmounts } from "@/components/folderAduanaQuote/aduanaQuoteSaved";
+import { stateFromSaved, withLiveAmounts } from "@/components/folderAduanaQuote/aduanaQuoteSaved";
 import { multiplierFor } from "@/components/folderAduanaQuote/aduanaQuoteQuantity";
-import { containerIds, routeKeyOf } from "@/components/folderAduanaQuote/aduanaQuoteRules";
+import { routeKeyOf } from "@/components/folderAduanaQuote/aduanaQuoteRules";
 import type { ApiResponse } from "@/types/api";
 import type { Marketing, Modalidad, TipoContenedor } from "@/types/catalogos";
 import type { EjecutivoCotizacion, EstadoCotizacion, Incoterm, Puerto, TipoCarga } from "@/types/cotizacion";
@@ -32,13 +31,12 @@ import type {
   AduanaQuoteListRow,
   AduanaQuoteStatusCount,
   AduanaQuoteSetup,
-  CostCandidate,
+  ConceptCandidate,
   Id,
   QuoteCargo,
   QuoteHeader,
   QuoteNotes,
   QuoteOption,
-  QuoteService,
   SavedQuote,
 } from "@/types/aduanaQuote";
 import { latestRequestTracker } from "@/utils/latestRequest";
@@ -50,7 +48,7 @@ const JSON_HEADERS = { "Content-Type": "application/json" };
 const url = (path: string) => import.meta.env.VITE_URL_MAIN + path;
 const SELLERS_MODULE = 6;
 
-const emptySetup = (): AduanaQuoteSetup => ({ services: [], regimes: [], taxes: [], notes: [], multipliers: [] });
+const emptySetup = (): AduanaQuoteSetup => ({ subtypes: [], regimes: [], taxes: [], notes: [], multipliers: [] });
 const emptyHeader = (): QuoteHeader => ({
   status_id: null,
   priority_id: null,
@@ -63,6 +61,7 @@ const emptyHeader = (): QuoteHeader => ({
   modality_id: null,
   shipment_id: null,
   shipment_subtype_id: null,
+  aduana_subtype_id: null,
   incoterm_id: null,
   regime_id: null,
   port_origin_id: null,
@@ -84,7 +83,6 @@ const emptyCargo = (): QuoteCargo => ({
 });
 const emptyNotes = (): QuoteNotes => ({ MAIN: [], INCLUDES: [], EXCLUDES: [] });
 const today = () => moment().format("YYYY-MM-DD");
-const sameId = (a: Id | null, b: Id | null) => a !== null && b !== null && String(a) === String(b);
 
 /** A saved quote may use a catalog row that was deactivated later, so it stays listed with its saved name. */
 const withUsed = <Option extends object>(options: Option[], key: keyof Option & string, used: { [Field in keyof Option]?: unknown }) =>
@@ -105,8 +103,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
 
   const header = ref<QuoteHeader>(emptyHeader());
   const cargo = ref<QuoteCargo>(emptyCargo());
-  const services = ref<QuoteService[]>([]);
-  const candidates = ref<CostCandidate[]>([]);
+  const candidates = ref<ConceptCandidate[]>([]);
   const options = ref<QuoteOption[]>([]);
   const notes = ref<QuoteNotes>(emptyNotes());
   const notesTouched = ref(false);
@@ -140,14 +137,13 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   });
   const currentTotals = computed(() => (currentOption.value ? optionTotals(currentOption.value, context.value) : null));
   const barColor = computed(() => profitColor(currentTotals.value?.profit ?? 0));
-  const routeKey = computed(() => routeKeyOf(header.value, cargo.value, fcl.value));
-  const routeReady = computed(
-    () => header.value.modality_id !== null && header.value.shipment_id !== null && header.value.incoterm_id !== null,
-  );
+  const sections = computed(() => sectionsOf(candidates.value, options.value));
+  const routeKey = computed(() => routeKeyOf(header.value));
+  const routeReady = computed(() => header.value.aduana_subtype_id !== null && header.value.modality_id !== null);
   const notesOutdated = computed(
     () =>
       notesTouched.value &&
-      JSON.stringify(defaultNotes(services.value, setup.value.notes, options.value)) !== notesBase.value,
+      JSON.stringify(defaultNotes(candidates.value, setup.value.notes, options.value)) !== notesBase.value,
   );
 
   const withSavedPort = (ports: Puerto[], kind: "origin" | "destination", quote: SavedQuote) =>
@@ -175,7 +171,6 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     readonly.value = false;
     header.value = emptyHeader();
     cargo.value = emptyCargo();
-    services.value = [];
     candidates.value = [];
     options.value = [];
     notes.value = emptyNotes();
@@ -251,9 +246,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
       ...setup.value.multipliers,
       ...quote.multipliers.filter((used) => !multiplierFor(setup.value.multipliers, used.code, used.id_shipment)),
     ];
-    for (const { service_id, name, position } of quote.services.filter((service) => service.included)) {
-      setup.value.services = withUsed(setup.value.services, "id", { id: service_id, name, position });
-    }
+    setup.value.subtypes = withUsed(setup.value.subtypes, "id", { id: quote.aduana_subtype_id, name: quote.aduana_subtype });
     portsOrigin.value = withSavedPort([], "origin", quote);
     portsDestination.value = withSavedPort([], "destination", quote);
     for (const { container_id, name } of quote.containers) {
@@ -283,7 +276,6 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     const state = stateFromSaved(quote);
     header.value = state.header;
     cargo.value = state.cargo;
-    services.value = state.services;
     options.value = mode.readonly ? state.options : withLiveAmounts(state.options);
     notes.value = state.notes;
     pricingNotes.value = state.pricing_notes;
@@ -292,12 +284,13 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     loadedRoute.value = routeKey.value;
 
     if (!mode.readonly) {
-      const costs = await fetchCosts();
-      if (!isLatest()) return null;
-      if (hasFailed(costs)) return costs.mensaje;
-      candidates.value = rowsOf(costs);
-      services.value = servicesOnRoute(quote.services, candidates.value, options.value);
-      notesBase.value = JSON.stringify(defaultNotes(services.value, setup.value.notes, options.value));
+      if (header.value.aduana_subtype_id !== null) {
+        const concepts = await fetchCosts();
+        if (!isLatest()) return null;
+        if (hasFailed(concepts)) return concepts.mensaje;
+        candidates.value = rowsOf(concepts);
+      }
+      notesBase.value = JSON.stringify(defaultNotes(candidates.value, setup.value.notes, options.value));
       notesTouched.value = notesBase.value !== JSON.stringify(notes.value);
     }
     saved.value = quote;
@@ -335,19 +328,14 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     if (isLatest()) target.value = saved.value ? withSavedPort(rowsOf(answer), kind, saved.value) : rowsOf(answer);
   }
 
+  /** The active concepts of the chosen subtype's active sections. */
   async function fetchCosts() {
-    const { modality_id, shipment_id, incoterm_id } = header.value;
     loadingCosts.value = true;
-    const answer = await request<CostCandidate>({
+    const answer = await request<ConceptCandidate>({
       method: "get",
-      url: url("aduana_quote_costs"),
+      url: url("aduana_quote_subtype_concepts"),
       headers: JSON_HEADERS,
-      params: {
-        modality_id,
-        shipment_id,
-        incoterm_id,
-        container_ids: fcl.value ? containerIds(cargo.value).join(",") || undefined : undefined,
-      },
+      params: { subtype_id: header.value.aduana_subtype_id },
     });
     loadingCosts.value = false;
     return answer;
@@ -358,7 +346,6 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     const answer = await fetchCosts();
     if (hasFailed(answer)) return answer;
     candidates.value = rowsOf(answer);
-    services.value = servicesFromCandidates(candidates.value, services.value, options.value);
     loadedRoute.value = key;
     return answer;
   }
@@ -370,7 +357,6 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
       if (hasFailed(answer)) return answer.mensaje;
       const hasCosts = options.value.some((option) => option.lines.length > 0 || option.goods_taxes.length > 0);
       if (!hasCosts || (await confirmReload())) reloadFromCatalog();
-      else services.value = servicesWithLines(services.value, options.value);
     }
     return null;
   }
@@ -388,37 +374,15 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
 
   function startCosts() {
     if (options.value.length) return;
-    options.value = [firstOption(candidates.value, services.value, goodsTaxes.value, today())];
+    options.value = [firstOption(candidates.value, goodsTaxes.value, today())];
   }
 
   function reloadFromCatalog() {
-    options.value = reloadGoodsTaxes(
-      reloadCatalogLines(options.value, candidates.value, services.value),
-      goodsTaxes.value,
-    );
-    services.value = servicesFromCandidates(candidates.value, services.value, options.value);
+    options.value = reloadGoodsTaxes(conceptLines(options.value, candidates.value), goodsTaxes.value);
   }
 
-  function setServiceIncluded(serviceId: Id, included: boolean) {
-    services.value = services.value.map((service) =>
-      sameId(service.service_id, serviceId) ? { ...service, included, by_user: true } : service,
-    );
-    options.value = toggleService(options.value, serviceId, included, candidates.value);
-  }
-
-  /** A cost typed by hand turns its service on without loading that service's catalog costs. */
-  function includeService(serviceId: Id) {
-    if (services.value.some((service) => sameId(service.service_id, serviceId))) {
-      services.value = services.value.map((service) =>
-        sameId(service.service_id, serviceId) ? { ...service, included: true, by_user: true } : service,
-      );
-      return;
-    }
-    const catalog = setup.value.services.find((service) => sameId(service.id, serviceId));
-    if (!catalog) return;
-    services.value = [...services.value, { service_id: catalog.id, name: catalog.name, position: catalog.position, included: true, by_user: true, added: true }].sort(
-      (a, b) => a.position - b.position || a.name.localeCompare(b.name),
-    );
+  function setConceptIncluded(candidate: ConceptCandidate, included: boolean) {
+    options.value = toggleConcept(options.value, candidate, included);
   }
 
   function addOption(from: QuoteOption) {
@@ -436,7 +400,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
 
   function ensureNotes() {
     if (notesTouched.value || readonly.value) return;
-    notes.value = defaultNotes(services.value, setup.value.notes, options.value);
+    notes.value = defaultNotes(candidates.value, setup.value.notes, options.value);
     notesBase.value = JSON.stringify(notes.value);
   }
 
@@ -452,7 +416,6 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
       {
         header: header.value,
         cargo: cargo.value,
-        services: services.value,
         options: options.value,
         notes: notes.value,
         pricing_notes: pricingNotes.value,
@@ -517,7 +480,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     portsDestination,
     header,
     cargo,
-    services,
+    sections,
     candidates,
     options,
     notes,
@@ -549,8 +512,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     loadPorts,
     syncRoute,
     startCosts,
-    setServiceIncluded,
-    includeService,
+    setConceptIncluded,
     addOption,
     removeOption,
     ensureNotes,

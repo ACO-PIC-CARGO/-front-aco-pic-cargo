@@ -10,12 +10,11 @@ export const containerIds = (cargo: Pick<QuoteCargo, "containers">) =>
   [...new Set(cargo.containers.map((container) => Number(container.container_id)).filter((id) => id > 0))].sort((a, b) => a - b);
 
 /** What decides which catalog costs load; container quantities only change line quantities. */
-export const routeKeyOf = (header: QuoteHeader, cargo: QuoteCargo, fcl: boolean) =>
+/** What the quote's catalog lines depend on: the subtype gives the concepts, the direction the goods taxes. */
+export const routeKeyOf = (header: QuoteHeader) =>
   JSON.stringify([
+    header.aduana_subtype_id === null ? null : String(header.aduana_subtype_id),
     header.modality_id,
-    header.shipment_id === null ? null : String(header.shipment_id),
-    header.incoterm_id === null ? null : String(header.incoterm_id),
-    fcl ? containerIds(cargo) : [],
   ]);
 
 /** The first applied goods tax or percent concept in a selected option that needs FOB, freight and insurance. */

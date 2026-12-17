@@ -6,22 +6,21 @@ import { createVuetify } from "vuetify";
 import * as components from "vuetify/components";
 import * as directives from "vuetify/directives";
 import AduanaQuoteComparisonStep from "@/components/folderAduanaQuote/AduanaQuoteComparisonStep.vue";
-import AduanaQuoteServices from "@/components/folderAduanaQuote/AduanaQuoteServices.vue";
-import { lineFromCandidate, newOption } from "@/components/folderAduanaQuote/aduanaQuoteLines";
+import AduanaQuoteConcepts from "@/components/folderAduanaQuote/AduanaQuoteConcepts.vue";
+import { conceptChecked, lineFromConcept, newOption } from "@/components/folderAduanaQuote/aduanaQuoteLines";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
-import type { CostCandidate } from "@/types/aduanaQuote";
+import type { ConceptCandidate } from "@/types/aduanaQuote";
 
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
 vi.mock("sweetalert2", () => ({ default: { fire: vi.fn() } }));
 
-const CANDIDATE: CostCandidate = {
-  id: "100", service_id: "1", service: "Despacho", service_position: 1, concept: "A",
-  provider_id: null, provider: null, multiplier_code: "1", price: "1000", minimum: "0", use_minimum: false,
+const CANDIDATE: ConceptCandidate = {
+  id: "100", section_id: "1", section: "Despacho", concept: "A", multiplier_code: "1", cost: "1000", minimum: "0", use_minimum: false,
 };
 
 let wrapper: VueWrapper | undefined;
 
-const show = (component: typeof AduanaQuoteServices | typeof AduanaQuoteComparisonStep) => {
+const show = (component: typeof AduanaQuoteConcepts | typeof AduanaQuoteComparisonStep) => {
   wrapper = mount(component, { global: { plugins: [createVuetify({ components, directives })] }, attachTo: document.body });
 };
 const firstBox = () => document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
@@ -35,23 +34,33 @@ beforeEach(() => {
   vi.resetAllMocks();
   const store = useAduanaQuoteStore();
   store.header.modality_id = 1;
-  store.header.shipment_id = 3;
-  store.services = [{ service_id: "1", name: "Despacho", position: 1, included: true }];
-  store.options = [{ ...newOption(1, "2026-11-29"), lines: [lineFromCandidate(CANDIDATE)] }, newOption(2, "2026-11-29")];
+  store.header.aduana_subtype_id = 7;
+  store.candidates = [CANDIDATE];
+  store.options = [{ ...newOption(1, "2026-11-29"), lines: [{ ...lineFromConcept(CANDIDATE), unit_sale: "1500" }] }, newOption(2, "2026-11-29")];
 });
 
 afterEach(() => wrapper?.unmount());
 
-test("a service kept after the warning stays checked, so one click is enough to try again", async () => {
+test("an edited concept kept after the warning stays checked, so one click is enough to try again", async () => {
   vi.mocked(Swal.fire).mockResolvedValue({ isConfirmed: false } as never);
-  show(AduanaQuoteServices);
+  show(AduanaQuoteConcepts);
 
   await clickFirstBox();
   expect(firstBox().checked).toBe(true);
 
   await clickFirstBox();
   expect(Swal.fire).toHaveBeenCalledTimes(2);
-  expect(useAduanaQuoteStore().services[0]!.included).toBe(true);
+  expect(conceptChecked(useAduanaQuoteStore().options, CANDIDATE.id)).toBe(true);
+});
+
+test("a concept as the subtype gives it is unchecked without a warning", async () => {
+  useAduanaQuoteStore().options = [{ ...newOption(1, "2026-11-29"), lines: [lineFromConcept(CANDIDATE)] }];
+  show(AduanaQuoteConcepts);
+
+  await clickFirstBox();
+
+  expect(Swal.fire).not.toHaveBeenCalled();
+  expect(conceptChecked(useAduanaQuoteStore().options, CANDIDATE.id)).toBe(false);
 });
 
 test("the only used option stays checked after the warning", async () => {

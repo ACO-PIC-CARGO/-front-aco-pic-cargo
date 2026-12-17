@@ -75,12 +75,13 @@ watchEffect(() => {
 const warn = (text: string) => Swal.fire({ icon: "warning", text });
 
 async function confirmReload() {
+  const subtype = store.setup.subtypes.find((item) => String(item.id) === String(store.header.aduana_subtype_id));
   const { isConfirmed } = await Swal.fire({
     icon: "question",
-    titleText: "Cambiaste la ruta",
-    text: "¿Recargamos los costos y los impuestos del catálogo en todas las opciones? Se conserva lo que agregaste a mano; lo que editaste en los del catálogo se pierde.",
+    titleText: "Cambiaste el subtipo o el sentido",
+    text: `Cambiar el subtipo reemplaza los costos de la cotización por los conceptos de «${subtype?.name ?? "el subtipo elegido"}» y recarga los impuestos, en todas las opciones. Lo que editaste o agregaste a mano se pierde. ¿Continuar?`,
     showCancelButton: true,
-    confirmButtonText: "Recargar costos",
+    confirmButtonText: "Reemplazar costos",
     cancelButtonText: "Mantener los costos actuales",
   });
   return isConfirmed;
@@ -94,7 +95,7 @@ async function syncRoute() {
 
 watch(() => store.routeKey, useDebouncedSearch(syncRoute, ROUTE_DEBOUNCE_MS));
 
-// Untouched notes are rebuilt each time the step opens, so they follow later changes to options and services.
+// Untouched notes are rebuilt each time the step opens, so they follow later changes to options and concepts.
 watch(step, (current) => {
   if (current !== STEP.notes) return;
   notesOpened.value = true;

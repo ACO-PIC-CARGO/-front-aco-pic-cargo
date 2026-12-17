@@ -36,7 +36,7 @@ const transitRules = optionalWholeFrom(0, "Escribe los días como un número ent
 const isOpened = computed(() => openedOptions.value.includes(option.value?.number ?? 0));
 const isReviewed = computed(() => reviewedOptions.value.includes(option.value?.number ?? 0));
 const sections = computed(() =>
-  option.value ? optionSections(option.value, store.services, store.candidates, store.context) : [],
+  option.value ? optionSections(option.value, store.sections, store.context) : [],
 );
 const page = computed({
   get: () => usedOptions.value.findIndex((item) => item.number === option.value?.number) + 1,
@@ -106,7 +106,6 @@ function editLine(line: QuoteLine | null) {
 function saveLine(line: QuoteLine) {
   const current = option.value;
   if (!current) return;
-  store.includeService(line.service_id);
   current.lines = current.lines.some((item) => item.key === line.key)
     ? current.lines.map((item) => (item.key === line.key ? line : item))
     : [...current.lines, line];

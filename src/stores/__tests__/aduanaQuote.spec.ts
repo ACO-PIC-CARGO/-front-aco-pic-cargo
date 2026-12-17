@@ -1,22 +1,21 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import http from "@/api/http";
-import { lineFromCandidate, newOption } from "@/components/folderAduanaQuote/aduanaQuoteLines";
+import { lineFromConcept, newOption } from "@/components/folderAduanaQuote/aduanaQuoteLines";
 import { savedQuote } from "@/components/folderAduanaQuote/__tests__/savedQuoteFixture";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
-import type { CostCandidate, SavedQuote } from "@/types/aduanaQuote";
+import type { ConceptCandidate, SavedQuote } from "@/types/aduanaQuote";
 
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
 
 const httpMock = vi.mocked(http as unknown as (config: unknown) => Promise<{ data: unknown }>);
 const VALID_UNTIL = (day: string) => `Opción 1: válida hasta el ${day}, tiempo de tránsito 35 días.`;
 
-const candidate = (fields: Partial<CostCandidate> = {}): CostCandidate => ({
-  id: "100", service_id: "1", service: "Despacho", service_position: 1, concept: "A",
-  provider_id: null, provider: null, multiplier_code: "1", price: "1000", minimum: "0", use_minimum: false,
+const candidate = (fields: Partial<ConceptCandidate> = {}): ConceptCandidate => ({
+  id: "100", section_id: "1", section: "Despacho", concept: "A", multiplier_code: "1", cost: "1000", minimum: "0", use_minimum: false,
   ...fields,
 });
-const STORAGE = candidate({ id: "200", service_id: "2", service: "Almacén", service_position: 2, concept: "B" });
+const STORAGE = candidate({ id: "200", section_id: "2", section: "Almacén", concept: "B" });
 const answered = (data: unknown[]) => ({ data: { estadoflag: true, mensaje: "", tipomensaje: "", data } });
 
 describe("aduanaQuote store", () => {
@@ -30,48 +29,46 @@ describe("aduanaQuote store", () => {
     const onRoute = () => {
       const store = useAduanaQuoteStore();
       store.header.modality_id = 1;
-      store.header.shipment_id = 3;
-      store.header.incoterm_id = 5;
+      store.header.aduana_subtype_id = 7;
       return store;
     };
     const concepts = (store: ReturnType<typeof onRoute>) => store.options[0]!.lines.map((line) => line.concept);
-    const services = (store: ReturnType<typeof onRoute>) => store.services.map((service) => [service.name, service.included]);
 
-    /** A quote with the first route's cost, then moved to a route that only offers storage. */
-    const movedToStorageRoute = async () => {
+    /** A quote with the first subtype's concept and one typed by hand, then moved to a subtype that only has storage. */
+    const movedToStorageSubtype = async () => {
       const store = onRoute();
       httpMock.mockResolvedValueOnce(answered([candidate()])).mockResolvedValueOnce(answered([STORAGE]));
       await store.syncRoute(vi.fn());
       store.startCosts();
-      store.header.incoterm_id = 6;
+      store.options[0]!.lines.push({ ...lineFromConcept(candidate()), concept_id: null, concept: "A mano" });
+      store.header.aduana_subtype_id = 8;
       return store;
     };
 
-    test("reloading swaps the catalog costs and drops the old route's services", async () => {
-      const store = await movedToStorageRoute();
+    test("changing the subtype and confirming leaves only the new subtype's concepts, typed lines included", async () => {
+      const store = await movedToStorageSubtype();
 
       expect(await store.syncRoute(async () => true)).toBeNull();
 
       expect(concepts(store)).toEqual(["B"]);
-      expect(services(store)).toEqual([["Almacén", true]]);
+      expect(store.sections.map((section) => section.name)).toEqual(["Almacén"]);
     });
 
-    test("keeping the current costs leaves them alone and does not check services without costs", async () => {
-      const store = await movedToStorageRoute();
+    test("keeping the current costs leaves every line as it was", async () => {
+      const store = await movedToStorageSubtype();
 
       await store.syncRoute(async () => false);
 
-      expect(concepts(store)).toEqual(["A"]);
-      expect(services(store)).toEqual([["Despacho", true], ["Almacén", false]]);
+      expect(concepts(store)).toEqual(["A", "A mano"]);
     });
 
-    test("an option without costs takes the new route's costs without asking", async () => {
+    test("an option without costs takes the new subtype's concepts without asking", async () => {
       const store = onRoute();
       const confirmReload = vi.fn();
       httpMock.mockResolvedValueOnce(answered([])).mockResolvedValueOnce(answered([candidate()]));
       await store.syncRoute(confirmReload);
       store.startCosts();
-      store.header.incoterm_id = 6;
+      store.header.aduana_subtype_id = 8;
 
       await store.syncRoute(confirmReload);
 
@@ -80,7 +77,7 @@ describe("aduanaQuote store", () => {
     });
 
     test("two calls at once share one load and one question", async () => {
-      const store = await movedToStorageRoute();
+      const store = await movedToStorageSubtype();
       const confirmReload = vi.fn().mockResolvedValue(true);
       httpMock.mockClear();
 
@@ -90,11 +87,11 @@ describe("aduanaQuote store", () => {
       expect(confirmReload).toHaveBeenCalledTimes(1);
     });
 
-    test("a route changed while its costs were loading is loaded too", async () => {
+    test("a subtype changed while its concepts were loading is loaded too", async () => {
       const store = onRoute();
       httpMock
         .mockImplementationOnce(async () => {
-          store.header.incoterm_id = 6;
+          store.header.aduana_subtype_id = 8;
           return answered([candidate()]);
         })
         .mockResolvedValueOnce(answered([STORAGE]));
@@ -102,10 +99,10 @@ describe("aduanaQuote store", () => {
       await store.syncRoute(vi.fn());
 
       expect(store.loadedRoute).toBe(store.routeKey);
-      expect(services(store)).toEqual([["Almacén", true]]);
+      expect(store.candidates.map((item) => item.concept)).toEqual(["B"]);
     });
 
-    test("a failed load answers its message and leaves the route pending", async () => {
+    test("a failed load answers its message and leaves the subtype pending", async () => {
       const store = onRoute();
       httpMock.mockResolvedValueOnce({
         data: { estadoflag: false, mensaje: "Sin permiso", tipomensaje: "TMSGADV", data: [] },
@@ -115,33 +112,46 @@ describe("aduanaQuote store", () => {
       expect(store.loadedRoute).toBeNull();
     });
 
-    test("without an incoterm the costs are not asked for, as Pricing keys them by incoterm", async () => {
+    test("without an Aduanas subtype the concepts are not asked for", async () => {
       const store = onRoute();
-      store.header.incoterm_id = null;
+      store.header.aduana_subtype_id = null;
 
       expect(await store.syncRoute(vi.fn())).toBeNull();
       expect(httpMock).not.toHaveBeenCalled();
     });
 
-    test("the costs are asked for with the incoterm and without ports or regime", async () => {
+    test("the concepts are asked for by subtype only", async () => {
       const store = onRoute();
+      store.header.incoterm_id = 5;
       store.header.port_destination_id = 20;
-      store.header.regime_id = 6;
       httpMock.mockResolvedValueOnce(answered([candidate()]));
 
       await store.syncRoute(vi.fn());
 
-      const [config] = httpMock.mock.calls[0] as [{ params: Record<string, unknown> }];
-      expect(config.params).toMatchObject({ modality_id: 1, shipment_id: 3, incoterm_id: 5 });
-      expect(Object.keys(config.params)).not.toContain("regime_id");
-      expect(config.params.port_destination_id).toBeUndefined();
+      const [config] = httpMock.mock.calls[0] as [{ url: string; params: Record<string, unknown> }];
+      expect(config.url).toContain("aduana_quote_subtype_concepts");
+      expect(config.params).toEqual({ subtype_id: 7 });
+    });
+
+    test("unchecking a concept removes it from every option, and checking adds it back", async () => {
+      const store = onRoute();
+      httpMock.mockResolvedValueOnce(answered([candidate(), STORAGE]));
+      await store.syncRoute(vi.fn());
+      store.startCosts();
+      store.addOption(store.currentOption!);
+
+      store.setConceptIncluded(STORAGE, false);
+      expect(store.options.map((option) => option.lines.map((line) => line.concept))).toEqual([["A"], ["A"]]);
+
+      store.setConceptIncluded(STORAGE, true);
+      expect(store.options.map((option) => option.lines.map((line) => line.concept))).toEqual([["A", "B"], ["A", "B"]]);
     });
   });
 
   describe("the option on screen", () => {
     const withLine = (number: number, unit_cost: number, unit_sale: number) => ({
       ...newOption(number, "2026-11-27"),
-      lines: [{ ...lineFromCandidate(candidate()), unit_cost, unit_sale }],
+      lines: [{ ...lineFromConcept(candidate()), unit_cost, unit_sale }],
     });
 
     test("a new option is shown, and removing it goes back to the one before it", () => {
@@ -190,20 +200,6 @@ describe("aduanaQuote store", () => {
       expect(store.selling).toBe(false);
       expect(store.currentOption!.number).toBe(1);
     });
-  });
-
-  test("a catalog service added by hand survives a route change without costs", async () => {
-    const store = useAduanaQuoteStore();
-    store.header.modality_id = 1;
-    store.header.shipment_id = 3;
-    store.header.incoterm_id = 5;
-    store.setup.services = [{ id: 9, name: "Peritaje", position: 9 }];
-    httpMock.mockResolvedValue(answered([candidate()]));
-    store.includeService(9);
-
-    await store.syncRoute(vi.fn());
-
-    expect(store.services.map((service) => [service.name, service.included])).toEqual([["Despacho", true], ["Peritaje", true]]);
   });
 
   test("a person with several users appears once in the staff list", async () => {
@@ -332,9 +328,9 @@ describe("aduanaQuote store", () => {
       httpMock.mockImplementation(async (config) => {
         const { url } = config as { url: string };
         if (url.includes("aduana_quotes/")) return quote ? answered([{ quote }]) : REFUSED;
-        if (url.includes("aduana_quote_costs")) return answered([candidate(), STORAGE]);
+        if (url.includes("aduana_quote_subtype_concepts")) return answered([candidate(), STORAGE]);
         if (url.includes("aduana_quote_setup")) {
-          return answered([{ services: [], regimes: [{ id: 99, name: "OTRO", is_default: true }], taxes: [], notes: [], multipliers: [] }]);
+          return answered([{ subtypes: [], regimes: [{ id: 99, name: "OTRO", is_default: true }], taxes: [], notes: [], multipliers: [] }]);
         }
         if (url.includes("getQuoteStatus")) return answered([{ id: 1, name: "NUEVO", defaultstatus: 1 }]);
         if (url.includes("cargar_ejecutivo")) return answered([{ id: 5, nombrecompleto: "YO" }]);
@@ -437,7 +433,7 @@ describe("aduanaQuote store", () => {
       const AS_GENERATED = [
         { kind: "INCLUDES" as const, text: "Despacho" },
         { kind: "INCLUDES" as const, text: "Opción 2: válida hasta el 04/12/2026." },
-        { kind: "EXCLUDES" as const, text: "Almacén" },
+        { kind: "EXCLUDES" as const, text: "B" },
       ];
 
       test("amounts follow today's catalog, and its costs are offered without touching the quote's", async () => {
@@ -449,7 +445,8 @@ describe("aduanaQuote store", () => {
         expect(store.currentOption!.number).toBe(2);
         expect(store.currentTotals).toMatchObject({ cost: 10, sale: 100, total: 190 });
         expect(store.candidates.map((item) => item.concept)).toEqual(["A", "B"]);
-        expect(store.services.map((service) => [service.name, service.included])).toEqual([["Despacho", true], ["Almacén", false]]);
+        expect(store.sections.map((section) => section.name)).toEqual(["Despacho", "Almacén"]);
+        expect(store.setup.subtypes).toContainEqual(expect.objectContaining({ id: 7, name: "IMPORTACIÓN MARÍTIMA" }));
         expect(store.options.flatMap((option) => option.lines.map((line) => line.concept))).toEqual(["Honorario", "Comisión"]);
         expect(confirmReload).not.toHaveBeenCalled();
       });
@@ -523,7 +520,7 @@ describe("aduanaQuote store", () => {
         expect(store.pricingNotes).toBe("");
       });
 
-      test.each(["aduana_quote_setup", "aduana_quote_costs"])("without %s it is not opened, so wrong amounts are never saved", async (path) => {
+      test.each(["aduana_quote_setup", "aduana_quote_subtype_concepts"])("without %s it is not opened, so wrong amounts are never saved", async (path) => {
         const store = useAduanaQuoteStore();
         answerWith(savedQuote());
         const answer = httpMock.getMockImplementation()!;

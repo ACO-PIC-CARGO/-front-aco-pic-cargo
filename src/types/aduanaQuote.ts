@@ -32,10 +32,9 @@ export interface AduanaNoteForm {
   active: boolean;
 }
 
-export interface SetupService {
+export interface SetupSubtype {
   id: Id;
   name: string;
-  position: number;
 }
 
 export interface SetupRegime {
@@ -53,24 +52,21 @@ export interface QuoteMultiplier {
 }
 
 export interface AduanaQuoteSetup {
-  services: SetupService[];
+  subtypes: SetupSubtype[];
   regimes: SetupRegime[];
   taxes: AduanaTax[];
   notes: AduanaNote[];
   multipliers: QuoteMultiplier[];
 }
 
-export interface CostCandidate {
+/** An active concept of an active section of the chosen Aduanas subtype. */
+export interface ConceptCandidate {
   id: Id;
-  service_id: Id;
-  service: string;
-  service_position: number;
+  section_id: Id;
+  section: string;
   concept: string;
-  provider_id: number | null;
-  provider: string | null;
   multiplier_code: string;
-  /** The single catalog price; a line's cost and sale both start at it, as in Pricing. */
-  price: Amount;
+  cost: Amount;
   minimum: Amount;
   use_minimum: boolean;
 }
@@ -108,8 +104,10 @@ export interface QuoteTax {
 
 export interface QuoteLine {
   key: string;
-  service_id: Id;
-  predefined_cost_id: Id | null;
+  section_id: Id | null;
+  /** The section name it was quoted under, kept even if the catalog section changes later. */
+  section_name: string;
+  concept_id: Id | null;
   concept: string;
   provider_id: number | null;
   provider: string | null;
@@ -124,7 +122,8 @@ export interface QuoteLine {
 }
 
 export interface QuoteLineForm {
-  service_id: Id | null;
+  section_id: Id | null;
+  section_name: string | null;
   concept: string;
   provider_id: number | null;
   multiplier_code: string | null;
@@ -143,15 +142,9 @@ export interface QuoteOption {
   goods_taxes: QuoteTax[];
 }
 
-export interface QuoteService {
-  service_id: Id;
+export interface QuoteSection {
+  section_id: Id | null;
   name: string;
-  position: number;
-  included: boolean;
-  /** The user checked or unchecked it, so a route change keeps that choice instead of the catalog's default. */
-  by_user?: boolean;
-  /** Added from the catalog although the route has no costs for it, so it stays until it is unchecked. */
-  added?: boolean;
 }
 
 export interface QuoteContainer {
@@ -171,6 +164,7 @@ export interface QuoteHeader {
   modality_id: number | null;
   shipment_id: Id | null;
   shipment_subtype_id: Id | null;
+  aduana_subtype_id: Id | null;
   incoterm_id: Id | null;
   regime_id: Id | null;
   port_origin_id: Id | null;
@@ -247,7 +241,7 @@ export interface SavedQuote
   containers: { container_id: Id; name: string; quantity: number }[];
   /** The ones its costs use, active or not. */
   multipliers: QuoteMultiplier[];
-  services: QuoteService[];
+  aduana_subtype: string | null;
   options: SavedOption[];
   notes: { kind: NoteKind; text: string }[];
   /** The first message of its thread with Pricing, written with the quote. */
