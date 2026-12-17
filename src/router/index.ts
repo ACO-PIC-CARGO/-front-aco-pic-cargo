@@ -984,16 +984,6 @@ const routes = [
           import("../views/PricingProfit/RegistroProfitPricing.vue"),
       },
       {
-        path: "configuracion/aduanas/costos_predefinidos",
-        name: "aduanaPredefinedCosts",
-        component: () => import("../views/Configuracion/Aduanas/AduanaPredefinedCosts.vue"),
-      },
-      {
-        path: "configuracion/aduanas/servicios",
-        name: "aduanaServices",
-        component: () => import("../views/Configuracion/Aduanas/AduanaServices.vue"),
-      },
-      {
         path: "configuracion/aduanas/impuestos",
         name: "aduanaTaxes",
         component: () => import("../views/Configuracion/Aduanas/AduanaTaxes.vue"),

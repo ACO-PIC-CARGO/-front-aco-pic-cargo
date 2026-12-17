@@ -2,23 +2,6 @@ import type { Id } from "@/types/aduanaQuote";
 
 export type BillingNature = "AGENT_FEE" | "GOVERNMENT_FEE" | "THIRD_PARTY";
 
-export interface AduanaService {
-  id: number;
-  name: string;
-  position: number;
-  active: boolean;
-  in_use: boolean;
-  created_at: string | null;
-  updated_at: string | null;
-}
-
-export interface AduanaServiceForm {
-  id: number | null;
-  name: string;
-  position: number | string | null;
-  active: boolean;
-}
-
 export interface AduanaRegime {
   id: number;
   name: string;
@@ -33,64 +16,6 @@ export interface AduanaRegimeForm {
   id: number | null;
   name: string;
   is_default: boolean;
-  active: boolean;
-}
-
-export type AduanaCostSection = "ADUANA" | "ALMACEN";
-
-/** What a set of predefined costs is keyed by, as in Pricing. */
-export interface AduanaCostRoute {
-  modality_id: number;
-  shipment_id: number;
-  incoterm_id: number;
-}
-
-export interface AduanaCostIncoterm {
-  id: number;
-  name: string;
-  costs: number;
-  updated_config: string | null;
-}
-
-/** A multiplier as Pricing's cargar_multiplicador_config_costo lists it. */
-export interface AduanaCostMultiplier {
-  id: number;
-  code: number;
-  name: string;
-}
-
-export interface AduanaPredefinedCost {
-  id: string;
-  modality_id: number;
-  shipment_id: number;
-  incoterm_id: number;
-  section: AduanaCostSection;
-  service_id: string;
-  service: string;
-  provider_id: number;
-  provider: string | null;
-  multiplier_id: number;
-  multiplier: string | null;
-  multiplier_code: string | null;
-  concept: string;
-  price: string;
-  use_minimum: boolean;
-  minimum: string;
-  active: boolean;
-}
-
-type Amount = number | string | null;
-
-export interface AduanaCostForm {
-  id: string | null;
-  section: AduanaCostSection;
-  service_id: number | string | null;
-  provider_id: number | null;
-  multiplier_id: number | null;
-  concept: string;
-  price: Amount;
-  use_minimum: boolean;
-  minimum: Amount;
   active: boolean;
 }
 
