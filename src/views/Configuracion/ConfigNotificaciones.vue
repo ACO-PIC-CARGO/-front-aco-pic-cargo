@@ -15,7 +15,7 @@ type Area = "ADM" | "OPE" | "USR";
 interface Destinatario { id_user: number; area: Area; usuario: string; nombre: string }
 interface Notificacion {
   codigo: string;
-  modulo: "INGRESO" | "PAGO_INSTRUCTIVO" | "PAGO_CG" | "EXPEDIENTE";
+  modulo: "INGRESO" | "PAGO_INSTRUCTIVO" | "PAGO_CG" | "EXPEDIENTE" | "TAREA";
   fase: number;
   nombre: string;
   descripcion: string | null;
@@ -41,7 +41,11 @@ const MODULOS: { codigo: Notificacion["modulo"]; titulo: string; icono: string }
   { codigo: "PAGO_INSTRUCTIVO", titulo: "Pagos a proveedores del instructivo", icono: "mdi-file-document-check-outline" },
   { codigo: "PAGO_CG", titulo: "Pagos directos desde el Control de Gastos", icono: "mdi-cash-minus" },
   { codigo: "EXPEDIENTE", titulo: "Aprobación de cotizaciones", icono: "mdi-folder-check-outline" },
+  // no es una alerta: quiénes pueden enviar solicitudes de tareas desde el sobre de la cabecera
+  { codigo: "TAREA", titulo: "Solicitudes de tareas", icono: "mdi-clipboard-check-outline" },
 ];
+// TAREA es un permiso (quién puede enviar), las demás son alertas (quién las recibe)
+const esPermiso = (n: Notificacion) => n.modulo === "TAREA";
 // cada lista con su gente: códigos de perfil (table_position) que se ofrecen en cada área
 const PERFILES_AREA: Record<Area, string[] | null> = { ADM: ["04", "01"], OPE: ["03", "E43", "01"], USR: null };
 // todas las alertas: por rol (izquierda) y por usuario en árbol Rol → Usuario (derecha)
@@ -402,13 +406,13 @@ onMounted(() => {
                         <v-icon size="18">
                           mdi-information-outline
                         </v-icon>
-                        Ningún rol recibe la alerta.
+                        {{ esPermiso(n) ? "Ningún rol puede enviar solicitudes." : "Ningún rol recibe la alerta." }}
                       </p>
                       <p
                         v-else
                         class="cfgn__lista"
                       >
-                        La reciben todos los usuarios de la sucursal con: {{ (seleccionRoles[n.codigo] ?? []).map(nombreRol).join(", ") }}
+                        {{ esPermiso(n) ? "Pueden enviar" : "La reciben" }} todos los usuarios de la sucursal con: {{ (seleccionRoles[n.codigo] ?? []).map(nombreRol).join(", ") }}
                       </p>
                     </div>
                     <div class="cfgn__area">

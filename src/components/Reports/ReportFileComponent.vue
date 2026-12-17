@@ -151,7 +151,11 @@ async function _generatePDF(): Promise<boolean | undefined> {
   generandoPdf.value = true;
   try {
     if (eleccion.isConfirmed) {
-      await reportesStore.exportReporteFileNuevo({ ...filtroAplicado.value });
+      // el nombre del operador elegido se imprime en "Filtros aplicados"
+      const operador = (appStore.itemsOperadorList || []).find(
+        (item) => String(item.id) === String(filtroAplicado.value.id_operativo ?? ""),
+      )?.namelong;
+      await reportesStore.exportReporteFileNuevo({ ...filtroAplicado.value, operador: operador ?? null });
     } else {
       await reportesStore.exportReporteFile({ ...filtroAplicado.value });
     }

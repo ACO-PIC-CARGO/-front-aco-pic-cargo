@@ -119,7 +119,14 @@ test("approve buttons follow the profile: Administración 04 o 01, Gerencia 01",
   sessionStorage.setItem("dataUser", JSON.stringify([{ id_branch: 1, position_code: ["01"] }]));
   let w = render("PEN");
   await flushPromises();
-  let rows = w.findAll("tbody tr");
+  // agrupada como en el móvil: un título por estado
+  const grupos = w.findAll("tbody tr.spb__grupo").map((g) => g.text());
+  expect(grupos).toEqual([
+    expect.stringContaining("Pendiente por Administración (1)"),
+    expect.stringContaining("Pendiente por Gerencia (1)"),
+    expect.stringContaining("Listo para transferir (1)"),
+  ]);
+  let rows = w.findAll("tbody tr:not(.spb__grupo)");
   expect(rows[0]!.find(".spb__revisar").exists()).toBe(true); // el 01 también aprueba Administración
   expect(rows[1]!.find(".spb__revisar").exists()).toBe(true); // 01 aprueba Gerencia
   expect(rows[1]!.text()).toContain("adm.qa");
@@ -131,7 +138,7 @@ test("approve buttons follow the profile: Administración 04 o 01, Gerencia 01",
   sessionStorage.setItem("dataUser", JSON.stringify([{ id_branch: 1, position_code: ["04"] }]));
   w = render("PEN");
   await flushPromises();
-  rows = w.findAll("tbody tr");
+  rows = w.findAll("tbody tr:not(.spb__grupo)");
   expect(rows[0]!.find(".spb__revisar").exists()).toBe(true);
   expect(rows[1]!.find(".spb__revisar").exists()).toBe(false);
   w.unmount();

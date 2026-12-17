@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import ListaDestinatarios from "./ListaDestinatarios.vue";
 import type { GrupoLista } from "./ListaDestinatarios.vue";
 
@@ -13,6 +13,8 @@ const props = withDefaults(defineProps<{
   buscarPlaceholder?: string;
   sinResultados?: string;
   nombrePlural?: string;
+  // false: se elige uno solo y el combo se cierra al elegirlo
+  multiple?: boolean;
 }>(), {
   disabled: false,
   placeholder: "Seleccione una opción...",
@@ -20,6 +22,7 @@ const props = withDefaults(defineProps<{
   buscarPlaceholder: "Buscar...",
   sinResultados: "No hay resultados con ese texto",
   nombrePlural: "elegidos",
+  multiple: true,
 });
 const seleccion = defineModel<number[]>({ required: true });
 const abierto = ref(false);
@@ -30,6 +33,9 @@ const titulos = computed(() => {
   return mapa;
 });
 const primero = computed(() => (seleccion.value.length ? titulos.value.get(seleccion.value[0]!) ?? "Elegido" : ""));
+watch(seleccion, (ids) => {
+  if (!props.multiple && ids.length) abierto.value = false;
+});
 const resto = computed(() => seleccion.value.slice(1).map((id) => titulos.value.get(id) ?? "Elegido"));
 </script>
 
@@ -98,6 +104,7 @@ const resto = computed(() => seleccion.value.slice(1).map((id) => titulos.value.
       :buscar-placeholder="buscarPlaceholder"
       :sin-resultados="sinResultados"
       :nombre-plural="nombrePlural"
+      :unico="!multiple"
       class="sarb__panel"
     />
   </v-menu>

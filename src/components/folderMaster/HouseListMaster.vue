@@ -9,17 +9,14 @@ import { useHousesStore } from "@/stores/houses";
 import { usePermissions } from "@/composables/usePermissions";
 import type { HouseDeMaster } from "@/types/operacionesMaster";
 import { mastersToMoveHouseTo } from "@/utils/masters";
-import { usePricingStore } from "@/stores/pricing";
 import { hasFailed } from "@/utils/request";
-import { sessionUserIdOrEmpty } from "@/utils/sesion";
-import moment from "moment-timezone";
 import type { ComentarioMasterFila } from "@/types/operaciones";
+import ComentarioDialog, { type NuevoComentario } from "@/components/comun/ComentarioDialog.vue";
 
 const HOUSE_NOT_MOVED = "No pudimos mover el house. Revisa tu conexión e intenta de nuevo.";
 const HOUSES_PREVIEW = 5;
 const numberFormat = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 const formatNumber = (value: unknown) => numberFormat.format(parseFloat(String(value ?? 0)) || 0);
-const REQUIRED = (value: unknown) => !!String(value ?? "").trim() || "Dato requerido";
 
 const emit = defineEmits<{ recargarDatos: [] }>();
 
@@ -29,7 +26,6 @@ const route = useRoute();
 const router = useRouter();
 const housesStore = useHousesStore();
 const { can } = usePermissions();
-const pricingStore = usePricingStore();
 
 const showAll = ref(false);
 const activeTab = ref(0);
@@ -46,8 +42,6 @@ const masterComments = ref<ComentarioMasterFila[]>([]);
 const commentsNotice = ref("");
 const dialogComentario = ref(false);
 const savingComentario = ref(false);
-const nuevoComentario = ref({ fecha: "", id_entitie: null as number | null, comentario: "" });
-const frmComentario = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null);
 const masterId = computed(() => Number(route.params.id) || 0);
 const totalHouses = computed(() => {
   const list = appStore.itemsHouseList || [];
@@ -92,25 +86,14 @@ async function cargarComentarios() {
   masterComments.value = answer.estadoflag ? answer.data ?? [] : [];
   commentsNotice.value = hasFailed(answer) ? answer.mensaje || "" : "";
 }
-async function abrirModalComentario() {
-  const sessionEntity = sessionUserIdOrEmpty();
-  nuevoComentario.value = {
-    fecha: moment().format("YYYY-MM-DD"),
-    id_entitie: sessionEntity === "" ? null : sessionEntity,
-    comentario: "",
-  };
-  dialogComentario.value = true;
-  if (!pricingStore.listEjecutivo.length) await pricingStore.getModulesEntities();
-}
-async function guardarComentario() {
-  if (!(await frmComentario.value?.validate())?.valid) return;
+async function guardarComentario(nuevoComentario: NuevoComentario) {
   savingComentario.value = true;
   try {
     const saved = await mastersStore.insertComentarioMaster({
       id_master: masterId.value,
-      id_entitie: nuevoComentario.value.id_entitie ?? undefined,
-      fecha: nuevoComentario.value.fecha,
-      comentario: nuevoComentario.value.comentario.trim(),
+      id_entitie: nuevoComentario.id_entitie ?? undefined,
+      fecha: nuevoComentario.fecha,
+      comentario: nuevoComentario.comentario,
     });
     if (!saved) return;
     dialogComentario.value = false;
@@ -181,16 +164,21 @@ async function aplicarCambioExpediente() {
     await Swal.fire({ icon: "error", text: HOUSE_NOT_MOVED });
   }
 }
-// Ver house: en modo vista abre el house en vista; si no, en edición. Si no se puede abrir, se dice por qué.
-async function showHouse(id: number | undefined) {
+// Ver house: en modo vista abre el house en vista; si no, en edición. El house es otro mantenimiento:
+// se abre en una pestaña nueva y el máster queda abierto. Si no se puede abrir, se dice por qué.
+function showHouse(id: number | null | undefined) {
   if (!id) {
     void Swal.fire({ icon: "warning", text: "No encontramos este house. Recarga la página e intenta de nuevo." });
     return;
   }
   try {
     const name = isViewMode.value ? "controlHouseVer" : "controlHouseEditar";
-    const failure = await router.push({ name, params: { id: String(id) } });
-    if (failure) console.warn("No se abrió el house", failure);
+    const tab = window.open(router.resolve({ name, params: { id: String(id) } }).href, "_blank");
+    if (!tab)
+      void Swal.fire({
+        icon: "info",
+        text: "El navegador bloqueó la pestaña nueva. Permite las ventanas emergentes de este sitio e intenta de nuevo.",
+      });
   } catch (error) {
     console.error(error);
     void Swal.fire({ icon: "error", text: "No pudimos abrir el house. Intenta de nuevo." });
@@ -547,7 +535,7 @@ onMounted(async () => {
                 variant="flat"
                 size="small"
                 prepend-icon="mdi-comment-plus-outline"
-                @click="abrirModalComentario"
+                @click="dialogComentario = true"
               >
                 Añadir comentario
               </v-btn>
@@ -567,6 +555,7 @@ onMounted(async () => {
             >
               <thead>
                 <tr>
+                  <th>House (cliente)</th>
                   <th>Fecha</th>
                   <th>Ejecutivo</th>
                   <th>Comentario</th>
@@ -574,10 +563,25 @@ onMounted(async () => {
               </thead>
               <tbody>
                 <tr
-                  v-for="(comment, index) in masterComments"
-                  :key="index"
+                  v-for="comment in masterComments"
+                  :key="`${comment.id_house ?? 'master'}-${comment.id}`"
                 >
-                  <td>{{ comment.fecha }}</td>
+                  <td class="text-no-wrap">
+                    <template v-if="comment.id_house">
+                      <v-btn
+                        variant="text"
+                        icon
+                        size="x-small"
+                        color="info"
+                        aria-label="Ver house"
+                        @click="showHouse(comment.id_house)"
+                      >
+                        <v-icon>mdi-eye-outline</v-icon>
+                      </v-btn>
+                      {{ comment.cliente }}
+                    </template>
+                  </td>
+                  <td class="text-no-wrap">{{ comment.fecha }}</td>
                   <td>{{ comment.ejecutivo }}</td>
                   <td>{{ comment.comentario }}</td>
                 </tr>
@@ -595,68 +599,12 @@ onMounted(async () => {
       </v-tabs-window>
     </v-card>
 
-    <v-dialog
+    <ComentarioDialog
       v-model="dialogComentario"
-      max-width="560"
-      persistent
-    >
-      <v-card rounded="lg">
-        <v-card-title class="d-flex align-center flex-wrap">
-          Añadir comentario
-          <v-spacer />
-          <v-btn
-            variant="text"
-            icon="mdi-close"
-            size="small"
-            aria-label="Cerrar"
-            @click="dialogComentario = false"
-          />
-        </v-card-title>
-        <v-card-text>
-          <v-form ref="frmComentario">
-            <v-text-field
-              v-model="nuevoComentario.fecha"
-              label="Fecha"
-              type="date"
-              readonly
-            />
-            <v-autocomplete
-              v-model="nuevoComentario.id_entitie"
-              label="Ejecutivo"
-              :items="pricingStore.listEjecutivo"
-              item-title="name"
-              item-value="id_entitie"
-              :rules="[REQUIRED]"
-            />
-            <v-textarea
-              v-model="nuevoComentario.comentario"
-              label="Estado / Comentario"
-              rows="4"
-              auto-grow
-              :rules="[REQUIRED]"
-            />
-          </v-form>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn
-            variant="outlined"
-            color="red"
-            @click="dialogComentario = false"
-          >
-            Cancelar
-          </v-btn>
-          <v-btn
-            color="primary"
-            variant="flat"
-            :loading="savingComentario"
-            @click="guardarComentario"
-          >
-            Guardar
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+      :saving="savingComentario"
+      subtitle="Comentario del expediente máster. Los de cada house se añaden desde el house."
+      @save="guardarComentario"
+    />
 
     <!-- DDDDDDDDDDDDDDDDD -->
     <v-dialog

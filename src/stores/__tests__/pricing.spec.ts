@@ -1816,6 +1816,29 @@ describe("pricing store", () => {
       expect(window.open).toHaveBeenCalledWith(URL_MAIN + "files/x.pdf", "_blank");
     });
 
+    // Cotización 16607: la comisión "% sobre el valor de la mercancía" (código 15) es 0.35% de un CIF
+    // muy bajo, así que cobra su mínimo de 118; el PDF la tomaba como 0.35 × 118 × 960/100 = 396.48.
+    test.each(["AGRUPADO", "DETALLE", "TOTAL"])("generarReporte %s charges the percentage-of-goods commission like the screen", async (tipo) => {
+      const pricing = cotizacion();
+      pricing.listMultiplicador = [
+        { id: 1, code: 1, valor: 1, name: "EMBARQUE" },
+        { id: 5, code: 15, valor: 0.35, name: "% SOBRE EL VALOR DE LA MERCANCIA" },
+      ];
+      pricing.datosPrincipales.amount = 960;
+      pricing.opcionCostos = [
+        opcion({
+          listCostos: [
+            { id: 1, nameservice: "THCD", eslocalflag: 1, esventaflag: 1, esopcionflag: 0, status: 1, id_multiplicador: 1, costounitario: 279 },
+            { id: 2, nameservice: "COMISION DE ADUANAS", esaduanaflag: 1, esventaflag: 1, esopcionflag: 0, status: 1, id_multiplicador: 5, costounitario: 118, minimo: 118, cif: 0.35, seguro: 0 },
+          ],
+        }),
+      ];
+
+      await pricing.generarReporte({ tipo, nro_propuesta: 1 });
+
+      expect(postedBody("quote_preview_totales")).toMatchObject({ totalServicios: currencyFormat(279 + 118) });
+    });
+
     test("generarReporte prints a new quote, whose shipment holds the chosen row instead of its id", async () => {
       const pricing = cotizacion();
       pricing.datosPrincipales.idtipocarga = { id: 2, code: "FCL", embarque: "FCL" };

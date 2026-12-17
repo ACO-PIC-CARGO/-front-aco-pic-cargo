@@ -14,11 +14,14 @@ const props = withDefaults(defineProps<{
   sinResultados?: string;
   // texto del contador: "3 de 25 usuarios elegidos"
   nombrePlural?: string;
+  // una sola opción: marcar una desmarca la anterior y no hay "Seleccionar todos" ni casilla de grupo
+  unico?: boolean;
 }>(), {
   disabled: false,
   buscarPlaceholder: "Buscar...",
   sinResultados: "No hay resultados con ese texto",
   nombrePlural: "elegidos",
+  unico: false,
 });
 const seleccion = defineModel<number[]>({ required: true });
 
@@ -49,6 +52,11 @@ const estadoDe = (ids: number[]): Estado => {
 };
 function marcar(ids: number[], valor: boolean) {
   if (props.disabled) return;
+  if (props.unico) {
+    const id = ids[ids.length - 1];
+    seleccion.value = valor && id !== undefined ? [id] : seleccion.value.filter((x) => !ids.includes(x));
+    return;
+  }
   const s = new Set(seleccion.value);
   for (const id of ids) {
     if (valor) s.add(id);
@@ -96,6 +104,7 @@ const altoLista = computed(() => Math.min(Math.max(filas.value.length, 1), 7) * 
         class="ldest__buscar"
       />
       <label
+        v-if="!unico"
         class="ldest__todos"
         :class="{ 'ldest__todos--off': disabled || !visibles.length }"
       >
@@ -142,6 +151,7 @@ const altoLista = computed(() => Math.min(Math.max(filas.value.length, 1), 7) * 
             </v-icon>
           </button>
           <v-checkbox-btn
+            v-if="!unico"
             :model-value="estadoDe(idsDe(fila.grupo.items)) === 'todos'"
             :indeterminate="estadoDe(idsDe(fila.grupo.items)) === 'algunos'"
             :disabled="disabled"

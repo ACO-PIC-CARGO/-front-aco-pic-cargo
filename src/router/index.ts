@@ -766,6 +766,12 @@ const routes = [
         component: () => import("../views/Configuracion/ConfigNotificaciones.vue"),
       },
       {
+        // Historial de solicitudes de tareas (tipo correo); se abre desde el sobre de la cabecera, sin menú
+        path: "tareas/historial",
+        name: "tareasHistorial",
+        component: () => import("../views/Tareas/TareasHistorial.vue"),
+      },
+      {
         path: "usuarios/nuevo",
         name: "registroUser",
         meta: { menuRoute: "listUser" },
@@ -1067,6 +1073,11 @@ const routes = [
         path: "reporte/top_clientes",
         name: "TopClientes",
         component: () => import("../views/folderReports/TopClientes.vue"),
+      },
+      {
+        path: "reporte/pricing_instructivos",
+        name: "PricingInstructivos",
+        component: () => import("../views/folderReports/PricingInstructivos.vue"),
       },
       {
         path: "reporte/historico_cliente",

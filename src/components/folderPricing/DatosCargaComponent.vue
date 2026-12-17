@@ -805,6 +805,13 @@ function desactivarTransporteParaGrupal() {
     servicioTransporte.status = false;
   }
   pricingStore.datosPrincipales.id_town = null;
+  // Con el servicio desmarcado, sus conceptos (costo y venta) tampoco deben quedar en la cotización.
+  pricingStore.opcionCostos.forEach((opcion) => {
+    opcion.listCostos = (opcion.listCostos || []).filter(
+      (costo) =>
+        Number(costo.code_cost) !== 13 && Number(costo.code_service) !== 14,
+    );
+  });
 }
 async function guardarContainer() {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars

@@ -59,3 +59,24 @@ test("searching opens the matching roles and Seleccionar los encontrados marks o
   expect(elegidos(wrapper)).toEqual([3]);
   wrapper.unmount();
 });
+
+test("unico: picking a user replaces the previous one and there are no select-all or role boxes", async () => {
+  const wrapper = mount(ListaDestinatarios, {
+    props: { grupos, unico: true, modelValue: [] as number[], "onUpdate:modelValue": (v: number[]) => wrapper.setProps({ modelValue: v }) },
+    global: { plugins: [createVuetify({ components, directives })] },
+  });
+  const buscar = async (texto: string) => {
+    await wrapper.find("input[type='text']").setValue(texto);
+    await flushPromises();
+  };
+  const fila = (nombre: string) => wrapper.findAll("label.ldest__fila").find((f) => f.text().includes(nombre))!.find("input");
+  await buscar("ana");
+  expect(wrapper.find(".ldest__todos").exists()).toBe(false);
+  expect(wrapper.find(".ldest__fila--grupo input").exists()).toBe(false);
+  await marcarCasilla(fila("Ana Ruiz"));
+  expect(wrapper.props("modelValue")).toEqual([2]);
+  await buscar("luis");
+  await marcarCasilla(fila("Luis Vega"));
+  expect(wrapper.props("modelValue")).toEqual([3]);
+  wrapper.unmount();
+});
