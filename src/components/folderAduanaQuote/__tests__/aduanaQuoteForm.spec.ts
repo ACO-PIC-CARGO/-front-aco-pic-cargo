@@ -95,7 +95,7 @@ afterEach(() => wrapper?.unmount());
 test("a viewed quote cannot be changed or saved from any of its steps", async () => {
   await view(savedQuote());
   const store = useAduanaQuoteStore();
-  const current = () => JSON.stringify([store.header, store.cargo, store.services, store.options, store.notes]);
+  const current = () => JSON.stringify([store.header, store.cargo, store.options, store.notes]);
   const opened = current();
   httpMock.mockClear();
 
@@ -124,13 +124,16 @@ test("a viewed quote cannot be changed or saved from any of its steps", async ()
 test("a viewed quote opens its preview without changing it", async () => {
   await view(savedQuote());
   const store = useAduanaQuoteStore();
-  const current = () => JSON.stringify([store.header, store.cargo, store.services, store.options, store.notes]);
+  const current = () => JSON.stringify([store.header, store.cargo, store.options, store.notes]);
   const opened = current();
 
   await openStep("Notas");
   await press(PREVIEW);
+  every<HTMLElement>(".v-overlay--active label").find((label) => label.textContent === "Totales por servicios")?.click();
+  await flushPromises();
+  await press("Aceptar");
 
-  expect(every(".v-overlay--active")[0]?.textContent).toContain("CLIENTE SA");
+  expect(every(".v-overlay--active").map((overlay) => overlay.textContent).join()).toContain("CLIENTE SA");
   expect(current()).toBe(opened);
   expect(updates()).toEqual([]);
 });
@@ -217,9 +220,8 @@ describe("editing", () => {
     expect(field!.querySelector("input")!.readOnly).toBe(true);
   });
 
-  test("a cost loaded from the catalog, whose service id arrives as text, names its service when edited", async () => {
+  test("a saved cost names its section when edited", async () => {
     const quote = editable();
-    quote.options.flatMap((option) => option.lines).forEach((line) => (line.service_id = "1"));
     await open(quote);
     await openStep("Costos de la Cotización");
     await openPanels();
@@ -227,8 +229,8 @@ describe("editing", () => {
     every<HTMLElement>('[aria-label^="Editar costo"]')[0]!.click();
     await flushPromises();
 
-    const service = every<HTMLElement>(".v-dialog .v-select").find((field) => field.querySelector("label")?.textContent === "Servicio");
-    expect(service!.querySelector(".v-select__selection")!.textContent).toBe("Despacho");
+    const section = every<HTMLElement>(".v-dialog .v-select").find((field) => field.querySelector("label")?.textContent === "Sección");
+    expect(section!.querySelector(".v-select__selection")!.textContent).toBe("Despacho");
   });
 
   test("a complete quote offers no way back to a draft", async () => {
@@ -249,16 +251,13 @@ describe("editing", () => {
     expect(updates()).toMatchObject([{ data: { is_complete: false, options: [] } }]);
   });
 
-  test("a quote sent as a consolidated pair is not opened for editing: it says to reverse it from Pricing", async () => {
+  test("a sent quote unified with a Pricing quote asks for an administrator before it is edited, as any other", async () => {
     pairOfQuote = [{ pricing_quote_id: 77, pricing_code: "14779", aduana_quote_id: "50", aduana_code: "12-A", sent: true }];
 
     await open(editable({ approved_at: "2026-12-07T10:00:00" }));
 
-    expect(Swal.fire).toHaveBeenCalledWith(
-      expect.objectContaining({ text: "Esta cotización ya se envió unificada con la de Pricing 14779. Revérsala desde Pricing para editarla." }),
-    );
-    expect(askAdminCredentials).not.toHaveBeenCalled();
-    expect(push).toHaveBeenCalledWith({ name: "aduanaQuoteView", params: { quoteId: "50" } });
+    expect(askAdminCredentials).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalledWith({ name: "aduanaQuoteView", params: { quoteId: "50" } });
   });
 
   test("an approved quote without a pair still asks for an administrator before it is edited", async () => {

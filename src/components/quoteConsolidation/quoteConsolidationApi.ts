@@ -29,7 +29,6 @@ export interface QuotePair {
   aduana_quote_id: Id;
   aduana_code: string;
   sent?: boolean;
-  send_stop?: string | null;
   block?: AduanaBlock | null;
 }
 

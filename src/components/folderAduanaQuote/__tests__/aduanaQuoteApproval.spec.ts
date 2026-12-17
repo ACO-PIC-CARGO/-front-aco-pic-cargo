@@ -19,15 +19,15 @@ const usedOption = (fields: Record<string, unknown> = {}) => ({
   number: 1, valid_until: "2026-12-31", transit_days: 30, selected: true, goods_taxes: [],
   lines: [
     {
-      service_id: 1, predefined_cost_id: null, concept: "Honorario", provider_id: null, provider: null, multiplier_code: "1",
+      section_id: 1, section_name: "Despacho", concept_id: null, concept: "Honorario", provider_id: null, provider: null, multiplier_code: "1",
       quantity: 1, unit_cost: 0, unit_sale: 150, minimum: 0, use_minimum: false, cost_total: 0, sale_total: 150, taxes: [],
     },
     {
-      service_id: 2, predefined_cost_id: null, concept: "Almacenaje", provider_id: 33, provider: "ALMACÉN SAC", multiplier_code: "1",
+      section_id: 2, section_name: "Almacén", concept_id: null, concept: "Almacenaje", provider_id: 33, provider: "ALMACÉN SAC", multiplier_code: "1",
       quantity: 1, unit_cost: 80, unit_sale: 100, minimum: 0, use_minimum: false, cost_total: 80, sale_total: 100, taxes: [],
     },
     {
-      service_id: 1, predefined_cost_id: null, concept: "Gasto sin proveedor", provider_id: null, provider: null, multiplier_code: "1",
+      section_id: 1, section_name: "Despacho", concept_id: null, concept: "Gasto sin proveedor", provider_id: null, provider: null, multiplier_code: "1",
       quantity: 1, unit_cost: 20, unit_sale: 0, minimum: 0, use_minimum: false, cost_total: 20, sale_total: 0, taxes: [],
     },
   ],
@@ -99,7 +99,7 @@ describe("the printed instructivo of the used option", () => {
       aprobadoflag: true,
       listServiciosInstructivo: [
         { name: "Despacho", status: "SI" },
-        { name: "Almacén", status: "NO" },
+        { name: "Almacén", status: "SI" },
       ],
     });
   });

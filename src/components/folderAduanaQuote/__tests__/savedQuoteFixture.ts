@@ -16,7 +16,7 @@ export const savedTax = (fields: Partial<SavedTax> & { code: string; component?:
 };
 
 const line = (fields: Partial<SavedLine>): SavedLine => ({
-  service_id: 1, predefined_cost_id: 100, concept: "Honorario", provider_id: null, provider: null,
+  section_id: 1, section_name: "Despacho", concept_id: 100, concept: "Honorario", provider_id: null, provider: null,
   multiplier_code: "1", quantity: 2, unit_cost: 10,
   unit_sale: 500, minimum: 0, use_minimum: false, cost_total: 20, sale_total: 1000, taxes: [],
   ...fields,
@@ -29,7 +29,7 @@ export const savedQuote = (fields: Partial<SavedQuote> = {}): SavedQuote => ({
   marketing_id: 1, marketing: "REFERIDO", client_id: 7, client: "CLIENTE SA", client_phone: "+52999",
   seller_id: null, seller: null, pricing_user_id: 9, pricing_user: "ANA PRICING",
   modality_id: 1, modality: "IMPORTACIÓN", modality_code: "I", shipment_id: 2, shipment: "MARÍTIMO / LCL", shipment_code: "LCL",
-  shipment_subtype_id: 5, shipment_subtype: "INDIVIDUAL", incoterm_id: 6, incoterm: "FOB", incoterm_description: "FREE ON BOARD",
+  shipment_subtype_id: 5, shipment_subtype: "INDIVIDUAL", aduana_subtype_id: 7, aduana_subtype: "IMPORTACIÓN MARÍTIMA", incoterm_id: 6, incoterm: "FOB", incoterm_description: "FREE ON BOARD",
   regime_id: 8, regime: "DEFINITIVO", port_origin_id: 10, port_origin: "CHINA-NINGBO", port_destination_id: 20,
   port_destination: "MEXICO-PROGRESO",
   packages: 3, weight_kg: 120.5, volume_m3: 1.5, dangerous_goods: null, goods_description: "Repuestos",
@@ -37,10 +37,6 @@ export const savedQuote = (fields: Partial<SavedQuote> = {}): SavedQuote => ({
   pricing_notes: null,
   containers: [],
   multipliers: [],
-  services: [
-    { service_id: 1, name: "Despacho", position: 1, included: true },
-    { service_id: 2, name: "Almacén", position: 2, included: false },
-  ],
   options: [
     { number: 1, valid_until: "2026-12-01", transit_days: 30, selected: false, lines: [line({})], goods_taxes: [] },
     {

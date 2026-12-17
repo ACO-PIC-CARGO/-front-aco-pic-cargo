@@ -14,7 +14,7 @@ const open = defineModel<boolean>({ required: true });
 const props = defineProps<{ line: QuoteLine | null }>();
 const emit = defineEmits<{ save: [line: QuoteLine] }>();
 
-const { setup } = storeToRefs(useAduanaQuoteStore());
+const { sections } = storeToRefs(useAduanaQuoteStore());
 const draft = ref<QuoteLineForm>(emptyLineForm());
 const provider = shallowRef<string | null>(null);
 const form = useTemplateRef("form");
@@ -33,6 +33,7 @@ watch(open, async (isOpen) => {
 
 async function submit() {
   if (!(await form.value?.validate())?.valid) return;
+  draft.value.section_id = sections.value.find((section) => section.name === draft.value.section_name)?.section_id ?? null;
   emit("save", lineFromForm(draft.value, props.line, provider.value));
   open.value = false;
 }
@@ -58,14 +59,14 @@ async function submit() {
               class="py-1"
             >
               <v-select
-                v-model="draft.service_id"
+                v-model="draft.section_name"
                 density="compact"
-                :items="setup.services"
+                :items="sections"
                 item-title="name"
-                item-value="id"
-                :value-comparator="(a, b) => String(a) === String(b)"
-                label="Servicio"
-                :rules="required('Elige el servicio.')"
+                item-value="name"
+                label="Sección"
+                no-data-text="Elige el subtipo de aduana en Datos principales para tener sus secciones."
+                :rules="required('Elige la sección.')"
               />
             </v-col>
             <v-col

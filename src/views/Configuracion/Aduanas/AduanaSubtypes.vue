@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { onMounted } from "vue";
-import AduanaCostsByIncoterm from "@/components/Configuracion/Aduanas/AduanaCostsByIncoterm.vue";
+import AduanaSubtypeCatalog from "@/components/Configuracion/Aduanas/AduanaSubtypeCatalog.vue";
 import { useAppStore } from "@/stores/app";
 
 const appStore = useAppStore();
 
 onMounted(() => {
-  appStore.mainTitle = "Costos predefinidos de aduana";
+  appStore.mainTitle = "Subtipos de aduana";
 });
 </script>
 
 <template>
   <v-container fluid>
-    <AduanaCostsByIncoterm />
+    <AduanaSubtypeCatalog />
   </v-container>
 </template>

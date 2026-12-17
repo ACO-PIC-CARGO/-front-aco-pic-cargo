@@ -427,10 +427,9 @@ async function registrarNuevoPago(datos: Record<string, unknown>) {
 const impuestosInstructivo = useImpuestosInstructivo();
 type AprobacionInstructivo = (typeof pricingStore.listIngresosInstructivoAprobar)[number];
 // Subtipo Grupal: el total de impuestos de aduana (el del resumen financiero) va como un concepto más en ingresos y en
-// costos, con el proveedor SUNAT de la empresa. La BD solo lo registra si la cotización es Grupal; con Aduanas unificada
-// los impuestos ya vienen en su bloque.
+// costos, con el proveedor SUNAT de la empresa. La BD solo lo registra si la cotización es Grupal.
 function listasAprobacion(aprobacion: AprobacionInstructivo) {
-  const total = pricingStore.aduanaBlock ? 0 : impuestosInstructivo.totalImpuestos(nro_propuesta.value);
+  const total = impuestosInstructivo.totalImpuestos(nro_propuesta.value);
   if (!(total > 0)) return { listCostosInstructivo: aprobacion.dataCostos, listVentasInstructivo: aprobacion.dataVentas };
   const concepto = { service: CONCEPTO_IMPUESTO_ADUANA, descripcion: CONCEPTO_IMPUESTO_ADUANA, valor: total, igv: 0, total, sistema: "IMPUESTO_ADUANA" };
   return {
@@ -513,12 +512,7 @@ async function imprimir() {
     });
 }
 async function reversar() {
-  const reversada = await reversarCotizacion(
-    route.params.id as string,
-    pricingStore.listInstructivo[0]?.expediente,
-    undefined,
-    pricingStore.quotePair?.aduana_code,
-  );
+  const reversada = await reversarCotizacion(route.params.id as string, pricingStore.listInstructivo[0]?.expediente);
   if (reversada) window.location.reload();
 }
 async function approveQuote(details: AprobacionCotizacion) {
@@ -548,23 +542,7 @@ async function guardarNota() {
 // Los masters del cliente se cargan en segundo plano al abrir "Aprobar" (el diálogo abre al instante);
 // solo se esperan cuando hay que elegir expediente.
 let mastersListos: Promise<unknown> = Promise.resolve();
-const PAIR_NOT_READ =
-  "No pudimos comprobar si esta cotización está unificada con una de Aduanas. Revisa tu conexión e inténtalo de nuevo.";
-/** A consolidated quote waits for its Aduanas quote; the server says what is missing. */
-async function consolidationStopsSend(): Promise<boolean> {
-  const pairRead = await pricingStore.loadQuotePair();
-  const stop = pairRead ? pricingStore.quotePair?.send_stop : PAIR_NOT_READ;
-  if (stop) await Swal.fire({ icon: "warning", title: "Advertencia", text: stop });
-  return Boolean(stop);
-}
-/** The lists to send follow the pair as it is now, not as it was when the send was opened. */
-async function sendListsAreCurrent(): Promise<boolean> {
-  if (await consolidationStopsSend()) return false;
-  await pricingStore.generaInstructivoparaguardata();
-  return true;
-}
 async function abrirSeleccionDeQuoteAAprobar() {
-  if (await consolidationStopsSend()) return;
   const opcionCostos = pricingStore.opcionCostos.filter(
     (v) => !!v.selected,
   );
@@ -637,7 +615,7 @@ function abrirSeleccionCorreo() {
 async function abrirModalAprobar() {
   dialogFiles.value = false;
   dialogSequenceInstructivo.value = false;
-  if (!(await sendListsAreCurrent())) return false;
+  await pricingStore.generaInstructivoparaguardata();
   await nextTick();
   const formulario = frmSeleccionQuote.value;
   if (!formulario) {
@@ -701,7 +679,6 @@ async function chooseExpediente() {
   const fecha = await askMasterAvailabilityDate();
   if (!fecha) return;
   fecha_validez.value = fecha;
-  if (!(await sendListsAreCurrent())) return;
   const opcion = pricingStore.listIngresosInstructivoAprobar.filter(
     (v) => v.nro_propuesta == nro_propuesta.value,
   )[0]!;
@@ -861,7 +838,7 @@ async function aprobar() {
 }
 async function continuarAprobarHouses() {
   dialogCorrelativos.value = false;
-  if (!(await sendListsAreCurrent())) return;
+  await pricingStore.generaInstructivoparaguardata();
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const sum = pricingStore.listIngresosInstructivoAprobar.filter(

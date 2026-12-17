@@ -454,6 +454,61 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
+    <v-alert
+      v-if="quote.aduanaPendiente"
+      type="info"
+      variant="tonal"
+      density="compact"
+      class="my-2"
+    >
+      Unificada con Aduanas {{ quote.aduanaCode }}, que aún no está lista: se muestran los costos de aduana de Pricing hasta que Aduanas la complete y marque una opción con «Usar».
+    </v-alert>
+
+    <section
+      v-if="aduanaBlock"
+      class="services-card"
+    >
+      <div class="section-heading">
+        <h2><v-icon icon="mdi-database" /> Aduana — cotización {{ quote.aduanaCode }}</h2>
+        <strong v-if="quote.tipo === 'TOTAL'">Total del servicio</strong>
+        <strong v-else-if="quote.tipo === 'DETALLE'">Monto</strong>
+      </div>
+      <template v-if="quote.tipo === 'TOTAL'">
+        <div
+          v-for="(section, sectionIndex) in aduanaBlock.sections"
+          :key="sectionIndex"
+          class="total-service-row"
+        >
+          <v-icon
+            icon="mdi-check"
+            class="service-check"
+          />
+          <div class="total-service-description">
+            <strong>{{ section.name }}</strong>
+            <span>{{ section.lines.map((line) => line.concept).join(", ") }}</span>
+          </div>
+          <strong class="service-amount">{{ formatCurrency(section.total) }}</strong>
+        </div>
+      </template>
+      <template v-else>
+        <div
+          v-for="(line, lineIndex) in aduanaLines"
+          :key="lineIndex"
+          class="detail-service-row"
+        >
+          <span>
+            {{ line.concept }}
+            <small v-if="quote.tipo === 'DETALLE'">({{ blockLineDetail(line, formatCurrency) }})</small>
+          </span>
+          <strong v-if="quote.tipo === 'DETALLE'">{{ formatCurrency(line.sale_total) }}</strong>
+        </div>
+      </template>
+      <div class="service-grand-total">
+        <strong>{{ aduanaHasTaxes ? "Total servicios de aduana" : "Total aduana" }}</strong>
+        <strong>{{ formatCurrency(aduanaHasTaxes ? aduanaBlock.sale : aduanaBlock.total) }}</strong>
+      </div>
+    </section>
+
     <section
       v-if="!aduanaBlock"
       class="tax-summary"
@@ -501,59 +556,7 @@ onBeforeUnmount(() => {
       <strong class="igv-amount">{{ formatCurrency(option.totalImpuestosIGV) }}</strong>
     </section>
 
-    <v-alert
-      v-if="quote.aduanaPendiente"
-      type="info"
-      variant="tonal"
-      density="compact"
-      class="my-2"
-    >
-      Unificada con Aduanas {{ quote.aduanaCode }}, que aún no está lista: se muestran los costos de aduana de Pricing hasta que Aduanas la complete y marque una opción con «Usar».
-    </v-alert>
-
     <template v-if="aduanaBlock">
-      <section class="services-card">
-        <div class="section-heading">
-          <h2><v-icon icon="mdi-database" /> Aduana — cotización {{ quote.aduanaCode }}</h2>
-          <strong v-if="quote.tipo === 'TOTAL'">Total del servicio</strong>
-          <strong v-else-if="quote.tipo === 'DETALLE'">Monto</strong>
-        </div>
-        <template v-if="quote.tipo === 'TOTAL'">
-          <div
-            v-for="(section, sectionIndex) in aduanaBlock.sections"
-            :key="sectionIndex"
-            class="total-service-row"
-          >
-            <v-icon
-              icon="mdi-check"
-              class="service-check"
-            />
-            <div class="total-service-description">
-              <strong>{{ section.name }}</strong>
-              <span>{{ section.lines.map((line) => line.concept).join(", ") }}</span>
-            </div>
-            <strong class="service-amount">{{ formatCurrency(section.total) }}</strong>
-          </div>
-        </template>
-        <template v-else>
-          <div
-            v-for="(line, lineIndex) in aduanaLines"
-            :key="lineIndex"
-            class="detail-service-row"
-          >
-            <span>
-              {{ line.concept }}
-              <small v-if="quote.tipo === 'DETALLE'">({{ blockLineDetail(line, formatCurrency) }})</small>
-            </span>
-            <strong v-if="quote.tipo === 'DETALLE'">{{ formatCurrency(line.sale_total) }}</strong>
-          </div>
-        </template>
-        <div class="service-grand-total">
-          <strong>{{ aduanaHasTaxes ? "Total servicios de aduana" : "Total aduana" }}</strong>
-          <strong>{{ formatCurrency(aduanaHasTaxes ? aduanaBlock.sale : aduanaBlock.total) }}</strong>
-        </div>
-      </section>
-
       <section
         v-if="aduanaBlock.concept_taxes"
         class="igv-bar"

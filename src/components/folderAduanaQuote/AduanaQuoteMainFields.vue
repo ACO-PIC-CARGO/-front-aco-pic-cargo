@@ -16,7 +16,7 @@ const emit = defineEmits<{ continue: [] }>();
 
 const store = useAduanaQuoteStore();
 const subtypeStore = useShipmentSubtypeStore();
-const { saved, readonly, editing, header, marketing, statuses, people, priorities, modalities, shipments, incoterms } = storeToRefs(store);
+const { saved, readonly, editing, header, setup, marketing, statuses, people, priorities, modalities, shipments, incoterms } = storeToRefs(store);
 const form = useTemplateRef("form");
 const pickingClient = shallowRef(false);
 const canCreateClient = usePermissions().can("aduanaQuoteNew", "NUEVO");
@@ -235,6 +235,22 @@ defineExpose({ validate });
                 :items="subtypes"
                 item-title="name"
                 item-value="id"
+              />
+            </v-col>
+            <v-col
+              cols="12"
+              class="my-0 py-0"
+            >
+              <v-autocomplete
+                v-model="header.aduana_subtype_id"
+                label="Subtipo de aduana"
+                variant="outlined"
+                density="compact"
+                :rules="required('Elige el subtipo de aduana.')"
+                :items="setup.subtypes"
+                item-title="name"
+                item-value="id"
+                no-data-text="No hay subtipos activos. Créalos en Ficheros › Aduanas › Subtipos."
               />
             </v-col>
             <v-col

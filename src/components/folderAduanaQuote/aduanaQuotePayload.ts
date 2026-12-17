@@ -1,12 +1,11 @@
 import type { TaxComponents, TaxResult } from "@/components/Configuracion/Aduanas/aduanaTaxCalculator";
-import type { Amount, NoteKind, QuoteCargo, QuoteHeader, QuoteLine, QuoteNotes, QuoteOption, QuoteService, QuoteTax } from "@/types/aduanaQuote";
+import type { Amount, NoteKind, QuoteCargo, QuoteHeader, QuoteLine, QuoteNotes, QuoteOption, QuoteTax } from "@/types/aduanaQuote";
 import { goodsComponents, lineTotals, taxResults, type LineContext } from "./aduanaQuoteLines";
 import { filled, toNumber } from "./aduanaQuoteQuantity";
 
 export interface QuoteState {
   header: QuoteHeader;
   cargo: QuoteCargo;
-  services: QuoteService[];
   options: QuoteOption[];
   notes: QuoteNotes;
   pricing_notes: string;
@@ -41,8 +40,9 @@ const taxesPayload = (taxes: QuoteTax[], components: TaxComponents) => {
 const linePayload = (line: QuoteLine, context: LineContext) => {
   const totals = lineTotals(line, context);
   return {
-    service_id: line.service_id,
-    predefined_cost_id: line.predefined_cost_id,
+    section_id: line.section_id,
+    section_name: line.section_name,
+    concept_id: line.concept_id,
     concept: line.concept.trim(),
     provider_id: line.provider_id,
     multiplier_code: line.multiplier_code,
@@ -71,6 +71,7 @@ export const quotePayload = (state: QuoteState, context: LineContext, { isComple
     modality_id: header.modality_id,
     shipment_id: header.shipment_id,
     shipment_subtype_id: header.shipment_subtype_id,
+    aduana_subtype_id: header.aduana_subtype_id,
     incoterm_id: header.incoterm_id,
     regime_id: header.regime_id,
     port_origin_id: header.port_origin_id,
@@ -92,7 +93,6 @@ export const quotePayload = (state: QuoteState, context: LineContext, { isComple
           .filter((container) => container.container_id !== null && toNumber(container.quantity) > 0)
           .map((container) => ({ container_id: container.container_id, quantity: toNumber(container.quantity) }))
       : [],
-    services: state.services.map((service) => ({ service_id: service.service_id, position: service.position, included: service.included })),
     options: state.options.map((option) => ({
       number: option.number,
       valid_until: option.valid_until,

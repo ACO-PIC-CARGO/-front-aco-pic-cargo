@@ -66,7 +66,7 @@ async function add() {
       type="warning"
       variant="tonal"
       class="mb-3"
-      text="Cambiaste servicios u opciones después de editar las notas. Revisa la vigencia y los servicios de estas listas, o usa Restablecer notas para generarlas de nuevo."
+      text="Cambiaste conceptos u opciones después de editar las notas. Revisa la vigencia, las secciones y los conceptos de estas listas, o usa Restablecer notas para generarlas de nuevo."
     />
     <div
       v-if="!readonly"

@@ -3,14 +3,14 @@ import type { BaseComponent, TaxComponents, TaxDefinition, TaxResult } from "@/c
 import type { AduanaTax, TaxEffect, TaxScope } from "@/types/aduanaCatalog";
 import type {
   Amount,
-  CostCandidate,
+  ConceptCandidate,
   Id,
   QuoteCargo,
   QuoteLine,
   QuoteLineForm,
   QuoteMultiplier,
   QuoteOption,
-  QuoteService,
+  QuoteSection,
   QuoteTax,
 } from "@/types/aduanaQuote";
 import { quantityFor, toNumber } from "./aduanaQuoteQuantity";
@@ -22,7 +22,7 @@ export interface LineContext {
 }
 
 export interface OptionSection {
-  service: QuoteService;
+  section: QuoteSection;
   lines: QuoteLine[];
   cost: number;
   sale: number;
@@ -98,69 +98,63 @@ const cloneTax = (tax: QuoteTax): QuoteTax => ({
 
 const cloneLine = (line: QuoteLine): QuoteLine => ({ ...line, key: newKey("l"), taxes: line.taxes.map(cloneTax) });
 
-/** A catalog cost as a quote line: cost and sale start at its price, as Pricing does; only the goods are taxed. */
-export const lineFromCandidate = (candidate: CostCandidate): QuoteLine => ({
+/** A concept as a quote line: cost and sale start at its cost; the provider is chosen in the quote. */
+export const lineFromConcept = (candidate: ConceptCandidate): QuoteLine => ({
   key: newKey("l"),
-  service_id: candidate.service_id,
-  predefined_cost_id: candidate.id,
+  section_id: candidate.section_id,
+  section_name: candidate.section,
+  concept_id: candidate.id,
   concept: candidate.concept,
-  provider_id: candidate.provider_id,
-  provider: candidate.provider,
+  provider_id: null,
+  provider: null,
   multiplier_code: candidate.multiplier_code,
-  unit_cost: candidate.price,
-  unit_sale: candidate.price,
+  unit_cost: candidate.cost,
+  unit_sale: candidate.cost,
   minimum: candidate.minimum,
   use_minimum: candidate.use_minimum,
   taxes: [],
 });
 
-const candidatesOf = (candidates: CostCandidate[], serviceId: Id) =>
-  candidates.filter((candidate) => sameId(candidate.service_id, serviceId));
+export const conceptChecked = (options: QuoteOption[], conceptId: Id) =>
+  options.some((option) => option.lines.some((line) => sameId(line.concept_id, conceptId)));
 
-const catalogLines = (candidates: CostCandidate[], services: QuoteService[]) =>
-  services
-    .filter((service) => service.included)
-    .flatMap((service) => candidatesOf(candidates, service.service_id).map(lineFromCandidate));
+/** Whether any option holds the concept with values other than the catalog's, so removing it loses work. */
+export const conceptEdited = (options: QuoteOption[], candidate: ConceptCandidate) =>
+  options.some((option) =>
+    option.lines.some(
+      (line) =>
+        sameId(line.concept_id, candidate.id) &&
+        (toNumber(line.unit_cost) !== toNumber(candidate.cost) ||
+          toNumber(line.unit_sale) !== toNumber(candidate.cost) ||
+          line.provider_id !== null ||
+          line.multiplier_code !== candidate.multiplier_code ||
+          line.use_minimum !== candidate.use_minimum ||
+          (line.use_minimum && toNumber(line.minimum) !== toNumber(candidate.minimum))),
+    ),
+  );
 
-export const serviceLineCount = (options: QuoteOption[], serviceId: Id) =>
-  options.reduce((total, option) => total + option.lines.filter((line) => sameId(line.service_id, serviceId)).length, 0);
-
-/**
- * The route's services, plus the ones off the route that still have costs or were added by hand. The route's services
- * start checked, as Pricing loads all their costs; the user's choice and a service with costs in the quote win.
- */
-export const servicesFromCandidates = (
-  candidates: CostCandidate[],
-  previous: QuoteService[],
-  options: QuoteOption[],
-): QuoteService[] => {
-  const found = new Map<string, QuoteService>();
-  for (const candidate of candidates) {
-    const key = String(candidate.service_id);
-    found.set(key, {
-      service_id: candidate.service_id,
-      name: candidate.service,
-      position: candidate.service_position,
-      included: true,
-    });
-  }
-  const fromRoute = [...found.values()].map((service) => {
-    const before = previous.find((item) => sameId(item.service_id, service.service_id));
-    const chosen = before?.by_user ? { ...service, included: before.included, by_user: true } : service;
-    return { ...chosen, included: chosen.included || serviceLineCount(options, service.service_id) > 0 };
+/** Unchecking removes the concept from every option; checking adds it only where it is missing, keeping edits. */
+export const toggleConcept = (options: QuoteOption[], candidate: ConceptCandidate, included: boolean): QuoteOption[] =>
+  options.map((option) => {
+    if (!included) return { ...option, lines: option.lines.filter((line) => !sameId(line.concept_id, candidate.id)) };
+    return conceptChecked([option], candidate.id) ? option : { ...option, lines: [...option.lines, lineFromConcept(candidate)] };
   });
-  const offRoute = previous.filter(
-    (service) =>
-      !found.has(String(service.service_id)) &&
-      ((service.added && service.included) || serviceLineCount(options, service.service_id) > 0),
-  );
-  return [...fromRoute, ...offRoute].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name));
-};
 
-export const servicesWithLines = (services: QuoteService[], options: QuoteOption[]): QuoteService[] =>
-  services.map((service) =>
-    service.by_user ? service : { ...service, included: serviceLineCount(options, service.service_id) > 0 },
-  );
+/** Another subtype replaces every line, typed by hand ones too: they belong to the old subtype's sections. */
+export const conceptLines = (options: QuoteOption[], candidates: ConceptCandidate[]): QuoteOption[] =>
+  options.map((option) => ({ ...option, lines: candidates.map(lineFromConcept) }));
+
+/** The subtype's sections in catalog order, plus any section only a saved or typed line still names. */
+export const sectionsOf = (candidates: ConceptCandidate[], options: QuoteOption[]): QuoteSection[] => {
+  const found = new Map<string, QuoteSection>();
+  for (const candidate of candidates) {
+    if (!found.has(candidate.section)) found.set(candidate.section, { section_id: candidate.section_id, name: candidate.section });
+  }
+  for (const line of options.flatMap((option) => option.lines)) {
+    if (!found.has(line.section_name)) found.set(line.section_name, { section_id: line.section_id, name: line.section_name });
+  }
+  return [...found.values()];
+};
 
 /** As in Pricing, only the first option starts marked as used; the comparison decides on the rest. */
 export const newOption = (number: number, today: string): QuoteOption => ({
@@ -172,14 +166,9 @@ export const newOption = (number: number, today: string): QuoteOption => ({
   goods_taxes: [],
 });
 
-export const firstOption = (
-  candidates: CostCandidate[],
-  services: QuoteService[],
-  goodsTaxes: AduanaTax[],
-  today: string,
-): QuoteOption => ({
+export const firstOption = (candidates: ConceptCandidate[], goodsTaxes: AduanaTax[], today: string): QuoteOption => ({
   ...newOption(1, today),
-  lines: catalogLines(candidates, services),
+  lines: candidates.map(lineFromConcept),
   goods_taxes: goodsTaxes.map(quoteTaxFrom),
 });
 
@@ -196,31 +185,6 @@ export const withoutOption = (options: QuoteOption[], number: number): QuoteOpti
     ? rest
     : rest.map((option, index) => (index === 0 ? { ...option, selected: true } : option));
 };
-
-export const toggleService = (
-  options: QuoteOption[],
-  serviceId: Id,
-  included: boolean,
-  candidates: CostCandidate[],
-): QuoteOption[] =>
-  options.map((option) => {
-    if (!included) return { ...option, lines: option.lines.filter((line) => !sameId(line.service_id, serviceId)) };
-    const present = new Set(option.lines.map((line) => String(line.predefined_cost_id)));
-    const added = candidatesOf(candidates, serviceId)
-      .filter((candidate) => !present.has(String(candidate.id)))
-      .map(lineFromCandidate);
-    return { ...option, lines: [...option.lines, ...added] };
-  });
-
-export const reloadCatalogLines = (
-  options: QuoteOption[],
-  candidates: CostCandidate[],
-  services: QuoteService[],
-): QuoteOption[] =>
-  options.map((option) => ({
-    ...option,
-    lines: [...option.lines.filter((line) => line.predefined_cost_id === null), ...catalogLines(candidates, services)],
-  }));
 
 export const reloadGoodsTaxes = (options: QuoteOption[], goodsTaxes: AduanaTax[]): QuoteOption[] =>
   options.map((option) => ({
@@ -239,25 +203,22 @@ export const lineTotals = (line: QuoteLine, context: LineContext) => {
   };
 };
 
-export const optionSections = (
-  option: QuoteOption,
-  services: QuoteService[],
-  candidates: CostCandidate[],
-  context: LineContext,
-): OptionSection[] => {
-  return services
-    .filter((service) => service.included)
-    .map((service) => {
-      const lines = option.lines.filter((line) => sameId(line.service_id, service.service_id));
+/** Every section with the option's lines and totals in it, so options compare column by column. */
+export const sectionTotals = (option: QuoteOption, sections: QuoteSection[], context: LineContext): OptionSection[] =>
+  sections.map((section) => {
+      const lines = option.lines.filter((line) => line.section_name === section.name);
       const totals = lines.map((line) => lineTotals(line, context));
       return {
-        service,
+        section,
         lines,
         cost: roundMoney(totals.reduce((total, line) => total + line.cost_total, 0)),
         sale: roundMoney(totals.reduce((total, line) => total + line.sale_total, 0)),
       };
     });
-};
+
+/** One panel per section that has lines in the option, in the sections' order. */
+export const optionSections = (option: QuoteOption, sections: QuoteSection[], context: LineContext): OptionSection[] =>
+  sectionTotals(option, sections, context).filter((group) => group.lines.length > 0);
 
 export const optionProviders = (option: QuoteOption) =>
   [...new Set(option.lines.map((line) => line.provider).filter(Boolean))].join(", ");
@@ -352,7 +313,8 @@ export const manualTax = (form: ManualTaxForm, scope: TaxScope, sequence: number
 };
 
 export const emptyLineForm = (): QuoteLineForm => ({
-  service_id: null,
+  section_id: null,
+  section_name: null,
   concept: "",
   provider_id: null,
   multiplier_code: null,
@@ -363,7 +325,8 @@ export const emptyLineForm = (): QuoteLineForm => ({
 });
 
 export const lineFormFrom = (line: QuoteLine): QuoteLineForm => ({
-  service_id: line.service_id,
+  section_id: line.section_id,
+  section_name: line.section_name,
   concept: line.concept,
   provider_id: line.provider_id,
   multiplier_code: line.multiplier_code,
@@ -376,8 +339,9 @@ export const lineFormFrom = (line: QuoteLine): QuoteLineForm => ({
 /** The line saved from its dialog; a line saved before taxes on concepts were dropped loses them here. */
 export const lineFromForm = (form: QuoteLineForm, previous: QuoteLine | null, provider: string | null): QuoteLine => ({
   key: previous?.key ?? newKey("l"),
-  service_id: form.service_id as Id,
-  predefined_cost_id: previous?.predefined_cost_id ?? null,
+  section_id: form.section_id,
+  section_name: form.section_name ?? "",
+  concept_id: previous?.concept_id ?? null,
   concept: form.concept.trim(),
   provider_id: form.provider_id,
   provider,

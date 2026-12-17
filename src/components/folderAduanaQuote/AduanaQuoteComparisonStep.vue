@@ -5,18 +5,18 @@ import Swal from "sweetalert2";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import type { QuoteOption } from "@/types/aduanaQuote";
 import { currencyFormat } from "@/utils/cotizacion";
-import { optionProviders, optionSections, optionTotals } from "./aduanaQuoteLines";
+import { optionProviders, optionTotals, sectionTotals } from "./aduanaQuoteLines";
 import { filled } from "./aduanaQuoteQuantity";
 
 const emit = defineEmits<{ back: []; sell: [] }>();
 
 const store = useAduanaQuoteStore();
-const { readonly, options, usedOptions, services, candidates, context } = storeToRefs(store);
+const { readonly, options, usedOptions, sections: quoteSections, context } = storeToRefs(store);
 const rows = computed(() =>
   options.value.map((option) => ({
     option,
     providers: optionProviders(option),
-    sections: optionSections(option, services.value, candidates.value, context.value),
+    sections: sectionTotals(option, quoteSections.value, context.value),
     cost: optionTotals(option, context.value).cost,
   })),
 );
@@ -88,10 +88,10 @@ async function sell() {
           </th>
           <th
             v-for="section in rows[0]?.sections"
-            :key="String(section.service.service_id)"
+            :key="section.section.name"
             class="text-center"
           >
-            {{ section.service.name }}
+            {{ section.section.name }}
           </th>
           <th class="text-center">
             TOTAL
@@ -126,7 +126,7 @@ async function sell() {
           <td>{{ providers || "—" }}</td>
           <td
             v-for="section in sections"
-            :key="String(section.service.service_id)"
+            :key="section.section.name"
             class="text-center"
           >
             {{ currencyFormat(section.cost) }}

@@ -1,7 +1,6 @@
 import { usePricingStore } from "@/stores/pricing";
 import { useCotizacionCalculos } from "@/composables/useCotizacionCalculos";
 import { calcularImpuestos } from "@/utils/cotizacion";
-import { blockTaxRows } from "@/components/quoteConsolidation/quoteConsolidationBlock";
 
 export interface FilaImpuestoInstructivo {
   codigo: string;
@@ -26,12 +25,9 @@ export function useImpuestosInstructivo() {
   const { calcularTotalFleteVentaPorOpcion } = useCotizacionCalculos();
 
   const conImpuestos = () =>
-    pricingStore.aduanaBlock
-      ? blockTaxRows(pricingStore.aduanaBlock).length > 0
-      : pricingStore.listServices.some((servicio) => String(servicio.code_service) === "15" && (servicio.status === true || servicio.status === 1));
+    pricingStore.listServices.some((servicio) => String(servicio.code_service) === "15" && (servicio.status === true || servicio.status === 1));
 
   function filasImpuestos(nroPropuesta: number | string | undefined): FilaImpuestoInstructivo[] {
-    if (pricingStore.aduanaBlock) return blockTaxRows(pricingStore.aduanaBlock);
     const opcion = pricingStore.opcionCostos.find((item) => String(item.nro_propuesta) === String(nroPropuesta));
     if (!conImpuestos() || !opcion) return [];
     const totalFlete = calcularTotalFleteVentaPorOpcion({ listCostos: opcion.listCostos });

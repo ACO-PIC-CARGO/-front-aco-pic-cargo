@@ -5,7 +5,7 @@ import Swal from "sweetalert2";
 import moment from "moment";
 import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { usePermissions } from "@/composables/usePermissions";
-import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
+import { type RouteChange, useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import { useAppStore } from "@/stores/app";
 import { askAdminCredentials } from "@/utils/adminCredentials";
 import { returnToQuoteList } from "@/utils/quoteScreen";
@@ -13,7 +13,7 @@ import { hasFailed, notifySuccess, rowsOf } from "@/utils/request";
 import QuoteSaveChoiceDialog from "@/components/folderPricing/PricingRequest/QuoteSaveChoiceDialog.vue";
 import QuoteConsolidationChip from "@/components/quoteConsolidation/QuoteConsolidationChip.vue";
 import QuoteConsolidationControl from "@/components/quoteConsolidation/QuoteConsolidationControl.vue";
-import { getQuotePair, type QuotePair } from "@/components/quoteConsolidation/quoteConsolidationApi";
+import type { QuotePair } from "@/components/quoteConsolidation/quoteConsolidationApi";
 import AduanaPricingRequestButton from "./AduanaPricingRequestButton.vue";
 import AduanaQuoteActionDialog from "./AduanaQuoteActionDialog.vue";
 import AduanaQuoteComparisonStep from "./AduanaQuoteComparisonStep.vue";
@@ -74,15 +74,23 @@ watchEffect(() => {
 
 const warn = (text: string) => Swal.fire({ icon: "warning", text });
 
-async function confirmReload() {
-  const { isConfirmed } = await Swal.fire({
-    icon: "question",
-    titleText: "Cambiaste la ruta",
-    text: "¿Recargamos los costos y los impuestos del catálogo en todas las opciones? Se conserva lo que agregaste a mano; lo que editaste en los del catálogo se pierde.",
-    showCancelButton: true,
-    confirmButtonText: "Recargar costos",
-    cancelButtonText: "Mantener los costos actuales",
-  });
+async function confirmReload(change: RouteChange) {
+  const subtype = store.setup.subtypes.find((item) => String(item.id) === String(store.header.aduana_subtype_id));
+  const question =
+    change === "subtype"
+      ? {
+          titleText: "Cambiaste el subtipo",
+          text: `Cambiar el subtipo reemplaza los costos de la cotización por los conceptos de «${subtype?.name ?? "el subtipo elegido"}», en todas las opciones. Lo que editaste o agregaste a mano se pierde. ¿Continuar?`,
+          confirmButtonText: "Reemplazar costos",
+          cancelButtonText: "Mantener el subtipo anterior",
+        }
+      : {
+          titleText: "Cambiaste el sentido",
+          text: "¿Recargamos los impuestos de la mercancía del nuevo sentido en todas las opciones? Lo que editaste en ellos se pierde.",
+          confirmButtonText: "Recargar impuestos",
+          cancelButtonText: "Mantener los impuestos actuales",
+        };
+  const { isConfirmed } = await Swal.fire({ icon: "question", showCancelButton: true, ...question });
   return isConfirmed;
 }
 
@@ -94,7 +102,7 @@ async function syncRoute() {
 
 watch(() => store.routeKey, useDebouncedSearch(syncRoute, ROUTE_DEBOUNCE_MS));
 
-// Untouched notes are rebuilt each time the step opens, so they follow later changes to options and services.
+// Untouched notes are rebuilt each time the step opens, so they follow later changes to options and concepts.
 watch(step, (current) => {
   if (current !== STEP.notes) return;
   notesOpened.value = true;
@@ -175,13 +183,6 @@ async function authorizeApprovedEdit() {
   store.approvedEditAdmin = admin;
 }
 
-async function openApprovedForEdit(quoteId: string) {
-  const sentPair = rowsOf(await getQuotePair("aduana", quoteId)).find((pair) => pair.sent);
-  if (!sentPair) return authorizeApprovedEdit();
-  await warn(`Esta cotización ya se envió unificada con la de Pricing ${sentPair.pricing_code}. Revérsala desde Pricing para editarla.`);
-  await router.push({ name: "aduanaQuoteView", params: { quoteId } });
-}
-
 async function openSaved(quoteId: string) {
   appStore.spiner = true;
   const failure = await store.openSaved(quoteId, { readonly: isReadonly });
@@ -190,7 +191,7 @@ async function openSaved(quoteId: string) {
     await returnToQuoteList(failure, "aduanaQuoteList");
     return;
   }
-  if (!isReadonly && store.saved?.approved_at) await openApprovedForEdit(quoteId);
+  if (!isReadonly && store.saved?.approved_at) await authorizeApprovedEdit();
   else if (route.query.step === String(STEP.instructivo) && instructivoShown.value) step.value = STEP.instructivo;
 }
 
@@ -330,10 +331,7 @@ onMounted(async () => {
             v-if="instructivoShown"
             :value="STEP.instructivo"
           >
-            <AduanaQuoteInstructivoStep
-              v-if="step === STEP.instructivo"
-              :consolidated-with="quotePair?.pricing_code ?? null"
-            />
+            <AduanaQuoteInstructivoStep v-if="step === STEP.instructivo" />
           </v-stepper-window-item>
           <!-- Eager: the notes and instructivo steps need the pair before this step is opened. -->
           <v-stepper-window-item

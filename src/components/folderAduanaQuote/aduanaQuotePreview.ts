@@ -1,4 +1,4 @@
-import type { Amount, Id, QuoteCargo, QuoteHeader, QuoteNotes, QuoteOption, QuoteService } from "@/types/aduanaQuote";
+import type { Amount, Id, QuoteCargo, QuoteHeader, QuoteNotes, QuoteOption, QuoteSection } from "@/types/aduanaQuote";
 import { isPercentCharge } from "./aduanaQuoteCharge";
 import { incotermTitle } from "./aduanaQuoteFormat";
 import { goodsComponents, lineTotals, optionSections, optionTotals, taxResults, type LineContext } from "./aduanaQuoteLines";
@@ -18,7 +18,7 @@ export interface PreviewCompany {
 export interface PreviewSource {
   header: QuoteHeader;
   cargo: QuoteCargo;
-  services: QuoteService[];
+  sections: QuoteSection[];
   options: QuoteOption[];
   notes: QuoteNotes;
   context: LineContext;
@@ -55,6 +55,37 @@ export interface PreviewOption {
 
 export type QuotePreview = ReturnType<typeof quotePreview>;
 
+/** Pricing's three ways of showing the services to the client, chosen each time the preview opens. */
+export const REPORT_TYPES = [
+  { value: "DETALLE", label: "Costo detallado por cada item", color: "red-darken-3" },
+  { value: "TOTAL", label: "Totales por servicios", color: "indigo-darken-3" },
+  { value: "AGRUPADO", label: "Reporte total general sin desglose", color: "orange-darken-3" },
+] as const;
+export type ReportType = (typeof REPORT_TYPES)[number]["value"];
+
+/** A section with its concepts named (TOTAL) or a single concept; only DETALLE prices each concept. */
+export interface ServiceRow {
+  name: string;
+  concepts: string | null;
+  detail: PreviewLine | null;
+  amount: number | null;
+}
+
+export function serviceRows(option: PreviewOption, type: ReportType): ServiceRow[] {
+  if (type === "TOTAL") {
+    return option.sections.map(({ name, total, lines }) => ({
+      name,
+      concepts: lines.map((line) => line.concept).join(", "),
+      detail: null,
+      amount: total,
+    }));
+  }
+  const priced = type === "DETALLE";
+  return option.sections
+    .flatMap((section) => section.lines)
+    .map((line) => ({ name: line.concept, concepts: null, detail: priced ? line : null, amount: priced ? line.saleTotal : null }));
+}
+
 const sameId = (a: unknown, b: Id | null) => b !== null && a !== undefined && a !== null && String(a) === String(b);
 const find = <Row extends object>(rows: Row[], key: keyof Row, id: Id | null) => rows.find((row) => sameId(row[key], id));
 const withoutBlanks = (texts: string[]) => texts.map((text) => text.trim()).filter(Boolean);
@@ -65,10 +96,8 @@ const previewOption = (option: QuoteOption, source: PreviewSource): PreviewOptio
     number: option.number,
     validUntil: option.valid_until,
     transitDays: option.transit_days,
-    sections: optionSections(option, source.services, [], source.context)
-      .filter((section) => section.lines.length)
-      .map((section) => ({
-        name: section.service.name,
+    sections: optionSections(option, source.sections, source.context).map((section) => ({
+        name: section.section.name,
         total: section.sale,
         lines: section.lines.map((line) => {
           const { quantity, sale_total } = lineTotals(line, source.context);

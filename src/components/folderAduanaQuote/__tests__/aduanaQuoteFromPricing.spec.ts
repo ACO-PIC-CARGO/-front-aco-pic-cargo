@@ -8,7 +8,7 @@ import {
   type PricingSeed,
 } from "@/components/folderAduanaQuote/aduanaQuoteFromPricing";
 import type { AduanaTax } from "@/types/aduanaCatalog";
-import type { AduanaQuoteSetup, CostCandidate } from "@/types/aduanaQuote";
+import type { AduanaQuoteSetup } from "@/types/aduanaQuote";
 
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
 
@@ -31,13 +31,8 @@ const AD_VALOREM: AduanaTax = {
   base: [{ component: "FOB", ref_tax_id: null }, { component: "FREIGHT", ref_tax_id: null }, { component: "INSURANCE", ref_tax_id: null }],
   in_use: false, active: true, created_at: null, updated_at: null,
 };
-const candidate = (fields: Partial<CostCandidate> = {}): CostCandidate => ({
-  id: "100", service_id: "1", service: "Despacho", service_position: 1, concept: "Honorario", provider_id: null,
-  provider: null, multiplier_code: "2", price: "50", minimum: "0", use_minimum: false,
-  ...fields,
-});
 const setup: AduanaQuoteSetup = {
-  services: [{ id: "1", name: "Despacho", position: 1 }],
+  subtypes: [{ id: "1", name: "Importación marítima" }],
   regimes: [{ id: "8", name: "Temporal", is_default: false }, { id: "9", name: "Definitivo", is_default: true }],
   taxes: [AD_VALOREM],
   notes: [{ id: "1", kind: "MAIN", text: "Precios en USD", position: 1, active: true }],
@@ -52,7 +47,7 @@ const seed = (fields: Partial<PricingSeed> = {}): PricingSeed => ({
   ...fields,
 });
 const built = (fields: Partial<Parameters<typeof payloadFromPricingSeed>[0]> = {}) =>
-  payloadFromPricingSeed({ seed: seed(), freight: 160, setup, candidates: [candidate()], statuses, today: TODAY, ...fields });
+  payloadFromPricingSeed({ seed: seed(), freight: 160, setup, statuses, today: TODAY, ...fields });
 
 describe("wantsAduanaQuote", () => {
   test.each([true, 1, "1"])("a quote with ADUANA EN DESTINO checked (%s) gets an Aduanas quote", (status) => {
@@ -79,14 +74,12 @@ describe("payloadFromPricingSeed", () => {
     });
   });
 
-  test("the route's catalog costs become the lines of option 1, charged on the Pricing cargo", () => {
-    const [option] = built().options;
+  test("Pricing does not know the Aduanas subtype, so the quote comes without subtype and without lines", () => {
+    const payload = built();
 
-    expect(option).toMatchObject({ number: 1, selected: true, valid_until: "2026-12-14" });
-    expect(option!.lines).toMatchObject([
-      { service_id: "1", predefined_cost_id: "100", concept: "Honorario", quantity: 2.25, unit_cost: 50, unit_sale: 50, sale_total: 112.5 },
-    ]);
-    expect(built().services).toEqual([{ service_id: "1", position: 1, included: true }]);
+    expect(payload).toMatchObject({ aduana_subtype_id: null });
+    expect(payload.options).toMatchObject([{ number: 1, selected: true, valid_until: "2026-12-14", lines: [] }]);
+    expect(payload).not.toHaveProperty("services");
   });
 
   test("goods taxes are calculated on the Pricing value and its option 1 freight", () => {
@@ -98,20 +91,15 @@ describe("payloadFromPricingSeed", () => {
     expect(built({ freight: 0 }).freight).toBeNull();
   });
 
-  test("a container quote sends its containers and charges per container", () => {
-    const payload = built({
-      seed: seed({ shipment_id: 3, containers: [{ container_id: 4, quantity: 2 }] }),
-      candidates: [candidate({ multiplier_code: "9" })],
-    });
+  test("a container quote sends its containers", () => {
+    const payload = built({ seed: seed({ shipment_id: 3, containers: [{ container_id: 4, quantity: 2 }] }) });
 
     expect(payload.containers).toEqual([{ container_id: 4, quantity: 2 }]);
-    expect(payload.options[0]!.lines[0]).toMatchObject({ quantity: 2, sale_total: 100 });
   });
 
   test("starts with the notes a quote created by hand starts with", () => {
     expect(built().notes).toEqual([
       { kind: "MAIN", text: "Precios en USD" },
-      { kind: "INCLUDES", text: "Despacho" },
       { kind: "INCLUDES", text: "Opción 1: válida hasta el 14/12/2026, tiempo de tránsito 35 días." },
     ]);
   });
@@ -131,7 +119,6 @@ describe("createAduanaQuoteFromPricing", () => {
       if (url.endsWith("aduana_quote_pricing_seed/55")) return answered([seed()]);
       if (url.endsWith("aduana_quote_setup")) return answered([setup]);
       if (url.endsWith("getQuoteStatus")) return answered(statuses);
-      if (url.endsWith("aduana_quote_costs")) return answered([candidate()]);
       return answered([], { mensaje: CREATED, tipomensaje: "TMSGSUC" });
     });
 
@@ -140,31 +127,14 @@ describe("createAduanaQuoteFromPricing", () => {
     aduanaFromPricingResult.value = null;
   });
 
-  test("posts the quote built from the seed and the route's costs, and reports the server's message", async () => {
+  test("posts the quote built from the seed, without asking for costs, and reports the server's message", async () => {
     serve();
 
     expect(await createAduanaQuoteFromPricing(55, 160)).toBe("created");
 
-    expect(callTo("aduana_quote_costs")!.params).toMatchObject({ modality_id: 1, shipment_id: 2, incoterm_id: 6 });
+    expect(calls().some((call) => call.url.includes("costs") || call.url.includes("subtype_concepts"))).toBe(false);
     expect(callTo("aduana_quote_from_pricing/55")).toMatchObject({ method: "post", data: { client_id: 7, freight: 160, status_id: 21 } });
     expect(aduanaFromPricingResult.value).toEqual({ message: CREATED, failed: false });
-  });
-
-  test("asks for the costs of the quote's containers", async () => {
-    serve({ "aduana_quote_pricing_seed/55": answered([seed({ containers: [{ container_id: 4, quantity: 2 }, { container_id: 1, quantity: 1 }] })]) });
-
-    await createAduanaQuoteFromPricing(55, 160);
-
-    expect(callTo("aduana_quote_costs")!.params).toMatchObject({ container_ids: "1,4" });
-  });
-
-  test("a Pricing quote without incoterm is created without costs, as its route is not known yet", async () => {
-    serve({ "aduana_quote_pricing_seed/55": answered([seed({ incoterm_id: null })]) });
-
-    expect(await createAduanaQuoteFromPricing(55, 160)).toBe("created");
-
-    expect(callTo("aduana_quote_costs")).toBeUndefined();
-    expect(callTo("aduana_quote_from_pricing/55")!.data!.options).toMatchObject([{ lines: [] }]);
   });
 
   test("does nothing when the server has nothing to create", async () => {
@@ -183,7 +153,7 @@ describe("createAduanaQuoteFromPricing", () => {
     expect(aduanaFromPricingResult.value).toBeNull();
   });
 
-  test.each(["aduana_quote_pricing_seed/55", "aduana_quote_setup", "getQuoteStatus", "aduana_quote_costs", "aduana_quote_from_pricing/55"])(
+  test.each(["aduana_quote_pricing_seed/55", "aduana_quote_setup", "getQuoteStatus", "aduana_quote_from_pricing/55"])(
     "tells the Pricing user to save again when %s fails, without the raw error",
     async (path) => {
       serve({ [path]: refused("TMSGADV") });

@@ -61,7 +61,7 @@ export function instructivoPrintPayload(quote: SavedQuote, data: AduanaInstructi
     volumen: quote.volume_m3,
     containers: quote.containers.map((container) => ({ cantidad: container.quantity, name: container.name, description: container.name })),
     notas: [],
-    listServiciosInstructivo: quote.services.map((service) => ({ name: service.name, status: service.included ? "SI" : "NO" })),
+    listServiciosInstructivo: [...new Set(option.lines.map((line) => line.section_name))].map((name) => ({ name, status: "SI" })),
     listCostosInstructivo: [
       ...costs.map((line) => ({ proveedor: line.provider ?? "", service: line.concept, total: currencyFormat(line.cost_total) })),
       { proveedor: "TOTAL", service: "", total: currencyFormat(totalCosts) },

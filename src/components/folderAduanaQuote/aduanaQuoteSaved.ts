@@ -1,16 +1,14 @@
 import type {
-  CostCandidate,
   NoteKind,
   QuoteLine,
   QuoteOption,
-  QuoteService,
   QuoteTax,
   SavedLine,
   SavedOption,
   SavedQuote,
   SavedTax,
 } from "@/types/aduanaQuote";
-import { newKey, servicesFromCandidates } from "./aduanaQuoteLines";
+import { newKey } from "./aduanaQuoteLines";
 import type { QuoteState } from "./aduanaQuotePayload";
 
 /** A manual tax's id only tells it apart on screen, so it takes a new one that no other manual tax can have. */
@@ -53,6 +51,7 @@ export const stateFromSaved = (quote: SavedQuote): QuoteState => {
       modality_id: quote.modality_id,
       shipment_id: quote.shipment_id,
       shipment_subtype_id: quote.shipment_subtype_id,
+      aduana_subtype_id: quote.aduana_subtype_id,
       incoterm_id: quote.incoterm_id,
       regime_id: quote.regime_id,
       port_origin_id: quote.port_origin_id,
@@ -72,7 +71,6 @@ export const stateFromSaved = (quote: SavedQuote): QuoteState => {
       freight: quote.freight,
       insurance: quote.insurance,
     },
-    services: quote.services,
     options: quote.options.map(optionFromSaved),
     notes: { MAIN: notesOf("MAIN"), INCLUDES: notesOf("INCLUDES"), EXCLUDES: notesOf("EXCLUDES") },
     pricing_notes: quote.pricing_notes ?? "",
@@ -89,22 +87,3 @@ export const withLiveAmounts = (options: QuoteOption[]): QuoteOption[] =>
     lines: option.lines.map((line) => ({ ...line, saved: undefined, taxes: [] })),
     goods_taxes: option.goods_taxes.map(liveTax),
   }));
-
-/**
- * The services of a quote being edited: the saved ones keep their choice, and the ones its route offers since then
- * start unchecked when the quote already has costs, because none of them is theirs.
- */
-export const servicesOnRoute = (saved: QuoteService[], candidates: CostCandidate[], options: QuoteOption[]): QuoteService[] => {
-  const isSaved = (service: QuoteService) => saved.some((item) => String(item.service_id) === String(service.service_id));
-  const chosen = saved.map((service) => {
-    const offered = candidates.filter((candidate) => String(candidate.service_id) === String(service.service_id));
-    return {
-      ...service,
-      by_user: service.included !== offered.length > 0,
-      added: offered.length === 0,
-    };
-  });
-  return servicesFromCandidates(candidates, chosen, options).map((service) =>
-    options.length && !isSaved(service) ? { ...service, included: false } : service,
-  );
-};
