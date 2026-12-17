@@ -10,6 +10,7 @@ import type { ComentarioEstadoHouse, TipoContenedor } from "@/types/catalogos";
 import type { HouseListado, Numerico } from "@/types/cotizacion";
 import type {
   BitacoraLinealHouse,
+  ComentarioHouseFila,
   FacturaFiscal,
   FiltroHouseConsulta,
   HouseDetalle,
@@ -114,6 +115,13 @@ export const useHousesStore = defineStore("houses", () => {
       .catch(function (error) {
         console.error(error);
       });
+  }
+  // Comentarios del house (pantalla del house, debajo de Datos de Aduana); el máster también los lista
+  function listarComentariosHouse(idHouse: number): Promise<ApiResponse<ComentarioHouseFila[]>> {
+    return request<ComentarioHouseFila>({ method: "get", url: "listar_comentarios_house", params: { id_house: idHouse } });
+  }
+  function guardarComentarioHouse(data: { id_house: number; id_entities: number | null; fecha: string; comentario: string }): Promise<ApiResponse> {
+    return request({ method: "post", url: "insertComentarioHouse", data });
   }
   async function insertComentarioHouse(dataObj: Record<string, unknown> = {}): Promise<void> {
     const config = {
@@ -431,6 +439,8 @@ export const useHousesStore = defineStore("houses", () => {
     listarHouse,
     getCargarHouse,
     insertComentarioHouse,
+    listarComentariosHouse,
+    guardarComentarioHouse,
     deleteHouse,
     sendArrivalNotice,
     previewArrivalNotice,

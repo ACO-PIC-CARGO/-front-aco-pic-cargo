@@ -2115,7 +2115,8 @@ export const usePricingStore = defineStore("pricing", () => {
               listMultiplicador.value.some((v) => v.id == element.id_multiplicador)
                 ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                 : 0
             ) {
               totalFlete += operacionFinal;
@@ -2127,14 +2128,15 @@ export const usePricingStore = defineStore("pricing", () => {
                   ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                   : "",
                 listMultiplicador.value.some(
-                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                 )
                   ? listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                     )
                     ? element.cif
                     : element.seguro
-                  : 0
+                  : 0,
+                element.minimo as number
               );
             }
           }
@@ -2147,7 +2149,8 @@ export const usePricingStore = defineStore("pricing", () => {
               listMultiplicador.value.some((v) => v.id == element.id_multiplicador)
                 ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                 : 0
             ) {
               totalOrigen += operacionFinal;
@@ -2159,14 +2162,15 @@ export const usePricingStore = defineStore("pricing", () => {
                   ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                   : "",
                 listMultiplicador.value.some(
-                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                 )
                   ? listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                     )
                     ? element.cif
                     : element.seguro
-                  : 0
+                  : 0,
+                element.minimo as number
               );
             }
           }
@@ -2178,7 +2182,8 @@ export const usePricingStore = defineStore("pricing", () => {
             if (
               listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
               listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
             ) {
               totalLocales += operacionFinal;
             } else {
@@ -2189,14 +2194,15 @@ export const usePricingStore = defineStore("pricing", () => {
                   ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                   : "",
                 listMultiplicador.value.some(
-                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                 )
                   ? listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                     )
                     ? element.cif
                     : element.seguro
-                  : 0
+                  : 0,
+                element.minimo as number
               );
             }
           }
@@ -2208,7 +2214,8 @@ export const usePricingStore = defineStore("pricing", () => {
             if (
               listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
               listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
             ) {
               totalAduanas += operacionFinal;
             } else {
@@ -2219,14 +2226,15 @@ export const usePricingStore = defineStore("pricing", () => {
                   ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                   : "",
                 listMultiplicador.value.some(
-                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                 )
                   ? listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                     )
                     ? element.cif
                     : element.seguro
-                  : 0
+                  : 0,
+                element.minimo as number
               );
             }
           }
@@ -2239,7 +2247,8 @@ export const usePricingStore = defineStore("pricing", () => {
             if (
               listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
               listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
             ) {
               totalAlmacenes += operacionFinal;
             } else {
@@ -2250,14 +2259,15 @@ export const usePricingStore = defineStore("pricing", () => {
                   ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                   : "",
                 listMultiplicador.value.some(
-                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                 )
                   ? listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                     )
                     ? element.cif
                     : element.seguro
-                  : 0
+                  : 0,
+                element.minimo as number
               );
             }
           }
@@ -2269,7 +2279,8 @@ export const usePricingStore = defineStore("pricing", () => {
             if (
               listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
               listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
             ) {
               totalGastosTercero += operacionFinal;
             } else {
@@ -2280,14 +2291,15 @@ export const usePricingStore = defineStore("pricing", () => {
                   ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                   : "",
                 listMultiplicador.value.some(
-                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                 )
                   ? listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                     )
                     ? element.cif
                     : element.seguro
-                  : 0
+                  : 0,
+                element.minimo as number
               );
             }
           }
@@ -2415,7 +2427,8 @@ export const usePricingStore = defineStore("pricing", () => {
               listMultiplicador.value.some((v) => v.id == element.id_multiplicador)
                 ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                 : false
             ) {
               datosFlete.push({
@@ -2434,14 +2447,15 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
-                      : 0
+                      : 0,
+                    element.minimo as number
                   )
                 ),
               });
@@ -2452,14 +2466,15 @@ export const usePricingStore = defineStore("pricing", () => {
                   ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                   : "",
                 listMultiplicador.value.some(
-                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                 )
                   ? listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                     )
                     ? element.cif
                     : element.seguro
-                  : 0
+                  : 0,
+                element.minimo as number
               );
             }
           }
@@ -2468,7 +2483,8 @@ export const usePricingStore = defineStore("pricing", () => {
               listMultiplicador.value.some((v) => v.id == element.id_multiplicador)
                 ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                 : false
             ) {
               datosOrigen.push({
@@ -2487,14 +2503,15 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
-                      : 0
+                      : 0,
+                    element.minimo as number
                   )
                 ),
               });
@@ -2505,14 +2522,15 @@ export const usePricingStore = defineStore("pricing", () => {
                   ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                   : "",
                 listMultiplicador.value.some(
-                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                 )
                   ? listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                     )
                     ? element.cif
                     : element.seguro
-                  : 0
+                  : 0,
+                element.minimo as number
               );
             }
           }
@@ -2522,7 +2540,8 @@ export const usePricingStore = defineStore("pricing", () => {
               listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
                 ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                 : false
             ) {
               datosLocales.push({
@@ -2541,14 +2560,15 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
-                      : 0
+                      : 0,
+                    element.minimo as number
                   )
                 ),
               });
@@ -2559,14 +2579,15 @@ export const usePricingStore = defineStore("pricing", () => {
                   ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                   : "",
                 listMultiplicador.value.some(
-                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                 )
                   ? listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                     )
                     ? element.cif
                     : element.seguro
-                  : 0
+                  : 0,
+                element.minimo as number
               );
             }
           }
@@ -2576,7 +2597,8 @@ export const usePricingStore = defineStore("pricing", () => {
               listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
                 ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                 : false
             ) {
               datosAduanas.push({
@@ -2595,14 +2617,15 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
-                      : 0
+                      : 0,
+                    element.minimo as number
                   )
                 ),
               });
@@ -2613,14 +2636,15 @@ export const usePricingStore = defineStore("pricing", () => {
                   ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                   : "",
                 listMultiplicador.value.some(
-                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                 )
                   ? listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                     )
                     ? element.cif
                     : element.seguro
-                  : 0
+                  : 0,
+                element.minimo as number
               );
             }
           }
@@ -2629,7 +2653,8 @@ export const usePricingStore = defineStore("pricing", () => {
             if (
               listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
               listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
             ) {
               datosAlmacenes.push({
                 name: element.nameservice,
@@ -2647,14 +2672,15 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
-                      : 0
+                      : 0,
+                    element.minimo as number
                   )
                 ),
               });
@@ -2665,14 +2691,15 @@ export const usePricingStore = defineStore("pricing", () => {
                   ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                   : "",
                 listMultiplicador.value.some(
-                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                 )
                   ? listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                     )
                     ? element.cif
                     : element.seguro
-                  : 0
+                  : 0,
+                element.minimo as number
               );
             }
           }
@@ -2680,7 +2707,8 @@ export const usePricingStore = defineStore("pricing", () => {
             if (
               listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
               listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
             ) {
               datosGastosTerceros.push({
                 name: element.nameservice,
@@ -2698,14 +2726,15 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
-                      : 0
+                      : 0,
+                    element.minimo as number
                   )
                 ),
               });
@@ -2716,14 +2745,15 @@ export const usePricingStore = defineStore("pricing", () => {
                   ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                   : "",
                 listMultiplicador.value.some(
-                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                 )
                   ? listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                     )
                     ? element.cif
                     : element.seguro
-                  : 0
+                  : 0,
+                element.minimo as number
               );
             }
           }
@@ -2778,7 +2808,8 @@ export const usePricingStore = defineStore("pricing", () => {
               listMultiplicador.value.some((v) => v.id == element.id_multiplicador)
                 ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                 : false
             ) {
               totalFlete += operacionFinal;
@@ -2790,14 +2821,15 @@ export const usePricingStore = defineStore("pricing", () => {
                   ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                   : "",
                 listMultiplicador.value.some(
-                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                 )
                   ? listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                     )
                     ? element.cif
                     : element.seguro
-                  : 0
+                  : 0,
+                element.minimo as number
               );
             }
           }
@@ -2810,7 +2842,8 @@ export const usePricingStore = defineStore("pricing", () => {
               listMultiplicador.value.some((v) => v.id == element.id_multiplicador)
                 ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                 : false
             ) {
               totalOrigen += operacionFinal;
@@ -2822,14 +2855,15 @@ export const usePricingStore = defineStore("pricing", () => {
                   ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                   : "",
                 listMultiplicador.value.some(
-                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                 )
                   ? listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                     )
                     ? element.cif
                     : element.seguro
-                  : 0
+                  : 0,
+                element.minimo as number
               );
             }
           }
@@ -2843,7 +2877,8 @@ export const usePricingStore = defineStore("pricing", () => {
               listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
                 ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                 : false
             ) {
               totalLocales += operacionFinal;
@@ -2855,14 +2890,15 @@ export const usePricingStore = defineStore("pricing", () => {
                   ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                   : "",
                 listMultiplicador.value.some(
-                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                 )
                   ? listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                     )
                     ? element.cif
                     : element.seguro
-                  : 0
+                  : 0,
+                element.minimo as number
               );
             }
           }
@@ -2876,7 +2912,8 @@ export const usePricingStore = defineStore("pricing", () => {
               listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
                 ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                 : false
             ) {
               totalAduanas += operacionFinal;
@@ -2888,14 +2925,15 @@ export const usePricingStore = defineStore("pricing", () => {
                   ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                   : "",
                 listMultiplicador.value.some(
-                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                 )
                   ? listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                     )
                     ? element.cif
                     : element.seguro
-                  : 0
+                  : 0,
+                element.minimo as number
               );
             }
           }
@@ -2908,7 +2946,8 @@ export const usePricingStore = defineStore("pricing", () => {
             if (
               listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
               listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
             ) {
               totalAlmacenes += operacionFinal;
             } else {
@@ -2919,14 +2958,15 @@ export const usePricingStore = defineStore("pricing", () => {
                   ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                   : "",
                 listMultiplicador.value.some(
-                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                 )
                   ? listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                     )
                     ? element.cif
                     : element.seguro
-                  : 0
+                  : 0,
+                element.minimo as number
               );
             }
           }
@@ -2938,7 +2978,8 @@ export const usePricingStore = defineStore("pricing", () => {
             if (
               listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
               listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
             ) {
               totalGastosTercero += operacionFinal;
             } else {
@@ -2949,14 +2990,15 @@ export const usePricingStore = defineStore("pricing", () => {
                   ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                   : "",
                 listMultiplicador.value.some(
-                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                 )
                   ? listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                     )
                     ? element.cif
                     : element.seguro
-                  : 0
+                  : 0,
+                element.minimo as number
               );
             }
           }
@@ -3682,7 +3724,8 @@ export const usePricingStore = defineStore("pricing", () => {
                       listMultiplicador.value.some((v) => v.id == element.id_multiplicador)
                         ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                           listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                         : 0
                     ) {
                       totalFlete += operacionFinal;
@@ -3694,14 +3737,15 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
-                          : 0
+                          : 0,
+                        element.minimo as number
                       );
                     }
                   }
@@ -3714,7 +3758,8 @@ export const usePricingStore = defineStore("pricing", () => {
                       listMultiplicador.value.some((v) => v.id == element.id_multiplicador)
                         ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                           listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                         : 0
                     ) {
                       totalOrigen += operacionFinal;
@@ -3726,14 +3771,15 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
-                          : 0
+                          : 0,
+                        element.minimo as number
                       );
                     }
                   }
@@ -3745,7 +3791,8 @@ export const usePricingStore = defineStore("pricing", () => {
                     if (
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                     ) {
                       totalLocales += operacionFinal;
                     } else {
@@ -3756,14 +3803,15 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
-                          : 0
+                          : 0,
+                        element.minimo as number
                       );
                     }
                   }
@@ -3775,7 +3823,8 @@ export const usePricingStore = defineStore("pricing", () => {
                     if (
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                     ) {
                       totalAduanas += operacionFinal;
                     } else {
@@ -3786,14 +3835,15 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
-                          : 0
+                          : 0,
+                        element.minimo as number
                       );
                     }
                   }
@@ -3806,7 +3856,8 @@ export const usePricingStore = defineStore("pricing", () => {
                     if (
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                     ) {
                       totalAlmacenes += operacionFinal;
                     } else {
@@ -3817,14 +3868,15 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
-                          : 0
+                          : 0,
+                        element.minimo as number
                       );
                     }
                   }
@@ -3836,7 +3888,8 @@ export const usePricingStore = defineStore("pricing", () => {
                     if (
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                     ) {
                       totalGastosTercero += operacionFinal;
                     } else {
@@ -3847,14 +3900,15 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
-                          : 0
+                          : 0,
+                        element.minimo as number
                       );
                     }
                   }
@@ -3982,7 +4036,8 @@ export const usePricingStore = defineStore("pricing", () => {
                       listMultiplicador.value.some((v) => v.id == element.id_multiplicador)
                         ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                           listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                         : false
                     ) {
                       datosFlete.push({
@@ -4001,14 +4056,15 @@ export const usePricingStore = defineStore("pricing", () => {
                               ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                               : "",
                             listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                             )
                               ? listMultiplicador.value.some(
-                                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                                 )
                                 ? element.cif
                                 : element.seguro
-                              : 0
+                              : 0,
+                            element.minimo as number
                           )
                         ),
                       });
@@ -4019,14 +4075,15 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
-                          : 0
+                          : 0,
+                        element.minimo as number
                       );
                     }
                   }
@@ -4035,7 +4092,8 @@ export const usePricingStore = defineStore("pricing", () => {
                       listMultiplicador.value.some((v) => v.id == element.id_multiplicador)
                         ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                           listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                         : false
                     ) {
                       datosOrigen.push({
@@ -4054,14 +4112,15 @@ export const usePricingStore = defineStore("pricing", () => {
                               ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                               : "",
                             listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                             )
                               ? listMultiplicador.value.some(
-                                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                                 )
                                 ? element.cif
                                 : element.seguro
-                              : 0
+                              : 0,
+                            element.minimo as number
                           )
                         ),
                       });
@@ -4072,14 +4131,15 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
-                          : 0
+                          : 0,
+                        element.minimo as number
                       );
                     }
                   }
@@ -4089,7 +4149,8 @@ export const usePricingStore = defineStore("pricing", () => {
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
                         ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                           listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                         : false
                     ) {
                       datosLocales.push({
@@ -4108,14 +4169,15 @@ export const usePricingStore = defineStore("pricing", () => {
                               ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                               : "",
                             listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                             )
                               ? listMultiplicador.value.some(
-                                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                                 )
                                 ? element.cif
                                 : element.seguro
-                              : 0
+                              : 0,
+                            element.minimo as number
                           )
                         ),
                       });
@@ -4126,14 +4188,15 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
-                          : 0
+                          : 0,
+                        element.minimo as number
                       );
                     }
                   }
@@ -4143,7 +4206,8 @@ export const usePricingStore = defineStore("pricing", () => {
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
                         ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                           listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                         : false
                     ) {
                       datosAduanas.push({
@@ -4162,14 +4226,15 @@ export const usePricingStore = defineStore("pricing", () => {
                               ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                               : "",
                             listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                             )
                               ? listMultiplicador.value.some(
-                                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                                 )
                                 ? element.cif
                                 : element.seguro
-                              : 0
+                              : 0,
+                            element.minimo as number
                           )
                         ),
                       });
@@ -4180,14 +4245,15 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
-                          : 0
+                          : 0,
+                        element.minimo as number
                       );
                     }
                   }
@@ -4196,7 +4262,8 @@ export const usePricingStore = defineStore("pricing", () => {
                     if (
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                     ) {
                       datosAlmacenes.push({
                         name: element.nameservice,
@@ -4214,14 +4281,15 @@ export const usePricingStore = defineStore("pricing", () => {
                               ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                               : "",
                             listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                             )
                               ? listMultiplicador.value.some(
-                                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                                 )
                                 ? element.cif
                                 : element.seguro
-                              : 0
+                              : 0,
+                            element.minimo as number
                           )
                         ),
                       });
@@ -4232,14 +4300,15 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
-                          : 0
+                          : 0,
+                        element.minimo as number
                       );
                     }
                   }
@@ -4247,7 +4316,8 @@ export const usePricingStore = defineStore("pricing", () => {
                     if (
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                     ) {
                       datosGastosTerceros.push({
                         name: element.nameservice,
@@ -4265,14 +4335,15 @@ export const usePricingStore = defineStore("pricing", () => {
                               ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                               : "",
                             listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                             )
                               ? listMultiplicador.value.some(
-                                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                                 )
                                 ? element.cif
                                 : element.seguro
-                              : 0
+                              : 0,
+                            element.minimo as number
                           )
                         ),
                       });
@@ -4283,14 +4354,15 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
-                          : 0
+                          : 0,
+                        element.minimo as number
                       );
                     }
                   }
@@ -4344,7 +4416,8 @@ export const usePricingStore = defineStore("pricing", () => {
                       listMultiplicador.value.some((v) => v.id == element.id_multiplicador)
                         ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                           listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                         : false
                     ) {
                       totalFlete += operacionFinal;
@@ -4356,14 +4429,15 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
-                          : 0
+                          : 0,
+                        element.minimo as number
                       );
                     }
                   }
@@ -4376,7 +4450,8 @@ export const usePricingStore = defineStore("pricing", () => {
                       listMultiplicador.value.some((v) => v.id == element.id_multiplicador)
                         ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                           listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                         : false
                     ) {
                       totalOrigen += operacionFinal;
@@ -4388,14 +4463,15 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
-                          : 0
+                          : 0,
+                        element.minimo as number
                       );
                     }
                   }
@@ -4409,7 +4485,8 @@ export const usePricingStore = defineStore("pricing", () => {
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
                         ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                           listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                         : false
                     ) {
                       totalLocales += operacionFinal;
@@ -4421,14 +4498,15 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
-                          : 0
+                          : 0,
+                        element.minimo as number
                       );
                     }
                   }
@@ -4442,7 +4520,8 @@ export const usePricingStore = defineStore("pricing", () => {
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
                         ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                           listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                          listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                         : false
                     ) {
                       totalAduanas += operacionFinal;
@@ -4454,14 +4533,15 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
-                          : 0
+                          : 0,
+                        element.minimo as number
                       );
                     }
                   }
@@ -4474,7 +4554,8 @@ export const usePricingStore = defineStore("pricing", () => {
                     if (
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                     ) {
                       totalAlmacenes += operacionFinal;
                     } else {
@@ -4485,14 +4566,15 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
-                          : 0
+                          : 0,
+                        element.minimo as number
                       );
                     }
                   }
@@ -4504,7 +4586,8 @@ export const usePricingStore = defineStore("pricing", () => {
                     if (
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                     ) {
                       totalGastosTercero += operacionFinal;
                     } else {
@@ -4515,14 +4598,15 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
-                          : 0
+                          : 0,
+                        element.minimo as number
                       );
                     }
                   }
@@ -4932,10 +5016,10 @@ export const usePricingStore = defineStore("pricing", () => {
                 ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                 : "",
               listMultiplicador.value.some(
-                (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
               )
                 ? listMultiplicador.value.some(
-                    (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                    (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                   )
                   ? element.cif
                   : element.seguro
@@ -5083,7 +5167,8 @@ export const usePricingStore = defineStore("pricing", () => {
             listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
               ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                 listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
               : false
           ) {
             montoDetails +=
@@ -5100,10 +5185,10 @@ export const usePricingStore = defineStore("pricing", () => {
                 ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                 : "",
               listMultiplicador.value.some(
-                (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
               )
                 ? listMultiplicador.value.some(
-                    (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                    (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                   )
                   ? element.cif
                   : element.seguro
@@ -5153,6 +5238,8 @@ export const usePricingStore = defineStore("pricing", () => {
             igv: parseFloat(String(igv)),
             total: parseFloat(String(montoDetails + igv)).toFixed(2),
             id: proveedorEncontrado ? proveedorEncontrado.id : null,
+            // al aprobar, el proveedor del flete pasa al Agente y Naviera / Coloader del master
+            flete: element.esfleteflag == 1,
           });
           igvCostos += igv;
           montoCostos += parseFloat(String(montoDetails));
@@ -5655,7 +5742,8 @@ export const usePricingStore = defineStore("pricing", () => {
                   listMultiplicador.value.some((v) => v.id == element.id_multiplicador)
                     ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                     : 0
                 ) {
                   totalFlete +=
@@ -5672,10 +5760,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
@@ -5693,7 +5781,8 @@ export const usePricingStore = defineStore("pricing", () => {
                   listMultiplicador.value.some((v) => v.id == element.id_multiplicador)
                     ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                     : 0
                 ) {
                   totalOrigen +=
@@ -5710,10 +5799,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
@@ -5730,7 +5819,8 @@ export const usePricingStore = defineStore("pricing", () => {
                 if (
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                 ) {
                   totalLocales +=
                     ((listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
@@ -5746,10 +5836,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
@@ -5766,7 +5856,8 @@ export const usePricingStore = defineStore("pricing", () => {
                 if (
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                 ) {
                   totalAduanas +=
                     ((listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
@@ -5782,10 +5873,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
@@ -5802,7 +5893,8 @@ export const usePricingStore = defineStore("pricing", () => {
                 if (
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                 ) {
                   totalAlmacenes +=
                     ((listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
@@ -5818,10 +5910,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
@@ -5838,7 +5930,8 @@ export const usePricingStore = defineStore("pricing", () => {
                 if (
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                 ) {
                   totalGastosTercero +=
                     ((listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
@@ -5854,10 +5947,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
@@ -5947,7 +6040,8 @@ export const usePricingStore = defineStore("pricing", () => {
                   listMultiplicador.value.some((v) => v.id == element.id_multiplicador)
                     ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                     : false
                 ) {
                   datosFlete.push({
@@ -5975,10 +6069,10 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
@@ -5994,10 +6088,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
@@ -6011,7 +6105,8 @@ export const usePricingStore = defineStore("pricing", () => {
                   listMultiplicador.value.some((v) => v.id == element.id_multiplicador)
                     ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                     : false
                 ) {
                   datosOrigen.push({
@@ -6039,10 +6134,10 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
@@ -6058,10 +6153,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
@@ -6076,7 +6171,8 @@ export const usePricingStore = defineStore("pricing", () => {
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
                     ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                     : false
                 ) {
                   datosLocales.push({
@@ -6106,10 +6202,10 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
@@ -6125,10 +6221,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
@@ -6143,7 +6239,8 @@ export const usePricingStore = defineStore("pricing", () => {
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
                     ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                     : false
                 ) {
                   datosAduanas.push({
@@ -6173,10 +6270,10 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
@@ -6192,10 +6289,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
@@ -6209,7 +6306,8 @@ export const usePricingStore = defineStore("pricing", () => {
                 if (
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                 ) {
                   datosAlmacenes.push({
                     name: element.nameservice,
@@ -6238,10 +6336,10 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
@@ -6257,10 +6355,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
@@ -6273,7 +6371,8 @@ export const usePricingStore = defineStore("pricing", () => {
                 if (
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                 ) {
                   datosGastosTerceros.push({
                     name: element.nameservice,
@@ -6302,10 +6401,10 @@ export const usePricingStore = defineStore("pricing", () => {
                           ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                           : "",
                         listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                         )
                           ? listMultiplicador.value.some(
-                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                              (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                             )
                             ? element.cif
                             : element.seguro
@@ -6321,10 +6420,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
@@ -6362,7 +6461,8 @@ export const usePricingStore = defineStore("pricing", () => {
                   listMultiplicador.value.some((v) => v.id == element.id_multiplicador)
                     ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                     : false
                 ) {
                   totalFlete +=
@@ -6379,10 +6479,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
@@ -6400,7 +6500,8 @@ export const usePricingStore = defineStore("pricing", () => {
                   listMultiplicador.value.some((v) => v.id == element.id_multiplicador)
                     ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                     : false
                 ) {
                   totalOrigen +=
@@ -6417,10 +6518,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
@@ -6439,7 +6540,8 @@ export const usePricingStore = defineStore("pricing", () => {
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
                     ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                     : false
                 ) {
                   totalLocales +=
@@ -6456,10 +6558,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
@@ -6478,7 +6580,8 @@ export const usePricingStore = defineStore("pricing", () => {
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
                     ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                       listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                     : false
                 ) {
                   totalAduanas +=
@@ -6495,10 +6598,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
@@ -6516,7 +6619,8 @@ export const usePricingStore = defineStore("pricing", () => {
                 if (
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                 ) {
                   totalAlmacenes +=
                     ((listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
@@ -6532,10 +6636,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
@@ -6552,7 +6656,8 @@ export const usePricingStore = defineStore("pricing", () => {
                 if (
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                 ) {
                   totalGastosTercero +=
                     ((listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
@@ -6568,10 +6673,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                       : "",
                     listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                     )
                       ? listMultiplicador.value.some(
-                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                          (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                         )
                         ? element.cif
                         : element.seguro
@@ -6931,7 +7036,8 @@ export const usePricingStore = defineStore("pricing", () => {
               listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
                 ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
                   listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
                 : false
             ) {
               montoDetails +=
@@ -6948,10 +7054,10 @@ export const usePricingStore = defineStore("pricing", () => {
                   ? listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code
                   : "",
                 listMultiplicador.value.some(
-                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5)
+                  (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 5 || v.code == 15)
                 )
                   ? listMultiplicador.value.some(
-                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13)
+                      (v) => v.id == element.id_multiplicador && (v.code == 14 || v.code == 13 || v.code == 15)
                     )
                     ? element.cif
                     : element.seguro
@@ -7075,7 +7181,7 @@ export const usePricingStore = defineStore("pricing", () => {
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   function isNotPorcentaje(element: Costo, id_multiplicador: Costo["id_multiplicador"]): boolean {
-    const code = [5, 13, 14];
+    const code = [5, 13, 14, 15];
 
     const mul = listMultiplicador.value.some((v) => v.id == id_multiplicador && code.includes((v.code as number)));
 

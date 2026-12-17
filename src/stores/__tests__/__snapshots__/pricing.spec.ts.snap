@@ -12,6 +12,7 @@ exports[`pricing store > instructivo > GuardaCostosFinalesQuote posts the final 
   "incoterms": "FOB",
   "listCostosInstructivo": [
     {
+      "flete": false,
       "id": 41,
       "igv": 5.4,
       "orden": 3,
@@ -21,6 +22,7 @@ exports[`pricing store > instructivo > GuardaCostosFinalesQuote posts the final 
       "valor": 30,
     },
     {
+      "flete": false,
       "id": 41,
       "igv": 0,
       "orden": 4,
@@ -39,6 +41,7 @@ exports[`pricing store > instructivo > GuardaCostosFinalesQuote posts the final 
       "valor": 30,
     },
     {
+      "flete": true,
       "id": 40,
       "igv": 0,
       "orden": 1,
@@ -744,6 +747,7 @@ exports[`pricing store > instructivo > generaInstructivoparaguardata builds the 
   {
     "dataCostos": [
       {
+        "flete": false,
         "id": 41,
         "igv": 5.4,
         "orden": 3,
@@ -753,6 +757,7 @@ exports[`pricing store > instructivo > generaInstructivoparaguardata builds the 
         "valor": 30,
       },
       {
+        "flete": false,
         "id": 41,
         "igv": 0,
         "orden": 4,
@@ -771,6 +776,7 @@ exports[`pricing store > instructivo > generaInstructivoparaguardata builds the 
         "valor": 30,
       },
       {
+        "flete": true,
         "id": 40,
         "igv": 0,
         "orden": 1,

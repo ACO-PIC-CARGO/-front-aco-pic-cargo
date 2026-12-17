@@ -112,6 +112,17 @@ export interface ComentarioMasterFila {
   fecha: string;
   ejecutivo: string | null;
   comentario: string;
+  // comentarios hechos en un house del máster: el house y su cliente (null en los del máster)
+  id_house?: number | null;
+  cliente?: string | null;
+}
+
+/** Comentario de un house (pantalla del house, debajo de Datos de Aduana). */
+export interface ComentarioHouseFila {
+  id: number;
+  fecha: string;
+  ejecutivo: string | null;
+  comentario: string;
 }
 
 export type CampoFechaMaster = "fecha_etd" | "fecha_eta" | "fecha_disponibilidad";

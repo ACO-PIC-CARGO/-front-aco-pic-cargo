@@ -303,7 +303,14 @@ const headers = computed(() => [
   // Histórico y Solicitudes Pagadas: fecha de la salida en Bancos
   ...(esHistorico.value || props.tab === "PAG" ? [columna("Fecha de Pago", "fecha_pago_banco")] : []),
   columna("Acciones", "ver"),
+  // columna de la agrupación por estado: va oculta (el título del grupo ocupa toda la fila)
+  { title: "", key: "data-table-group", sortable: false, width: 0, headerProps: { class: "spb__col-grupo" }, cellProps: { class: "spb__col-grupo" } },
 ]);
+
+// mismos grupos que en el móvil: el servidor ya ordena Listo para transferir → Pendiente por Gerencia → Pendiente por Administración
+const agrupar = [{ key: "codigo_estado", order: "asc" as const }];
+const tituloEstado = (codigo: unknown) => ESTADOS.find((e) => e.codigo === codigo)?.titulo ?? String(codigo ?? "");
+const iconoGrupo = (codigo: unknown) => ICONO_ESTADO[codigo as EstadoBandejaSolicitudPago] ?? "mdi-circle-outline";
 
 function parametros(paginar: boolean) {
   const f = filtros.value;
@@ -715,6 +722,8 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
         :headers="headers"
         :items="filas"
         :items-length="total"
+        :group-by="agrupar"
+        open-all
         :loading="cargando"
         :items-per-page-options="[10, 25, 50, 100]"
         item-value="id"
@@ -723,6 +732,32 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
         :no-data-text="hayFiltros ? 'No hay solicitudes que coincidan con la búsqueda o los filtros.' : 'No hay solicitudes de pago.'"
         items-per-page-text="Filas por página"
       >
+        <template #[`header.data-table-group`] />
+        <template #group-header="{ item, columns, toggleGroup, isGroupOpen }">
+          <tr class="spb__grupo">
+            <td :colspan="columns.length">
+              <button
+                type="button"
+                class="spb__grupo-btn"
+                @click="toggleGroup(item)"
+              >
+                <v-icon
+                  size="18"
+                  class="mr-2"
+                >
+                  {{ iconoGrupo(item.value) }}
+                </v-icon>
+                <span>{{ tituloEstado(item.value) }} ({{ item.items.length }})</span>
+                <v-icon
+                  size="18"
+                  class="ml-2"
+                >
+                  {{ isGroupOpen(item) ? "mdi-chevron-up" : "mdi-chevron-down" }}
+                </v-icon>
+              </button>
+            </td>
+          </tr>
+        </template>
         <template #[`item.fechasolicitud`]="{ item }">
           <span class="text-no-wrap">{{ formatoFecha(item.fechasolicitud) }}</span>
         </template>
@@ -1612,6 +1647,24 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
 }
 .spb__tablewrap::-webkit-scrollbar-thumb:hover {
   background: #0b3d91;
+}
+/* agrupación por estado (como en el móvil): la columna del grupo va oculta */
+.spb__table :deep(.spb__col-grupo) {
+  display: none;
+}
+.spb__table :deep(.spb__grupo td) {
+  background: #eef2f7;
+  padding: 0 !important;
+}
+.spb__grupo-btn {
+  position: sticky;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #1f3a5f;
 }
 .spb__table {
   font-size: 0.85rem;

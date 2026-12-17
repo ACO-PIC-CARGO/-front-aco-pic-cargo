@@ -9,6 +9,7 @@ import "@/styles/aco-ui.css";
 import HouseStepList from "@/components/HouseFile/HouseStepList.vue";
 import ClientTrackingPreview from "@/components/HouseFile/ClientTrackingPreview.vue";
 import HouseCustomsCard from "@/components/HouseFile/HouseCustomsCard.vue";
+import HouseComments from "@/components/HouseFile/HouseComments.vue";
 import HouseMasterDates from "@/components/HouseFile/HouseMasterDates.vue";
 import { useHouseTrackingStore } from "@/stores/houseTracking";
 import { useBranchTimeZoneStore } from "@/stores/branchTimeZone";
@@ -394,6 +395,7 @@ onUnmounted(() => (adminAuthorization.credentials = null));
                     </v-card>
                   </v-defaults-provider>
                   <HouseCustomsCard :editing="isEditing" />
+                  <HouseComments :house-id="houseId" />
                   <div v-if="isEditing" class="d-flex flex-wrap ga-2">
                     <v-btn
                       color="primary"

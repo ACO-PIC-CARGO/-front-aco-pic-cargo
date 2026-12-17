@@ -1080,6 +1080,11 @@ const routes = [
         component: () => import("../views/folderReports/TopClientes.vue"),
       },
       {
+        path: "reporte/pricing_instructivos",
+        name: "PricingInstructivos",
+        component: () => import("../views/folderReports/PricingInstructivos.vue"),
+      },
+      {
         path: "reporte/historico_cliente",
         name: "clientAccountHistory",
         component: () => import("../views/folderReports/HistoricoCliente.vue"),
