@@ -13,7 +13,7 @@ import { hasFailed, notifySuccess, rowsOf } from "@/utils/request";
 import QuoteSaveChoiceDialog from "@/components/folderPricing/PricingRequest/QuoteSaveChoiceDialog.vue";
 import QuoteConsolidationChip from "@/components/quoteConsolidation/QuoteConsolidationChip.vue";
 import QuoteConsolidationControl from "@/components/quoteConsolidation/QuoteConsolidationControl.vue";
-import { getQuotePair, type QuotePair } from "@/components/quoteConsolidation/quoteConsolidationApi";
+import type { QuotePair } from "@/components/quoteConsolidation/quoteConsolidationApi";
 import AduanaPricingRequestButton from "./AduanaPricingRequestButton.vue";
 import AduanaQuoteActionDialog from "./AduanaQuoteActionDialog.vue";
 import AduanaQuoteComparisonStep from "./AduanaQuoteComparisonStep.vue";
@@ -183,13 +183,6 @@ async function authorizeApprovedEdit() {
   store.approvedEditAdmin = admin;
 }
 
-async function openApprovedForEdit(quoteId: string) {
-  const sentPair = rowsOf(await getQuotePair("aduana", quoteId)).find((pair) => pair.sent);
-  if (!sentPair) return authorizeApprovedEdit();
-  await warn(`Esta cotización ya se envió unificada con la de Pricing ${sentPair.pricing_code}. Revérsala desde Pricing para editarla.`);
-  await router.push({ name: "aduanaQuoteView", params: { quoteId } });
-}
-
 async function openSaved(quoteId: string) {
   appStore.spiner = true;
   const failure = await store.openSaved(quoteId, { readonly: isReadonly });
@@ -198,7 +191,7 @@ async function openSaved(quoteId: string) {
     await returnToQuoteList(failure, "aduanaQuoteList");
     return;
   }
-  if (!isReadonly && store.saved?.approved_at) await openApprovedForEdit(quoteId);
+  if (!isReadonly && store.saved?.approved_at) await authorizeApprovedEdit();
   else if (route.query.step === String(STEP.instructivo) && instructivoShown.value) step.value = STEP.instructivo;
 }
 
@@ -338,10 +331,7 @@ onMounted(async () => {
             v-if="instructivoShown"
             :value="STEP.instructivo"
           >
-            <AduanaQuoteInstructivoStep
-              v-if="step === STEP.instructivo"
-              :consolidated-with="quotePair?.pricing_code ?? null"
-            />
+            <AduanaQuoteInstructivoStep v-if="step === STEP.instructivo" />
           </v-stepper-window-item>
           <!-- Eager: the notes and instructivo steps need the pair before this step is opened. -->
           <v-stepper-window-item

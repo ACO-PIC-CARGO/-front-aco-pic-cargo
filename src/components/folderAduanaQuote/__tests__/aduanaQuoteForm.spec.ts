@@ -251,16 +251,13 @@ describe("editing", () => {
     expect(updates()).toMatchObject([{ data: { is_complete: false, options: [] } }]);
   });
 
-  test("a quote sent as a consolidated pair is not opened for editing: it says to reverse it from Pricing", async () => {
+  test("a sent quote unified with a Pricing quote asks for an administrator before it is edited, as any other", async () => {
     pairOfQuote = [{ pricing_quote_id: 77, pricing_code: "14779", aduana_quote_id: "50", aduana_code: "12-A", sent: true }];
 
     await open(editable({ approved_at: "2026-12-07T10:00:00" }));
 
-    expect(Swal.fire).toHaveBeenCalledWith(
-      expect.objectContaining({ text: "Esta cotización ya se envió unificada con la de Pricing 14779. Revérsala desde Pricing para editarla." }),
-    );
-    expect(askAdminCredentials).not.toHaveBeenCalled();
-    expect(push).toHaveBeenCalledWith({ name: "aduanaQuoteView", params: { quoteId: "50" } });
+    expect(askAdminCredentials).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalledWith({ name: "aduanaQuoteView", params: { quoteId: "50" } });
   });
 
   test("an approved quote without a pair still asks for an administrator before it is edited", async () => {

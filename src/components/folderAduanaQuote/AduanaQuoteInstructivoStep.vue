@@ -29,10 +29,6 @@ import { approveAduanaQuote, getAduanaInstructivoData, printAduanaInstructivo, t
 import { dollars } from "./aduanaQuoteFormat";
 
 /** Step 5 of a saved Aduanas quote: Pricing's "Instructivo de embarque" step, sending the quote to Operaciones. */
-const props = defineProps<{
-  /** Code of the Pricing quote it is consolidated with: that one sends and reverses both. */
-  consolidatedWith?: string | null;
-}>();
 
 const aduanaStore = useAduanaQuoteStore();
 const pricingStore = usePricingStore();
@@ -67,7 +63,7 @@ const pendingTrafficFile = quoteTraffic.pendingFile;
 const seleccionQuoteAprobar = ref(false);
 const sendTarget = quoteTraffic.target;
 const nro_propuesta = ref<number | string>("");
-const sendTargets = computed<SendTarget[]>(() => (canModify && !props.consolidatedWith ? quoteTraffic.targets.value : []));
+const sendTargets = computed<SendTarget[]>(() => (canModify ? quoteTraffic.targets.value : []));
 const opcionesAprobables = computed(() =>
   usedOptions(quote.value).map((option) => ({
     value: option.number,
@@ -461,13 +457,6 @@ async function approve(details: AduanaApproval) {
 }
 
 async function reversar() {
-  if (props.consolidatedWith) {
-    Swal.fire({
-      icon: "warning",
-      text: `Esta cotización está unificada con la de Pricing ${props.consolidatedWith}. Se reversa desde ahí.`,
-    });
-    return;
-  }
   const reversada = await reversarCotizacion(quoteId.value, `${quote.value.number}-A`, `aduana_quote_reverse/${quoteId.value}`);
   if (reversada) window.location.reload();
 }
@@ -597,15 +586,6 @@ onMounted(async () => {
         v-if="pendingTrafficFile"
         :file="pendingTrafficFile"
       />
-      <v-alert
-        v-if="consolidatedWith && !approved"
-        type="info"
-        variant="tonal"
-        density="compact"
-        class="mb-2"
-      >
-        Esta cotización está unificada con la de Pricing {{ consolidatedWith }}. Se envía desde ahí.
-      </v-alert>
       <section class="ie-sec">
         <div class="ie-sec__head">
           <span class="ie-sec__num">01.</span> Datos del Embarque
