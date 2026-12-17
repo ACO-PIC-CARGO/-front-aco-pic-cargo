@@ -83,6 +83,10 @@ const emptyCargo = (): QuoteCargo => ({
 });
 const emptyNotes = (): QuoteNotes => ({ MAIN: [], INCLUDES: [], EXCLUDES: [] });
 const today = () => moment().format("YYYY-MM-DD");
+const sameId = (a: Id | null, b: Id | null) => String(a) === String(b);
+
+/** What changed since the quote's catalog lines were loaded: the subtype brings concepts, the direction goods taxes. */
+export type RouteChange = "subtype" | "direction";
 
 /** A saved quote may use a catalog row that was deactivated later, so it stays listed with its saved name. */
 const withUsed = <Option extends object>(options: Option[], key: keyof Option & string, used: { [Field in keyof Option]?: unknown }) =>
@@ -110,7 +114,9 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   const pricingNotes = ref("");
   /** The generated notes the current ones started from, to tell when edited notes fall behind the quote. */
   const notesBase = ref("");
-  const loadedRoute = ref<string | null>(null);
+  /** The subtype whose concepts and the direction whose goods taxes the quote holds now. */
+  const loaded = ref<Pick<QuoteHeader, "aduana_subtype_id" | "modality_id"> | null>(null);
+  const loadedRoute = computed(() => (loaded.value ? routeKeyOf(loaded.value) : null));
   const loadingCosts = ref(false);
   const currentNumber = ref(1);
   /** The client sale view, which only shows the options marked as used. */
@@ -177,7 +183,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     notesTouched.value = false;
     notesBase.value = "";
     pricingNotes.value = "";
-    loadedRoute.value = null;
+    loaded.value = null;
     currentNumber.value = 1;
     selling.value = false;
   }
@@ -281,7 +287,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     pricingNotes.value = state.pricing_notes;
     selling.value = mode.readonly || options.value.length > 0;
     currentNumber.value = usedOptions.value[0]?.number ?? 1;
-    loadedRoute.value = routeKey.value;
+    loaded.value = { aduana_subtype_id: header.value.aduana_subtype_id, modality_id: header.value.modality_id };
 
     if (!mode.readonly) {
       if (header.value.aduana_subtype_id !== null) {
@@ -341,22 +347,31 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     return answer;
   }
 
-  async function loadCosts() {
-    const key = routeKey.value;
-    const answer = await fetchCosts();
-    if (hasFailed(answer)) return answer;
-    candidates.value = rowsOf(answer);
-    loadedRoute.value = key;
-    return answer;
-  }
-
-  async function loadPendingRoutes(confirmReload: () => Promise<boolean>) {
-    // The route can change again while its costs load, so this runs until the loaded route is the current one.
+  async function loadPendingRoutes(confirmReload: (change: RouteChange) => Promise<boolean>) {
+    // The subtype or direction can change again while concepts load, so this runs until the loaded ones are current.
     while (routeReady.value && routeKey.value !== loadedRoute.value) {
-      const answer = await loadCosts();
+      const current = { aduana_subtype_id: header.value.aduana_subtype_id, modality_id: header.value.modality_id };
+      const previous = loaded.value;
+      if (previous && sameId(previous.aduana_subtype_id, current.aduana_subtype_id)) {
+        const hasTaxes = options.value.some((option) => option.goods_taxes.length > 0);
+        if (!hasTaxes || (await confirmReload("direction"))) options.value = reloadGoodsTaxes(options.value, goodsTaxes.value);
+        loaded.value = current;
+        continue;
+      }
+      const answer = await fetchCosts();
       if (hasFailed(answer)) return answer.mensaje;
-      const hasCosts = options.value.some((option) => option.lines.length > 0 || option.goods_taxes.length > 0);
-      if (!hasCosts || (await confirmReload())) reloadFromCatalog();
+      if (!sameId(header.value.aduana_subtype_id, current.aduana_subtype_id)) continue;
+      const hasLines = options.value.some((option) => option.lines.length > 0);
+      if (hasLines && !(await confirmReload("subtype"))) {
+        header.value.aduana_subtype_id = previous?.aduana_subtype_id ?? null;
+        continue;
+      }
+      candidates.value = rowsOf(answer);
+      options.value = conceptLines(options.value, candidates.value);
+      if (!previous || !sameId(previous.modality_id, current.modality_id)) {
+        options.value = reloadGoodsTaxes(options.value, goodsTaxes.value);
+      }
+      loaded.value = current;
     }
     return null;
   }
@@ -365,7 +380,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
    * Brings the quote to its current route; with costs in it, `confirmReload` decides whether the catalog ones are
    * replaced. Calls made meanwhile join the running one. Answers the message of a failed load, or null.
    */
-  function syncRoute(confirmReload: () => Promise<boolean>) {
+  function syncRoute(confirmReload: (change: RouteChange) => Promise<boolean>) {
     pendingSync ??= loadPendingRoutes(confirmReload).finally(() => {
       pendingSync = null;
     });
@@ -375,10 +390,6 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   function startCosts() {
     if (options.value.length) return;
     options.value = [firstOption(candidates.value, goodsTaxes.value, today())];
-  }
-
-  function reloadFromCatalog() {
-    options.value = reloadGoodsTaxes(conceptLines(options.value, candidates.value), goodsTaxes.value);
   }
 
   function setConceptIncluded(candidate: ConceptCandidate, included: boolean) {

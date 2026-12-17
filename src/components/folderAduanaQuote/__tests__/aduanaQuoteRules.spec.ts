@@ -8,7 +8,7 @@ const cargo = (fields: Partial<QuoteCargo> = {}): QuoteCargo => ({
   containers: [], packages: 1, weight_kg: 10, volume_m3: 1, fob: null, freight: null, insurance: null, ...fields,
 });
 const line = (fields: Partial<QuoteLine> = {}): QuoteLine => ({
-  key: "l1", service_id: 1, predefined_cost_id: null, concept: "Honorario", provider_id: null, provider: null,
+  key: "l1", section_id: 1, section_name: "Aduana", concept_id: 1, concept: "Honorario", provider_id: null, provider: null,
   multiplier_code: "1", unit_cost: 0, unit_sale: 150, minimum: 0, use_minimum: false, taxes: [], ...fields,
 });
 const option = (fields: Partial<QuoteOption> = {}): QuoteOption => ({ ...newOption(1, TODAY), lines: [line()], ...fields });
@@ -90,9 +90,8 @@ describe("routeKeyOf", () => {
   test("the Aduanas subtype and the direction decide the catalog lines; shipment, incoterm, ports and regime do not", () => {
     expect(routeKeyOf(header)).not.toBe(routeKeyOf({ ...header, aduana_subtype_id: "8" }));
     expect(routeKeyOf(header)).not.toBe(routeKeyOf({ ...header, modality_id: 2 }));
-    expect(routeKeyOf(header)).toBe(
-      routeKeyOf({ ...header, shipment_id: 3, incoterm_id: 10, port_origin_id: 11, port_destination_id: 21, regime_id: 6 }),
-    );
+    const otherRoute: QuoteHeader = { ...header, shipment_id: 3, incoterm_id: 10, port_origin_id: 11, port_destination_id: 21, regime_id: 6 };
+    expect(routeKeyOf(header)).toBe(routeKeyOf(otherRoute));
     expect(routeKeyOf(header)).toBe(routeKeyOf({ ...header, aduana_subtype_id: 7 }));
   });
 });

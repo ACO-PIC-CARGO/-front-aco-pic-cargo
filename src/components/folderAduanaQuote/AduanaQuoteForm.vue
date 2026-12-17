@@ -5,7 +5,7 @@ import Swal from "sweetalert2";
 import moment from "moment";
 import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { usePermissions } from "@/composables/usePermissions";
-import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
+import { type RouteChange, useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import { useAppStore } from "@/stores/app";
 import { askAdminCredentials } from "@/utils/adminCredentials";
 import { returnToQuoteList } from "@/utils/quoteScreen";
@@ -74,16 +74,23 @@ watchEffect(() => {
 
 const warn = (text: string) => Swal.fire({ icon: "warning", text });
 
-async function confirmReload() {
+async function confirmReload(change: RouteChange) {
   const subtype = store.setup.subtypes.find((item) => String(item.id) === String(store.header.aduana_subtype_id));
-  const { isConfirmed } = await Swal.fire({
-    icon: "question",
-    titleText: "Cambiaste el subtipo o el sentido",
-    text: `Cambiar el subtipo reemplaza los costos de la cotización por los conceptos de «${subtype?.name ?? "el subtipo elegido"}» y recarga los impuestos, en todas las opciones. Lo que editaste o agregaste a mano se pierde. ¿Continuar?`,
-    showCancelButton: true,
-    confirmButtonText: "Reemplazar costos",
-    cancelButtonText: "Mantener los costos actuales",
-  });
+  const question =
+    change === "subtype"
+      ? {
+          titleText: "Cambiaste el subtipo",
+          text: `Cambiar el subtipo reemplaza los costos de la cotización por los conceptos de «${subtype?.name ?? "el subtipo elegido"}», en todas las opciones. Lo que editaste o agregaste a mano se pierde. ¿Continuar?`,
+          confirmButtonText: "Reemplazar costos",
+          cancelButtonText: "Mantener el subtipo anterior",
+        }
+      : {
+          titleText: "Cambiaste el sentido",
+          text: "¿Recargamos los impuestos de la mercancía del nuevo sentido en todas las opciones? Lo que editaste en ellos se pierde.",
+          confirmButtonText: "Recargar impuestos",
+          cancelButtonText: "Mantener los impuestos actuales",
+        };
+  const { isConfirmed } = await Swal.fire({ icon: "question", showCancelButton: true, ...question });
   return isConfirmed;
 }
 

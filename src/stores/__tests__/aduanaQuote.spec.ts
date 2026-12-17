@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import http from "@/api/http";
-import { lineFromConcept, newOption } from "@/components/folderAduanaQuote/aduanaQuoteLines";
+import { lineFromConcept, manualTax, newOption } from "@/components/folderAduanaQuote/aduanaQuoteLines";
 import { savedQuote } from "@/components/folderAduanaQuote/__tests__/savedQuoteFixture";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import type { ConceptCandidate, SavedQuote } from "@/types/aduanaQuote";
@@ -54,12 +54,48 @@ describe("aduanaQuote store", () => {
       expect(store.sections.map((section) => section.name)).toEqual(["Almacén"]);
     });
 
-    test("keeping the current costs leaves every line as it was", async () => {
+    test("keeping the current costs brings the previous subtype back, so the quote stays as it was and can be saved", async () => {
       const store = await movedToStorageSubtype();
 
       await store.syncRoute(async () => false);
 
+      expect(store.header.aduana_subtype_id).toBe(7);
       expect(concepts(store)).toEqual(["A", "A mano"]);
+      expect(store.candidates.map((item) => item.concept)).toEqual(["A"]);
+      expect(store.loadedRoute).toBe(store.routeKey);
+    });
+
+    test("the first subtype of a quote with goods taxes but no lines loads its concepts without asking", async () => {
+      const store = useAduanaQuoteStore();
+      store.header.modality_id = 1;
+      store.options = [
+        { ...newOption(1, "2026-12-16"), goods_taxes: [manualTax({ name: "Tasa", effect: "ADD", calc: "FIXED", rate: null, amount: 5, components: [] }, "GOODS", 1)] },
+      ];
+      const confirmReload = vi.fn();
+      httpMock.mockResolvedValueOnce(answered([candidate()]));
+      store.header.aduana_subtype_id = 7;
+
+      await store.syncRoute(confirmReload);
+
+      expect(confirmReload).not.toHaveBeenCalled();
+      expect(concepts(store)).toEqual(["A"]);
+      expect(store.options[0]!.goods_taxes.map((tax) => tax.definition.name)).toEqual(["Tasa"]);
+    });
+
+    test("changing only the direction keeps every line and asks for no concepts", async () => {
+      const store = onRoute();
+      httpMock.mockResolvedValueOnce(answered([candidate()]));
+      await store.syncRoute(vi.fn());
+      store.startCosts();
+      store.options[0]!.lines.push({ ...lineFromConcept(candidate()), concept_id: null, concept: "A mano" });
+      httpMock.mockClear();
+      store.header.modality_id = 2;
+
+      expect(await store.syncRoute(async () => true)).toBeNull();
+
+      expect(httpMock).not.toHaveBeenCalled();
+      expect(concepts(store)).toEqual(["A", "A mano"]);
+      expect(store.loadedRoute).toBe(store.routeKey);
     });
 
     test("an option without costs takes the new subtype's concepts without asking", async () => {
