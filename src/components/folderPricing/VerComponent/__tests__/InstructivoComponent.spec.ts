@@ -33,6 +33,7 @@ interface InstructivoState {
   imprimir(): Promise<void>;
   abrirSeleccionDeQuoteAAprobar(): Promise<unknown>;
   abrirModalAprobar(): Promise<unknown>;
+  reversar(): Promise<void>;
 }
 
 const option = (nro_propuesta: number, selected: boolean): OpcionCosto => ({
@@ -110,89 +111,82 @@ test("printing the instructivo prints each chosen option", async () => {
   expect(print.mock.calls.map(([data]) => data.nro_propuesta)).toEqual([2, 3]);
 });
 
-const SEND_STOP = "La cotización de Aduanas 45-A está en borrador. Pide a Aduanas que la complete o deshaz la unificación para enviar.";
-const pairStoppedBy = (send_stop: string | null) => ({
-  pricing_quote_id: 77, pricing_code: "14779", aduana_quote_id: "40", aduana_code: "45-A", sent: false, send_stop, block: null,
-});
+const READY_PAIR = {
+  pricing_quote_id: 77,
+  pricing_code: "14779",
+  aduana_quote_id: "40",
+  aduana_code: "45-A",
+  sent: false,
+  block: {
+    option_number: 1,
+    valid_until: "2026-12-31",
+    sections: [{ name: "Agenciamiento", total: 300, lines: [{ concept: "Comisión", quantity: 1, unit_sale: 300, sale_total: 300, multiplier_code: "1" }] }],
+    sale: 300,
+    concept_taxes: 0,
+    taxes: [{ name: "Ad Valorem", formula: "6% del CIF", amount: 110 }],
+    goods_taxes: 110,
+    total: 410,
+  },
+};
 
-test("a consolidated quote whose Aduanas quote is not ready says why and does not open the send", async () => {
+test("the send opens without asking who the quote is unified with", async () => {
+  vi.mocked(http).mockResolvedValue({ data: { estadoflag: true, data: [] } } as never);
   const { pricing, screen } = await mountInstructivo();
-  pricing.opcionCostos = [option(1, true)];
-  vi.spyOn(pricing, "loadQuotePair").mockImplementation(async () => {
-    pricing.quotePair = pairStoppedBy(SEND_STOP);
-    return true;
-  });
-
-  await screen.abrirSeleccionDeQuoteAAprobar();
-
-  expect(Swal.fire).toHaveBeenCalledWith({ icon: "warning", title: "Advertencia", text: SEND_STOP });
-  expect(screen.seleccionQuoteAprobar).toBe(false);
-});
-
-test("the Aduanas quote is read again when the option is confirmed, before the lists to send are built", async () => {
-  const { pricing, screen } = await mountInstructivo();
-  pricing.opcionCostos = [option(1, true)];
-  vi.spyOn(pricing, "loadQuotePair").mockImplementation(async () => {
-    pricing.quotePair = pairStoppedBy(SEND_STOP);
-    return true;
-  });
-
-  await screen.abrirModalAprobar();
-
-  expect(Swal.fire).toHaveBeenCalledWith({ icon: "warning", title: "Advertencia", text: SEND_STOP });
-  expect(pricing.generaInstructivoparaguardata).not.toHaveBeenCalled();
-});
-
-test("a consolidated quote whose Aduanas quote is ready builds its lists after reading the pair", async () => {
-  const { pricing, screen } = await mountInstructivo();
-  const order: string[] = [];
-  vi.spyOn(pricing, "loadQuotePair").mockImplementation(async () => {
-    order.push("pair");
-    pricing.quotePair = pairStoppedBy(null);
-    return true;
-  });
-  vi.mocked(pricing.generaInstructivoparaguardata).mockImplementation(async () => {
-    order.push("lists");
-  });
-
-  await screen.abrirModalAprobar();
-
-  expect(order).toEqual(["pair", "lists"]);
-});
-
-test("a pair that cannot be read stops the send instead of sending the quote as a lone one", async () => {
-  const { pricing, screen } = await mountInstructivo();
+  sessionStorage.setItem("ConfigEmpresa", JSON.stringify({ existemaster: true }));
   pricing.opcionCostos = [option(1, true)];
   vi.spyOn(pricing, "loadQuotePair").mockResolvedValue(false);
 
   await screen.abrirSeleccionDeQuoteAAprobar();
 
-  expect(Swal.fire).toHaveBeenCalledWith({
-    icon: "warning",
-    title: "Advertencia",
-    text: "No pudimos comprobar si esta cotización está unificada con una de Aduanas. Revisa tu conexión e inténtalo de nuevo.",
-  });
-  expect(screen.seleccionQuoteAprobar).toBe(false);
+  expect(Swal.fire).not.toHaveBeenCalled();
+  expect(screen.seleccionQuoteAprobar).toBe(true);
 });
 
-test.each<[string, (screen: InstructivoState) => Promise<unknown>]>([
-  ["an existing expediente", (screen) => screen.continuarAprobarHouses()],
-  ["a new expediente", (screen) => screen.chooseExpediente()],
-])("the pair is read again right before %s is approved, and a stop cancels the approval", async (_case, approve) => {
+/** The sales sent to Operaciones for a quote with Pricing's own customs taxes: FOB 1000 and a 10% ad valorem. */
+async function approvalSalesWith(pair: typeof READY_PAIR | null) {
   const { pricing, screen } = await mountInstructivo();
+  pricing.listServices = [{ id: 5, service: "IMPUESTOS", codebegend: "DE", status: 1, code_service: 15, id_begend: 3, id_groupservices: 15 }];
+  pricing.datosPrincipales = { id: 77, nombre: "CLIENTE", idsentido: 1, idtipocarga: 3, idincoterms: 9, containers: [], amount: 1000, volumen: 1, peso: 100 };
+  pricing.opcionCostos = [
+    {
+      ...option(1, true),
+      listImpuestos: [
+        { id: 3, codigo: "03", codigo01: 0, descripcion: "SEGURO" },
+        { id: 5, codigo: "05", codigo01: 10, descripcion: "AD VALOREM" },
+      ],
+    },
+  ];
+  pricing.quotePair = pair;
+  vi.spyOn(pricing, "loadQuotePair").mockResolvedValue(true);
   pricing.listIngresosInstructivoAprobar = [
     { nro_propuesta: 1, dataIngresos: [{ descripcion: "TOTAL", igv: 18, valor: 118 }], dataCostos: [], dataVentas: [], totalIngresos: 0, totalCostos: 0 },
   ];
   screen.nro_propuesta = 1;
   screen.id_exp = 5;
-  vi.spyOn(pricing, "loadQuotePair").mockImplementation(async () => {
-    pricing.quotePair = pairStoppedBy(SEND_STOP);
-    return true;
-  });
-  const sent = vi.spyOn(pricing, "aprobarCotizacion").mockResolvedValue(true);
+  screen.seleccionQuoteAprobar = true;
+  const approve = vi.spyOn(pricing, "aprobarCotizacion").mockResolvedValue(true);
+  vi.spyOn(pricing, "GuardaCostosFinalesQuote").mockResolvedValue(undefined);
 
-  await approve(screen);
+  await screen.continuarAprobarHouses();
 
-  expect(Swal.fire).toHaveBeenCalledWith({ icon: "warning", title: "Advertencia", text: SEND_STOP });
-  expect(sent).not.toHaveBeenCalled();
+  const sales = (approve.mock.calls[0]![0] as AprobacionCotizacion).listVentasInstructivo as { service: string; total: number }[];
+  return sales.find((sale) => sale.service === "IMPUESTO DE LA ADUANA");
+}
+
+test("a quote unified with a ready Aduanas quote sends its own customs taxes, as a quote without a pair does", async () => {
+  const lone = await approvalSalesWith(null);
+  const unified = await approvalSalesWith(READY_PAIR);
+
+  expect(lone?.total).toBeGreaterThan(0);
+  expect(unified).toEqual(lone);
+});
+
+test("reversing a unified quote asks only about the Pricing quote", async () => {
+  const { pricing, screen } = await mountInstructivo();
+  pricing.quotePair = READY_PAIR;
+
+  await screen.reversar();
+
+  expect(vi.mocked(Swal.fire).mock.calls[0]![0]).toMatchObject({ title: "¿Desea reversar la aprobación?" });
+  expect(JSON.stringify(vi.mocked(Swal.fire).mock.calls[0]![0])).not.toContain("Aduanas");
 });

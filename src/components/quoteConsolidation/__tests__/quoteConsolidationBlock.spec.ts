@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { AduanaBlock, AduanaBlockLine } from "../quoteConsolidationApi";
-import { blockForPdf, blockIncomeRows, blockLineDetail, blockTaxRows, blockTotal, withoutOwnAduana } from "../quoteConsolidationBlock";
+import { blockForPdf, blockLineDetail, blockTotal } from "../quoteConsolidationBlock";
 
 const format = (value: number) => `$${value}`;
 const line = (fields: Partial<AduanaBlockLine> = {}): AduanaBlockLine => ({
@@ -17,21 +17,6 @@ const block = (fields: Partial<AduanaBlock> = {}): AduanaBlock => ({
   total: 360,
   ...fields,
 });
-const COSTS = [
-  { id: 1, esaduanaflag: 1 },
-  { id: 2, esaduanaflag: 0 },
-  { id: 3, esaduanaflag: true },
-  { id: 4 },
-];
-
-test("without a block Pricing keeps its Aduana lines", () => {
-  expect(withoutOwnAduana(COSTS, null)).toEqual(COSTS);
-});
-
-test("with a block Pricing's Aduana lines are left out and the rest stays", () => {
-  expect(withoutOwnAduana(COSTS, block()).map((cost) => cost.id)).toEqual([2, 4]);
-});
-
 test("a quote without a block adds nothing to the total", () => {
   expect(blockTotal(null)).toBe(0);
 });
@@ -66,26 +51,4 @@ test("the PDF block carries every amount formatted", () => {
 
 test("taxes charged on the concepts travel to the PDF only when there are any", () => {
   expect(blockForPdf(block({ concept_taxes: 54, total: 414 }), "45-A", format)?.impuestosConceptos).toBe("$54");
-});
-
-test("the block's concepts are income rows of the instructivo summary, without a tax of their own", () => {
-  expect(blockIncomeRows(block())).toEqual([{ concepto: "Comisión", monto: 300, igv: 0, total: 300 }]);
-});
-
-test("the block's taxes are the tax rows of the instructivo summary and add up to everything Aduanas charges in taxes", () => {
-  const rows = blockTaxRows(block({ concept_taxes: 9, total: 369 }));
-
-  expect(rows.map((row) => [row.descripcion, row.monto])).toEqual([
-    ["Ad Valorem (6% del CIF)", 60],
-    ["Impuestos sobre servicios de aduana", 9],
-  ]);
-  expect(rows.every((row) => !row.base)).toBe(true);
-});
-
-test("a block whose concepts carry no tax adds no row for them", () => {
-  expect(blockTaxRows(block()).map((row) => row.descripcion)).toEqual(["Ad Valorem (6% del CIF)"]);
-});
-
-test("without a block the instructivo summary gets no rows from Aduanas", () => {
-  expect([blockIncomeRows(null), blockTaxRows(null)]).toEqual([[], []]);
 });

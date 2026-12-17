@@ -6,7 +6,6 @@ import { useEnterprisesStore } from "@/stores/enterprises";
 import { currencyFormat } from "@/utils/cotizacion";
 import { useImpuestosInstructivo } from "@/composables/useImpuestosInstructivo";
 import type { LineaInstructivo } from "@/types/cotizacion";
-import { blockIncomeRows } from "@/components/quoteConsolidation/quoteConsolidationBlock";
 
 // Instructivo de embarque · 04 Resumen financiero: totales de ingresos, costos e impuestos de la opción que se ve,
 // con su detalle en un modal ("Ver detalles").
@@ -39,12 +38,11 @@ const aprobacion = computed(() =>
 const esConcepto = (linea: LineaInstructivo, campo: "descripcion" | "proveedor") =>
   !!linea.service && !["SubTotal", "TOTAL"].includes(String(linea[campo] ?? ""));
 
-const ingresos = computed(() => [
-  ...(aprobacion.value?.dataIngresos ?? [])
+const ingresos = computed(() =>
+  (aprobacion.value?.dataIngresos ?? [])
     .filter((linea) => esConcepto(linea, "descripcion"))
     .map((linea) => ({ concepto: String(linea.service), monto: numero(linea.valor), igv: numero(linea.igv), total: numero(linea.total) })),
-  ...blockIncomeRows(pricingStore.aduanaBlock),
-]);
+);
 const totalIngresos = computed(() => ({
   monto: ingresos.value.reduce((suma, l) => suma + l.monto, 0),
   igv: ingresos.value.reduce((suma, l) => suma + l.igv, 0),
