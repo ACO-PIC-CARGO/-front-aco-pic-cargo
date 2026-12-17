@@ -14,6 +14,10 @@ import type { Destino, InstructivosFilter, PricingInstructivoRow } from "./prici
 const permissions = usePermissions();
 const canExport = permissions.can("PricingInstructivos", "EXPORTAR");
 const canOpenQuote = permissions.canOpen("lstQuote");
+const canOpenControlGastos = permissions.canOpen("listControlGastos");
+const canOpenTraffic = permissions.canOpen("lstTraffic");
+const showActions = canOpenQuote || canOpenControlGastos || canOpenTraffic;
+const canOpenExpediente = (row: PricingInstructivoRow) => (row.id_master ? canOpenControlGastos : canOpenTraffic);
 const { smAndDown, width: displayWidth } = useDisplay();
 
 // Por defecto el mes en curso.
@@ -31,7 +35,7 @@ const message = ref("");
 
 const DESTINO_STYLE: Record<Destino, { icon: string; color: string; title: string }> = {
   OPERATIVO: { icon: "mdi-ferry", color: "#1565c0", title: "Pasaron a Operativo" },
-  TRÁFICO: { icon: "mdi-truck-fast-outline", color: "#e65100", title: "Pasaron a Tráfico" },
+  TRÁFICO: { icon: "mdi-truck-fast-outline", color: "#e65100", title: "Siguen en Tráfico" },
 };
 
 const groups = computed(() => groupByDestino(rows.value));
@@ -83,9 +87,20 @@ async function exportExcel() {
   exporting.value = false;
 }
 
-// El ojo abre la cotización (solo ver) en una pestaña nueva.
+// "Ver cotización" abre la cotización (solo ver) y "Ver expediente" el expediente, en una pestaña nueva:
+// con máster, su Control de Gastos (como "Ver" del listado de Control de Gastos); sin máster, el expediente de Tráfico.
+function openInNewTab(location: Parameters<typeof router.resolve>[0]) {
+  window.open(router.resolve(location).href, "_blank", "noopener");
+}
 function openQuote(row: PricingInstructivoRow) {
-  window.open(router.resolve({ name: "verQuote", params: { id: row.id_quote } }).href, "_blank", "noopener");
+  openInNewTab({ name: "verQuote", params: { id: row.id_quote } });
+}
+function openExpediente(row: PricingInstructivoRow) {
+  if (row.id_master && row.master_branch) {
+    openInNewTab({ name: "verControlGasto", params: { id: row.id_master, id_branch: row.master_branch } });
+    return;
+  }
+  openInNewTab({ name: "trafficVer", params: { id: row.id_house } });
 }
 
 const emptyText = computed(() => {
@@ -94,7 +109,7 @@ const emptyText = computed(() => {
   if (search.value) return "No hay cargas que coincidan con la búsqueda.";
   return `No hay cargas que pasaran a ${tab.value === "OPERATIVO" ? "Operativo" : "Tráfico"} con los filtros elegidos.`;
 });
-const columns = computed(() => (canOpenQuote ? 12 : 11));
+const columns = computed(() => (showActions ? 12 : 11));
 </script>
 
 <template>
@@ -113,7 +128,7 @@ const columns = computed(() => (canOpenQuote ? 12 : 11));
             Instructivos de Pricing
           </h2>
           <div class="text-body-large">
-            Cargas que pasaron a Operativo o a Tráfico. {{ rangeText }}.
+            Cargas que pasaron a Operativo (incluye las que Tráfico ya envió a Operaciones) y las que siguen en Tráfico. {{ rangeText }}.
           </div>
         </div>
       </div>
@@ -209,7 +224,7 @@ const columns = computed(() => (canOpenQuote ? 12 : 11));
                 Ganancia (USD)
               </th>
               <th
-                v-if="canOpenQuote"
+                v-if="showActions"
                 class="text-center"
               >
                 Ver
@@ -263,17 +278,35 @@ const columns = computed(() => (canOpenQuote ? 12 : 11));
                   {{ usd(amount(row.ganancia)) }}
                 </td>
                 <td
-                  v-if="canOpenQuote"
+                  v-if="showActions"
                   class="text-center"
                 >
-                  <v-btn
-                    icon="mdi-eye-outline"
-                    variant="text"
-                    size="small"
-                    color="primary"
-                    :aria-label="`Ver cotización ${row.quote}`"
-                    @click="openQuote(row)"
-                  />
+                  <div class="d-flex flex-column ga-1 align-stretch py-1">
+                    <v-btn
+                      v-if="canOpenQuote"
+                      prepend-icon="mdi-eye-outline"
+                      variant="tonal"
+                      size="small"
+                      color="primary"
+                      class="pricing-instructivos__ver"
+                      :aria-label="`Ver cotización ${row.quote} en una pestaña nueva`"
+                      @click="openQuote(row)"
+                    >
+                      Ver Cotización
+                    </v-btn>
+                    <v-btn
+                      v-if="canOpenExpediente(row)"
+                      prepend-icon="mdi-eye-outline"
+                      variant="tonal"
+                      size="small"
+                      color="teal-darken-1"
+                      class="pricing-instructivos__ver"
+                      :aria-label="`Ver expediente ${row.expediente} en una pestaña nueva`"
+                      @click="openExpediente(row)"
+                    >
+                      Ver Expediente
+                    </v-btn>
+                  </div>
                 </td>
               </tr>
               <tr class="pricing-instructivos__total">
@@ -283,7 +316,7 @@ const columns = computed(() => (canOpenQuote ? 12 : 11));
                 <td class="text-right text-no-wrap">
                   {{ usd(visibleProfit) }}
                 </td>
-                <td v-if="canOpenQuote" />
+                <td v-if="showActions" />
               </tr>
             </template>
           </tbody>
@@ -308,6 +341,12 @@ const columns = computed(() => (canOpenQuote ? 12 : 11));
 </template>
 
 <style scoped>
+.pricing-instructivos__ver {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+  justify-content: flex-start;
+}
 .pricing-instructivos__header {
   display: flex;
   align-items: center;

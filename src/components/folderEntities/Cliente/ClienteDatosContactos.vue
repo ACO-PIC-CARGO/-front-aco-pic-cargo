@@ -99,6 +99,15 @@ const dialogForm = useTemplateRef<{ validate: () => Promise<{ valid: boolean }> 
 const dialogTitle = computed(() => DIALOG_TITLES[dialogKind.value][target.value ? 1 : 0]);
 
 function openDialog(kind: DialogKind, row: TelefonoEntidad | EmailEntidad | ContactoEntidad | null = null) {
+  // Phones and contacts take their country code from the client's country, so it must be chosen first.
+  if (!entitiesStore.cliente.id_pais) {
+    Swal.fire({
+      icon: "warning",
+      title: "Falta el país",
+      text: "Elige el país del cliente antes de agregar teléfonos, correos o contactos.",
+    });
+    return;
+  }
   dialogKind.value = kind;
   target.value = row;
   if (kind === "telefono") draftTelefono.value = { id_tipotelefono: "", telefono: "", ...(row as TelefonoEntidad) };

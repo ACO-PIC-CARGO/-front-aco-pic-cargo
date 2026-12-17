@@ -14,6 +14,9 @@ export interface PricingInstructivoRow {
   tipo: string;
   subtipo: string;
   ganancia: number | string;
+  /** Máster del house y su sucursal; null mientras la carga siga en Tráfico. */
+  id_master: number | null;
+  master_branch: number | null;
 }
 
 export interface DestinoGroup {
@@ -67,6 +70,7 @@ export interface InstructivosFilter {
   id_status: number | null;
   id_modality: number | null;
   id_shipment: number | null;
+  id_shipment_subtype: number | null;
   id_incoterm: number | null;
   id_temperatura: number | null;
   creacion_desde: string | null;
@@ -93,6 +97,7 @@ export const emptyFilter = (desde: string | null, hasta: string | null): Instruc
   id_status: null,
   id_modality: null,
   id_shipment: null,
+  id_shipment_subtype: null,
   id_incoterm: null,
   id_temperatura: null,
   creacion_desde: null,

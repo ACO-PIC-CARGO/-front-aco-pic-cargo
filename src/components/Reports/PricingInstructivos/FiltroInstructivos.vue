@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import http from "@/api/http";
 import type { ApiResponse } from "@/types/api";
 import { useAppStore } from "@/stores/app";
 import { usePricingStore } from "@/stores/pricing";
 import { useMasterusuariosStore } from "@/stores/masterusuarios";
+import { useShipmentSubtypeStore } from "@/stores/shipmentSubtype";
 import { chosenOptionTitle } from "@/utils/selectOptions";
 import FormatFecha from "@/components/comun/FormatFecha.vue";
 import { emptyFilter, filterProblem } from "./pricingInstructivos";
@@ -24,6 +25,15 @@ watch(
   (value) => (draft.value = { ...value }),
 );
 const problem = ref("");
+
+// Sub tipo de embarque depende del tipo de embarque, igual que en la cotización.
+const shipmentSubtypeStore = useShipmentSubtypeStore();
+const shipmentSubtypes = computed(() => shipmentSubtypeStore.ofShipment(draft.value.id_shipment));
+function cambiarTipoEmbarque() {
+  if (!shipmentSubtypes.value.some((subtype) => subtype.id === draft.value.id_shipment_subtype)) {
+    draft.value.id_shipment_subtype = null;
+  }
+}
 
 const GESTION_OPTIONS = [
   { title: "Sin gestión confirmada", value: "SIN" },
@@ -68,6 +78,7 @@ onMounted(async () => {
     pricingStore.listQuoteStatus.length ? null : pricingStore.getQuoteStatus(),
     pricingStore.listModality.length ? null : pricingStore.getModality(),
     pricingStore.listShipment.length ? null : pricingStore.getShipment(),
+    shipmentSubtypeStore.subtypes.length ? null : shipmentSubtypeStore.load(),
     pricingStore.listIncoterms.length ? null : pricingStore.getIncoterms(),
     masterusuariosStore.lstTemperatura?.length ? null : masterusuariosStore.cargarTemperaturaLeds(),
     loadGestores(),
@@ -231,7 +242,7 @@ onMounted(async () => {
         </v-col>
         <v-col
           cols="12"
-          md="4"
+          md="6"
         >
           <v-autocomplete
             v-model="draft.id_modality"
@@ -245,21 +256,7 @@ onMounted(async () => {
         </v-col>
         <v-col
           cols="12"
-          md="4"
-        >
-          <v-autocomplete
-            v-model="draft.id_shipment"
-            :items="pricingStore.listShipment"
-            item-title="embarque"
-            item-value="id"
-            label="Tipo de carga"
-            density="compact"
-            clearable
-          />
-        </v-col>
-        <v-col
-          cols="12"
-          md="4"
+          md="6"
         >
           <v-autocomplete
             v-model="draft.id_incoterm"
@@ -267,6 +264,39 @@ onMounted(async () => {
             item-title="name"
             item-value="id"
             label="Incoterm"
+            density="compact"
+            clearable
+          />
+        </v-col>
+        <v-col
+          cols="12"
+          md="6"
+        >
+          <v-autocomplete
+            v-model="draft.id_shipment"
+            :items="pricingStore.listShipment"
+            item-title="embarque"
+            item-value="id"
+            label="Tipo de embarque"
+            density="compact"
+            clearable
+            @update:model-value="cambiarTipoEmbarque"
+          />
+        </v-col>
+        <v-col
+          cols="12"
+          md="6"
+        >
+          <v-autocomplete
+            v-model="draft.id_shipment_subtype"
+            :items="shipmentSubtypes"
+            item-title="name"
+            item-value="id"
+            label="Sub tipo de embarque"
+            :placeholder="draft.id_shipment ? '' : 'Elige primero el tipo de embarque'"
+            persistent-placeholder
+            :disabled="!draft.id_shipment"
+            no-data-text="Este tipo de embarque no tiene sub tipos"
             density="compact"
             clearable
           />
