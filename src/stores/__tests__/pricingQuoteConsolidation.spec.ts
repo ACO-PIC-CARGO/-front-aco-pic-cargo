@@ -317,13 +317,13 @@ test.each([
   expect(printed.taxes).toHaveLength(1);
 });
 
-/** The local charges belong to service 5, which the unification left unchecked. */
-const LOCAL_SERVICE_UNCHECKED = { id: 6, service: "GASTOS LOCALES", codebegend: "DE", status: 0, code_service: 5, id_groupservices: 5, id_begend: 3 };
+/** The local charges belong to service code 5, unchecked by the unification; their group is not the checkbox's. */
+const LOCAL_SERVICE_UNCHECKED = { id: 6, service: "GASTOS LOCALES COLOADER", codebegend: "DE", status: 0, code_service: 5, id_groupservices: 57, id_begend: 3 };
 function withLocalServiceUnchecked(pricing: ReturnType<typeof usePricingStore>) {
   pricing.listServices = [...pricing.listServices, LOCAL_SERVICE_UNCHECKED];
   pricing.opcionCostos = pricing.opcionCostos.map((option) => ({
     ...option,
-    listCostos: option.listCostos.map((cost) => (cost.eslocalflag ? { ...cost, id_groupservices: 5 } : cost)),
+    listCostos: option.listCostos.map((cost) => (cost.eslocalflag ? { ...cost, code_service: "5", id_groupservices: 5 } : cost)),
   }));
   return pricing;
 }
