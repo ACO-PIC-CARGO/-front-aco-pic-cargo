@@ -39,6 +39,16 @@ const itemsModality = computed(() => appStore.itemsModality);
 const frmQuote = useTemplateRef("frmQuote");
 const frmComentario = useTemplateRef("frmComentario");
 
+// leyenda de colores de las filas (mismos del Reporte Control de File; la fecha es disponibilidad en
+// importación y ETD en exportación)
+const LEYENDA = [
+  { clase: "llego", texto: "Cargas Llegadas" },
+  { clase: "llegar", texto: "Cargas a 5 días de llegar" },
+  { clase: "vencido", texto: "Llegó y sigue abierto" },
+  { clase: "transito", texto: "Falta más de 5 días" },
+  { clase: "otro", texto: "Sin sentido Imp./Exp." },
+  { clase: "anulado", texto: "Anulado" },
+];
 const loading = ref(false);
 const dialogUrl = ref(false);
 const url_folderonedrive = ref("");
@@ -543,15 +553,16 @@ onMounted(async () => {
           NUEVO EXPEDIENTE
         </v-btn>
         <v-spacer />
+        <!-- mismos colores que el Reporte Control de File -->
         <div class="master-list__legend">
           <span
-            class="master-list__legend-dot master-list__legend-dot--llego"
-          />
-          Cargas Llegadas
-          <span
-            class="master-list__legend-dot master-list__legend-dot--llegar"
-          />
-          Cargas a 5 días de llegar
+            v-for="l in LEYENDA"
+            :key="l.clase"
+            class="master-list__legend-item"
+          >
+            <span :class="['master-list__legend-dot', `master-list__legend-dot--${l.clase}`]" />
+            {{ l.texto }}
+          </span>
         </div>
       </div>
 
@@ -1330,10 +1341,16 @@ onMounted(async () => {
 }
 .master-list__legend {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: 4px 14px;
+  max-width: 560px;
   font-size: 12px;
   color: #4b5563;
+}
+.master-list__legend-item .master-list__legend-dot {
+  margin-left: 0;
 }
 .master-list__legend-dot {
   display: inline-block;
@@ -1347,6 +1364,25 @@ onMounted(async () => {
 }
 .master-list__legend-dot--llegar {
   background: #fddd0c;
+}
+.master-list__legend-dot--vencido {
+  background: #f8bbd0;
+}
+.master-list__legend-dot--transito {
+  background: #cfd8dc;
+}
+.master-list__legend-dot--otro {
+  background: #e1bee7;
+}
+.master-list__legend-dot--anulado {
+  background: #ffd9d9;
+  border: 1px solid #b71c1c;
+}
+.master-list__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
 }
 .master-list__table :deep(thead th) {
   background: #eef2f7 !important;
@@ -1386,13 +1422,15 @@ onMounted(async () => {
 }
 
 /* colores de fila: el <tr> lo pinta Vuetify por dentro, por eso van con :deep (si no, el scoped no los alcanza) */
-.master-list__table :deep(tr.rowRed) > td {
-  background: #e2e8ec !important;
-  color: #000000;
+/* colores del Reporte Control de File: ya llegó y sigue abierto, falta más, ni importación ni exportación */
+.master-list__table :deep(tr.rowVencido) > td {
+  background: #f8bbd0 !important;
 }
-.master-list__table :deep(tr.rowRedMark) > td {
-  background: #b6c8d4 !important;
-  color: #000000;
+.master-list__table :deep(tr.rowTransito) > td {
+  background: #cfd8dc !important;
+}
+.master-list__table :deep(tr.rowOtro) > td {
+  background: #e1bee7 !important;
 }
 /* carga llegada (verde) y a 5 días de llegar (amarillo), igual que la leyenda */
 .master-list__table :deep(tr.rowLlego) > td {

@@ -237,6 +237,12 @@ const routes = [
         component: () => import("../views/folderReports/ReportsControlFileView.vue"),
       },
       {
+        // GERENCIA > REPORTES > ALERTAS ENVIADAS: enviado / mostrado (con imagen) / acción de cada aviso emergente
+        path: "gerencia/alertas-enviadas",
+        name: "alertasRegistro",
+        component: () => import("../views/Gerencia/AlertasRegistro.vue"),
+      },
+      {
         path: "folderReports/traffic",
         name: "reportsTraffic",
         component: () => import("../views/folderTraffic/ReportTrafficView.vue"),

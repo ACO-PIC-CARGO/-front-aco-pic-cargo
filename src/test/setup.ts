@@ -40,3 +40,7 @@ if (typeof window !== "undefined" && !("visualViewport" in window && window.visu
     configurable: true,
   });
 }
+
+// cada prueba es una sola pestaña de ACO: sin BroadcastChannel (el de Node cruzaría avisos entre pruebas);
+// la coordinación entre pestañas se prueba aparte en utils/__tests__/avisosPestanas.spec.ts con un canal propio
+Reflect.deleteProperty(globalThis, "BroadcastChannel");

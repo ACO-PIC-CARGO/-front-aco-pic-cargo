@@ -1,16 +1,24 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import PricingRequestNotice from "@/components/folderPricing/QuoteNotifications/PricingRequestNotice.vue";
 import ReturnedNotice from "@/components/folderPricing/QuoteNotifications/ReturnedNotice.vue";
 import { noticeAsQuoteNotice } from "./aduanaQuoteFlow";
 import { aduanaFromPricingResult } from "./aduanaQuoteFromPricing";
 import { useAduanaQuoteNoticeInbox, type NoticeSource } from "./useAduanaQuoteNoticeInbox";
+import { infoDeAviso, useAlertaRegistro } from "@/composables/useAlertaRegistro";
 
 const props = defineProps<{ socket: NoticeSource }>();
 
 const router = useRouter();
 const { current, open, dismiss } = useAduanaQuoteNoticeInbox(props.socket);
+
+// Registro de alertas (GERENCIA): mostrado con su imagen y cada botón que se pulse
+const dialogo = ref<{ contentEl?: HTMLElement | null } | null>(null);
+useAlertaRegistro(
+  computed(() => dialogo.value?.contentEl ?? null),
+  computed(() => (current.value ? infoDeAviso("aviso-cotizacion-aduana", "COTIZACION_ADUANA", current.value) : null)),
+);
 
 const shown = computed(() => (current.value ? noticeAsQuoteNotice(current.value) : null));
 const maxWidth = computed(() => (shown.value?.kind === "pricing_request" ? 640 : 450));
@@ -27,6 +35,7 @@ function viewQuote() {
 
 <template>
   <v-dialog
+    ref="dialogo"
     :model-value="!!shown"
     persistent
     :max-width="maxWidth"

@@ -63,6 +63,10 @@ export interface ControlGastoMaster {
   url_folderonedrive?: string;
   folders_quote?: unknown;
   id_branch?: number;
+  /** FCL: en "Datos de la carga" se muestran los contenedores en lugar de bultos / peso / volumen. */
+  master_fcl?: boolean | null;
+  /** "2 x 40' HC (MSKU1234567), 1 x 20' ST" */
+  master_contenedores?: string | null;
   [campo: string]: unknown;
 }
 

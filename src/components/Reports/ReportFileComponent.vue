@@ -3,13 +3,14 @@ import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useAppStore } from "@/stores/app";
 import Swal from "sweetalert2";
-import FormatFecha from "../comun/FormatFecha.vue";
+import FiltroExpedientesPanel from "../filtros/FiltroExpedientesPanel.vue";
+import { filtroExpedientesVacio, paramsControlFile } from "../filtros/filtroExpedientes";
 import { useReportesStore } from "@/stores/reportes";
 import { reportDay } from "@/utils/operationalReports";
 import { usePermissions } from "@/composables/usePermissions";
+import type { FiltroExpedientesRaiz } from "@/types/app";
 import type {
   ExpedienteMasterReporte,
-  FiltroControlFile,
   ResumenOperador,
 } from "@/types/reportes";
 
@@ -28,28 +29,15 @@ const itemsReportFileAll = computed<ExpedienteMasterReporte[]>(
 );
 
 const filterFlag = ref(false);
-const filtro = ref<FiltroControlFile>({
-  status_op: "0",
-  status_admin: "",
-  sentido: "",
-  desde: "",
-  id_operativo: "",
-  hasta: "",
-  salidaflag: null,
-  llegadaflag: null,
-  disponibilidadflag: null,
+// mismo panel de filtros que la Lista de Expedientes; por defecto, expedientes operativos abiertos
+const filtroInicial = (): FiltroExpedientesRaiz => ({
+  ...filtroExpedientesVacio(),
+  status_operativo: "0",
+  status_administrativo: "2",
 });
-const filtroAplicado = ref<FiltroControlFile>({ ...filtro.value });
-const itemsStatusExpedientes = [
-  { id: "0", name: "Abierto" },
-  { id: "1", name: "Cerrado" },
-  { id: "", name: "Todos" },
-];
-const itemsSentido = [
-  { id: "1", name: "Importación" },
-  { id: "2", name: "Exportación" },
-  { id: "", name: "Todos" },
-];
+const filtro = ref<FiltroExpedientesRaiz>(filtroInicial());
+// lo último buscado, en el formato del backend (también lo usan los PDF)
+const filtroAplicado = ref<Record<string, unknown>>(paramsControlFile(filtro.value));
 
 const headers = [
   { title: "EXP MASTER", key: "datos_expedientes" },
@@ -72,7 +60,7 @@ const resumenOperador = ref<Record<string, ResumenOperador> | never[]>([]);
 onMounted(async () => {
   loading.value = true;
   await appStore._getOperador();
-  await appStore._getControlFileAll(filtro.value);
+  await appStore._getControlFileAll({ ...filtroAplicado.value });
   await getResumen();
   loading.value = false;
 });
@@ -110,12 +98,17 @@ function selectHouse(id: number): void {
 async function refreshReport(): Promise<void> {
   loading.value = true;
   filterFlag.value = true;
-  await appStore._getControlFileAll(filtro.value);
-  filtroAplicado.value = { ...filtro.value };
+  const params = paramsControlFile(filtro.value);
+  await appStore._getControlFileAll({ ...params });
+  filtroAplicado.value = params;
   await getResumen();
   appStore.reportsDialog = false;
   filterFlag.value = false;
   loading.value = false;
+}
+async function limpiarFiltros(): Promise<void> {
+  filtro.value = filtroInicial();
+  await refreshReport();
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -150,14 +143,15 @@ async function _generatePDF(): Promise<boolean | undefined> {
 
   generandoPdf.value = true;
   try {
+    // los dos PDF imprimen lo filtrado ("Filtros aplicados"): van los nombres de lo elegido
+    const operador = (appStore.itemsOperadorList || []).find(
+      (item) => String(item.id) === String(filtroAplicado.value.id_operativo ?? ""),
+    )?.namelong;
+    const filtros = { ...filtroAplicado.value, operador: operador ?? null };
     if (eleccion.isConfirmed) {
-      // el nombre del operador elegido se imprime en "Filtros aplicados"
-      const operador = (appStore.itemsOperadorList || []).find(
-        (item) => String(item.id) === String(filtroAplicado.value.id_operativo ?? ""),
-      )?.namelong;
-      await reportesStore.exportReporteFileNuevo({ ...filtroAplicado.value, operador: operador ?? null });
+      await reportesStore.exportReporteFileNuevo(filtros);
     } else {
-      await reportesStore.exportReporteFile({ ...filtroAplicado.value });
+      await reportesStore.exportReporteFile(filtros);
     }
   } catch (error) {
     console.error("Generar PDF Control de File:", error);
@@ -178,155 +172,23 @@ function getColor(color: string): string {
 
 <template>
   <div>
-    <v-dialog
+    <!-- filtros: mismo panel lateral que la Lista de Expedientes -->
+    <v-navigation-drawer
+      v-if="appStore.reportsDialog"
       v-model="appStore.reportsDialog"
-      width="600"
-      persistent
+      location="right"
+      width="30%"
+      temporary
     >
-      <v-card>
-        <v-card-title class="text-headline-medium bg-grey-lighten-2">
-          Filtros Generales
-        </v-card-title>
-
-        <v-card-text class="mt-5">
-          <v-autocomplete
-            :items="itemsStatusExpedientes"
-            v-model="filtro.status_op"
-            item-value="id"
-            item-title="name"
-            label="Estado de Expediente Operativo"
-            density="compact"
-          />
-          <v-autocomplete
-            :items="itemsStatusExpedientes"
-            v-model="filtro.status_admin"
-            item-value="id"
-            item-title="name"
-            label="Estado de Expediente Administrativo"
-            density="compact"
-          />
-          <v-autocomplete
-            :items="itemsSentido"
-            item-value="id"
-            item-title="name"
-            label="Sentido"
-            v-model="filtro.sentido"
-            density="compact"
-          />
-          <p class="my-0 py-0">
-            Confirmación Salida
-          </p>
-          <v-radio-group
-            v-model="filtro.salidaflag"
-            inline
-            density="compact"
-          >
-            <v-radio
-              label="Si"
-              :value="true"
-            />
-            <v-radio
-              label="No"
-              :value="false"
-            />
-            <v-radio
-              label="Todos"
-              :value="null"
-            />
-          </v-radio-group>
-          <p class="my-0 py-0">
-            Confirmación Llegada
-          </p>
-          <v-radio-group
-            v-model="filtro.llegadaflag"
-            inline
-            density="compact"
-          >
-            <v-radio
-              label="Si"
-              :value="true"
-            />
-            <v-radio
-              label="No"
-              :value="false"
-            />
-            <v-radio
-              label="Todos"
-              :value="null"
-            />
-          </v-radio-group>
-          <p class="my-0 py-0">
-            Confirmación Disponibilidad
-          </p>
-          <v-radio-group
-            v-model="filtro.disponibilidadflag"
-            inline
-            density="compact"
-          >
-            <v-radio
-              label="Si"
-              :value="true"
-            />
-            <v-radio
-              label="No"
-              :value="false"
-            />
-            <v-radio
-              label="Todos"
-              :value="null"
-            />
-          </v-radio-group>
-          <v-autocomplete
-            :items="appStore.itemsOperadorList"
-            item-value="id"
-            item-title="namelong"
-            label="Operador"
-            v-model="filtro.id_operativo"
-            clearable
-            density="compact"
-          />
-          <p>Fecha de Disponibilidad</p>
-          <FormatFecha
-            :dense="true"
-            label="Fecha Desde"
-            id="filtroDesde"
-            v-model="filtro.desde"
-          />
-          <FormatFecha
-            :dense="true"
-            label="Fecha Hasta"
-            id="filtroHasta"
-            v-model="filtro.hasta"
-          />
-          <!-- <v-text-field v-model="filtro.desde" type="date" label="Fecha Inicio">
-          </v-text-field>
-          <v-text-field v-model="filtro.hasta" type="date" label="Fecha Final">
-          </v-text-field> -->
-        </v-card-text>
-
-        <v-divider />
-
-        <v-card-actions>
-          <v-spacer />
-          <v-btn
-            color="primary"
-            :loading="loading"
-            variant="text"
-            @click="refreshReport()"
-          >
-            BUSCAR
-          </v-btn>
-          <v-btn
-            color="error"
-            :loading="loading"
-            variant="text"
-            @click="appStore.reportsDialog = !appStore.reportsDialog"
-          >
-            Cerrar
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+      <FiltroExpedientesPanel
+        v-model="filtro"
+        titulo="CONTROL DE FILE"
+        :cargando="loading"
+        @aceptar="refreshReport()"
+        @limpiar="limpiarFiltros()"
+        @cerrar="appStore.reportsDialog = false"
+      />
+    </v-navigation-drawer>
     <v-card elevation="0">
       <v-card-title class="d-flex align-center flex-wrap">
         LISTA DE EXPEDIENTES MASTER's

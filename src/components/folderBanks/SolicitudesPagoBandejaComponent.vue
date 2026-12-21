@@ -5,6 +5,8 @@ import { editadoEnBancos, operacionBanco, tieneVariosExpedientes, usuarioCorto }
 import ExpedienteVarios from "@/components/folderRequests/ExpedienteVarios.vue";
 import SoporteHoras from "@/components/folderBilling/SoporteHoras.vue";
 import { imprimirGerencia } from "@/utils/imprimirGerencia";
+import AccionesMenu from "@/components/comun/AccionesMenu.vue";
+import type { AccionFila } from "@/types/accionFila";
 import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useDisplay } from "vuetify";
@@ -476,17 +478,6 @@ function abrir(url: string | null | undefined) {
 defineExpose({ cargar });
 onMounted(cargar);
 // menú "Acciones" de la fila (mismo diseño que Ingresos por confirmar): ver, pago proveedor, editar, eliminar, rechazar
-interface AccionFila {
-  titulo: string;
-  detalle: string;
-  icono: string;
-  color: "azul" | "rojo" | "naranja" | "morado";
-  deshabilitado?: boolean;
-  ayuda?: string;
-  /** también en modo solo lectura */
-  soloVer?: boolean;
-  accion: () => void;
-}
 function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
   // la que viene del instructivo se ve con "Pago proveedor" (sin Ver solicitud)
   const lista: AccionFila[] = item.pago_instructivoflag ? [] : [{
@@ -1200,48 +1191,10 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
             >
               Ver motivo
             </v-btn>
-            <v-menu location="bottom end">
-              <template #activator="{ props: menu }">
-                <v-btn
-                  v-bind="menu"
-                  size="small"
-                  variant="flat"
-                  color="primary"
-                  class="spb__menubtn"
-                  prepend-icon="mdi-dots-horizontal"
-                  append-icon="mdi-menu-down"
-                  data-modo-ver="permitido"
-                  :loading="eliminandoSolicitud === item.id"
-                >
-                  Acciones
-                </v-btn>
-              </template>
-              <div class="spb__menu">
-                <template
-                  v-for="(a, i) in accionesMenu(item)"
-                  :key="a.titulo"
-                >
-                  <v-divider v-if="i > 0" />
-                  <button
-                    type="button"
-                    class="spb__menuitem"
-                    :class="`spb__menuitem--${a.color}`"
-                    :disabled="a.deshabilitado"
-                    :title="a.ayuda"
-                    :data-modo-ver="a.soloVer ? 'permitido' : undefined"
-                    @click="a.accion()"
-                  >
-                    <v-icon size="26">
-                      {{ a.icono }}
-                    </v-icon>
-                    <span>
-                      <b>{{ a.titulo }}</b>
-                      <small>{{ a.detalle }}</small>
-                    </span>
-                  </button>
-                </template>
-              </div>
-            </v-menu>
+            <AccionesMenu
+              :acciones="accionesMenu(item)"
+              :cargando="eliminandoSolicitud === item.id"
+            />
           </div>
         </template>
         <template #[`item.fecha_pago_banco`]="{ item }">
@@ -2011,65 +1964,6 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
 }
 
 /* acciones: editar, eliminar y ver */
-.spb__menubtn {
-  text-transform: none !important;
-  letter-spacing: 0 !important;
-  font-weight: 700 !important;
-  border-radius: 8px !important;
-  background: #1d4ed8 !important;
-}
-.spb__menu {
-  min-width: 290px;
-  padding: 6px;
-  border: 1px solid #e3e8f0;
-  border-radius: 12px;
-  background: #ffffff;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
-}
-.spb__menuitem {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  padding: 10px 12px;
-  border-radius: 8px;
-  text-align: left;
-}
-.spb__menuitem:hover:not(:disabled) {
-  background: #f5f7fb;
-}
-.spb__menuitem:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.spb__menuitem span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.spb__menuitem b {
-  font-size: 0.95rem;
-}
-.spb__menuitem small {
-  color: #5b6b86;
-  font-size: 0.8rem;
-}
-.spb__menuitem--azul .v-icon,
-.spb__menuitem--azul b {
-  color: #1d4ed8;
-}
-.spb__menuitem--rojo .v-icon,
-.spb__menuitem--rojo b {
-  color: #dc2626;
-}
-.spb__menuitem--naranja .v-icon,
-.spb__menuitem--naranja b {
-  color: #ea8a0c;
-}
-.spb__menuitem--morado .v-icon,
-.spb__menuitem--morado b {
-  color: #6d28d9;
-}
 .spb__acciones {
   display: inline-flex;
   align-items: center;

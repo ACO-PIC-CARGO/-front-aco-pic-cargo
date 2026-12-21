@@ -65,22 +65,23 @@ test("the order menu offers shipments and profit and reorders the table", async 
   await wrapper!.findAll(".top-clients__order .v-field")[0]!.trigger("mousedown");
   await flushPromises();
   const options = [...document.querySelectorAll(".v-overlay--active .v-list-item")];
-  expect(options.map((option) => option.textContent?.trim())).toEqual(["Cantidad de embarques", "Utilidad"]);
+  expect(options.map((option) => option.textContent?.trim())).toEqual(["Cantidad de embarques", "Profit PR", "Profit OP"]);
 
-  (options[1] as HTMLElement).click();
+  (options[2] as HTMLElement).click();
   await flushPromises();
   expect(clientsInOrder()).toEqual(["NOVA SAC", "COMERCIAL LIZET"]);
   expect(errorHandler).not.toHaveBeenCalled();
 });
 
-test("the columns go Embarques, Último embarque and then Utilidad; Último embarque sorts by date", async () => {
+test("the columns go Embarques, Último embarque, Profit PR and Profit OP; Último embarque sorts by date", async () => {
   await mountScreen();
   const headers = wrapper!.findAll("th.top-clients__sortable");
 
   expect(headers.map((header) => header.text())).toEqual([
     expect.stringContaining("Embarques"),
     expect.stringContaining("Último embarque"),
-    expect.stringContaining("Utilidad"),
+    expect.stringContaining("Profit PR"),
+    expect.stringContaining("Profit OP"),
   ]);
   await headers[1]!.trigger("click");
 
@@ -132,7 +133,7 @@ test("Exportar PDF prints the years and order on screen", async () => {
   sessionStorage.setItem("permissions", JSON.stringify({ controlled: ["TopClientes"], screens: [{ route: "TopClientes", actions: ["VER", "EXPORTAR"] }] }));
   await mountScreen();
   const year = new Date().getFullYear();
-  await wrapper!.findAll("th.top-clients__sortable")[2]!.trigger("click");
+  await wrapper!.findAll("th.top-clients__sortable")[3]!.trigger("click");
 
   await exportButton()!.trigger("click");
   await flushPromises();
@@ -166,7 +167,7 @@ test("Exportar Excel downloads the ranking with the same years and order", async
 
 const SHIPMENTS = [
   { id_client: 1, id_master: 77, id_branch: 1, code_master: "2026MBL01700", code_house: "2026HBL02500", fecha: "2026-03-05",
-    income_pr: 1200, cost_pr: 800, income_op: 1300, cost_op: 850, profit_op: 450 },
+    income_pr: 1200, cost_pr: 800, income_op: 1300, cost_op: 850, profit_pr: 400, profit_op: 450, houses_master: 3, reparto_pct: 66.67, reparto: "contenedores" },
 ];
 
 test("clicking a client opens its expedientes with income, cost and profit, and the eye opens the expediente", async () => {
@@ -185,6 +186,11 @@ test("clicking a client opens its expedientes with income, cost and profit, and 
   expect(detail).toContain("05/03/2026");
   expect(detail).toContain("US$ 1,200.00");
   expect(detail).toContain("US$ 850.00");
+  expect(detail).toContain("Cliente Varios");
+  expect(detail).toContain("Grupal");
+  expect(detail).toContain("3 houses · 66.67% de contenedores");
+  expect(detail).toContain("Profit PR");
+  expect(detail).toContain("US$ 400.00");
   expect(detail).toContain("US$ 450.00");
 
   await wrapper!.find('.top-clients__detail button[aria-label="Ver el control de gastos"]').trigger("click");

@@ -8,7 +8,7 @@ import router from "@/router";
 import { usePermissions } from "@/composables/usePermissions";
 import FolderTabs from "@/components/comun/FolderTabs.vue";
 import FiltroInstructivos from "./FiltroInstructivos.vue";
-import { activeFilters, amount, cargas, emptyFilter, filterParams, groupByDestino, matchesSearch, usd } from "./pricingInstructivos";
+import { activeFilters, amount, cargas, emptyFilter, filterParams, groupByDestino, matchesSearch, salidasText, usd } from "./pricingInstructivos";
 import type { Destino, InstructivosFilter, PricingInstructivoRow } from "./pricingInstructivos";
 
 const permissions = usePermissions();
@@ -44,10 +44,12 @@ const tabs = computed(() =>
     value: group.destino,
     title: DESTINO_STYLE[group.destino].title,
     subtitle: loading.value ? "Cargando..." : `${cargas(group.rows.length)} · Ganancia ${usd(group.ganancia)}`,
+    details: loading.value ? [] : salidasText(group.rows),
     icon: DESTINO_STYLE[group.destino].icon,
     color: DESTINO_STYLE[group.destino].color,
   })),
 );
+const totalProfit = computed(() => groups.value.reduce((sum, group) => sum + group.ganancia, 0));
 const current = computed(() => groups.value.find((group) => group.destino === tab.value)!);
 const visible = computed(() => current.value.rows.filter((row) => matchesSearch(row, search.value)));
 const visibleProfit = computed(() => visible.value.reduce((sum, row) => sum + amount(row.ganancia), 0));
@@ -109,7 +111,7 @@ const emptyText = computed(() => {
   if (search.value) return "No hay cargas que coincidan con la búsqueda.";
   return `No hay cargas que pasaran a ${tab.value === "OPERATIVO" ? "Operativo" : "Tráfico"} con los filtros elegidos.`;
 });
-const columns = computed(() => (showActions ? 12 : 11));
+const columns = computed(() => (showActions ? 14 : 13));
 </script>
 
 <template>
@@ -159,10 +161,39 @@ const columns = computed(() => (showActions ? 12 : 11));
       </div>
     </div>
 
-    <FolderTabs
-      v-model="tab"
-      :items="tabs"
-    />
+    <div class="pricing-instructivos__resumen">
+      <FolderTabs
+        v-model="tab"
+        :items="tabs"
+        class="pricing-instructivos__tabs"
+      />
+      <!-- Operativo + Tráfico -->
+      <div class="pricing-instructivos__totalizador">
+        <v-icon
+          size="28"
+          color="primary"
+        >
+          mdi-sigma
+        </v-icon>
+        <div>
+          <div class="pricing-instructivos__totalizador-titulo">
+            Total Operativo + Tráfico
+          </div>
+          <div v-if="loading">
+            Cargando...
+          </div>
+          <template v-else>
+            <div>{{ cargas(rows.length) }} · Ganancia {{ usd(totalProfit) }}</div>
+            <div
+              v-for="line in salidasText(rows)"
+              :key="line"
+            >
+              {{ line }}
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
 
     <v-card
       border
@@ -173,7 +204,7 @@ const columns = computed(() => (showActions ? 12 : 11));
       <div class="pricing-instructivos__toolbar pa-3">
         <v-text-field
           v-model="search"
-          label="Buscar quote, expediente, house, cliente o vendedor"
+          label="Buscar quote, expediente, house, MBL, cliente o vendedor"
           prepend-inner-icon="mdi-magnify"
           variant="outlined"
           density="compact"
@@ -208,6 +239,12 @@ const columns = computed(() => (showActions ? 12 : 11));
               </th>
               <th class="text-center">
                 House
+              </th>
+              <th class="text-center">
+                Máster (MBL)
+              </th>
+              <th class="text-center">
+                ETD
               </th>
               <th>Cliente</th>
               <th>Vendedor</th>
@@ -260,6 +297,18 @@ const columns = computed(() => (showActions ? 12 : 11));
                 <td class="text-center text-no-wrap">
                   {{ row.house }}
                 </td>
+                <td class="text-center text-no-wrap">
+                  {{ row.nro_mbl || "—" }}
+                </td>
+                <td class="text-center text-no-wrap">
+                  <div>{{ row.fecha_etd ? shortDate(row.fecha_etd) : "—" }}</div>
+                  <v-chip
+                    size="x-small"
+                    :color="row.salida_confirmada ? 'success' : 'warning'"
+                  >
+                    {{ row.salida_confirmada ? "Salida confirmada" : "Por confirmar" }}
+                  </v-chip>
+                </td>
                 <td>{{ row.cliente }}</td>
                 <td>{{ row.vendedor }}</td>
                 <td class="text-center">
@@ -310,7 +359,7 @@ const columns = computed(() => (showActions ? 12 : 11));
                 </td>
               </tr>
               <tr class="pricing-instructivos__total">
-                <td :colspan="10">
+                <td :colspan="12">
                   Total
                 </td>
                 <td class="text-right text-no-wrap">
@@ -353,6 +402,46 @@ const columns = computed(() => (showActions ? 12 : 11));
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
+}
+
+.pricing-instructivos__resumen {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+}
+
+.pricing-instructivos__tabs {
+  flex: 0 1 728px;
+  margin-right: 8px;
+}
+
+.pricing-instructivos__totalizador {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 1 360px;
+  min-width: 260px;
+  margin: 16px 16px 12px 0;
+  padding: 12px 16px;
+  border: 2px solid rgb(var(--v-theme-primary));
+  border-radius: 12px;
+  background: rgb(var(--v-theme-primary), 0.06);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.pricing-instructivos__totalizador-titulo {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+@media (max-width: 1150px) {
+  .pricing-instructivos__totalizador {
+    margin-top: 0;
+    margin-left: 16px;
+  }
 }
 
 .pricing-instructivos__toolbar {

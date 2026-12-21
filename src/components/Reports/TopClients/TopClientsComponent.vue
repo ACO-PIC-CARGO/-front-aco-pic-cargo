@@ -9,6 +9,7 @@ import {
   ORDER_OPTIONS,
   PAGE_SIZES,
   amount,
+  clienteVarios,
   count,
   displayDate,
   monthYear,
@@ -40,10 +41,11 @@ const message = ref("");
 const columns: { key: TopClientsOrder; title: string; subtitle?: string }[] = [
   { key: "shipments", title: "Embarques" },
   { key: "lastShipment", title: "Último embarque", subtitle: "(Mes / Año)" },
-  { key: "profit", title: "Utilidad" },
+  { key: "profitPr", title: "Profit PR" },
+  { key: "profit", title: "Profit OP" },
 ];
 
-// El combo muestra embarques o utilidad; al ordenar por la columna "Último embarque" queda en blanco.
+// El combo muestra embarques, Profit PR o Profit OP; al ordenar por la columna "Último embarque" queda en blanco.
 const orderSelected = computed({
   get: () => (order.value === "lastShipment" ? null : order.value),
   set: (value: TopClientsOrder | null) => {
@@ -70,7 +72,8 @@ const totals = computed(() => totalsOf(ranked.value));
 const cards = computed(() => [
   { title: "Clientes totales", value: count(totals.value.clients), icon: "mdi-account-group" },
   { title: "Embarques totales", value: count(totals.value.shipments), icon: "mdi-ferry" },
-  { title: "Utilidad total", value: usd(totals.value.profit), icon: "mdi-cash-multiple" },
+  { title: "Profit PR total", value: usd(totals.value.profitPr), icon: "mdi-cash-multiple" },
+  { title: "Profit OP total", value: usd(totals.value.profit), icon: "mdi-cash-multiple" },
 ]);
 
 watch([order, direction, pageSize], () => (page.value = 1));
@@ -176,7 +179,7 @@ onMounted(load);
           Top clientes
         </h2>
         <div class="text-body-large">
-          Ranking de clientes por embarques realizados y utilidad del Control de Gastos.
+          Ranking de clientes por embarques realizados y profit (Pricing y Operaciones) del Control de Gastos.
         </div>
       </div>
       <div
@@ -345,7 +348,7 @@ onMounted(load);
         <tbody>
           <tr v-if="loading && !rows.length">
             <td
-              colspan="5"
+              colspan="6"
               class="text-center text-medium-emphasis py-8"
             >
               Calculando el ranking de clientes…
@@ -353,7 +356,7 @@ onMounted(load);
           </tr>
           <tr v-else-if="!pageRows.length">
             <td
-              colspan="5"
+              colspan="6"
               class="text-center text-medium-emphasis py-8"
             >
               {{ message || "No hay registros para mostrar." }}
@@ -410,6 +413,16 @@ onMounted(load);
               </td>
               <td class="text-center">
                 <v-chip
+                  :color="row.profitPr < 0 ? 'error' : 'success'"
+                  variant="tonal"
+                  label
+                  class="font-weight-bold top-clients__profit"
+                >
+                  {{ usd(row.profitPr) }}
+                </v-chip>
+              </td>
+              <td class="text-center">
+                <v-chip
                   :color="row.profit < 0 ? 'error' : 'success'"
                   variant="tonal"
                   label
@@ -424,7 +437,7 @@ onMounted(load);
               class="top-clients__detail"
             >
               <td />
-              <td colspan="4">
+              <td colspan="5">
                 <div
                   v-if="details[row.id]?.loading"
                   class="d-flex align-center ga-2 py-3 text-medium-emphasis"
@@ -452,6 +465,9 @@ onMounted(load);
                     <tr>
                       <th>Expediente</th>
                       <th class="text-center">
+                        Cliente Varios
+                      </th>
+                      <th class="text-center">
                         Fecha disp.
                       </th>
                       <th class="text-right">
@@ -467,14 +483,17 @@ onMounted(load);
                         Costo OP
                       </th>
                       <th class="text-right">
-                        Profit
+                        Profit PR
+                      </th>
+                      <th class="text-right">
+                        Profit OP
                       </th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr
                       v-for="shipment in details[row.id]?.rows"
-                      :key="`${shipment.id_master}-${shipment.code_house}`"
+                      :key="shipment.id_master"
                     >
                       <td>
                         <div class="d-flex align-center ga-1">
@@ -494,9 +513,25 @@ onMounted(load);
                               {{ shipment.code_master }}
                             </div>
                             <div class="text-body-small text-medium-emphasis">
-                              House {{ shipment.code_house }}
+                              {{ shipment.code_house.includes(",") ? "Houses" : "House" }} {{ shipment.code_house }}
                             </div>
                           </div>
+                        </div>
+                      </td>
+                      <td class="text-center">
+                        <v-chip
+                          size="small"
+                          label
+                          :color="clienteVarios(shipment) === 'Grupal' ? 'deep-purple' : 'blue-grey'"
+                          variant="tonal"
+                        >
+                          {{ clienteVarios(shipment) }}
+                        </v-chip>
+                        <div
+                          v-if="clienteVarios(shipment) === 'Grupal'"
+                          class="text-body-small text-medium-emphasis"
+                        >
+                          {{ shipment.houses_master }} houses · {{ amount(shipment.reparto_pct) }}% {{ shipment.reparto === "partes iguales" ? "(partes iguales)" : `de ${shipment.reparto ?? "volumen"}` }}
                         </div>
                       </td>
                       <td class="text-center">
@@ -513,6 +548,12 @@ onMounted(load);
                       </td>
                       <td class="text-right">
                         {{ usd(amount(shipment.cost_op)) }}
+                      </td>
+                      <td
+                        class="text-right font-weight-bold"
+                        :class="amount(shipment.profit_pr) < 0 ? 'text-error' : 'text-success'"
+                      >
+                        {{ usd(amount(shipment.profit_pr)) }}
                       </td>
                       <td
                         class="text-right font-weight-bold"
@@ -555,9 +596,9 @@ onMounted(load);
     </div>
 
     <div class="text-body-small text-medium-emphasis mt-2">
-      Embarques = houses del cliente según la fecha de disponibilidad del expediente. Utilidad = ingresos − costos
-      (Operaciones) del Control de Gastos de los houses del cliente: cuando el expediente tiene varios houses, cada
-      cliente suma solo lo de su house. Haz clic en un cliente para ver sus expedientes.
+      Embarques = houses del cliente según la fecha de disponibilidad del expediente. Profit PR / Profit OP = ingresos − costos
+      de Pricing / de Operaciones del Control de Gastos de los houses del cliente: cuando el expediente tiene varios houses, cada
+      cliente suma lo de sus houses y los costos cargados al expediente se reparten (Grupal): FCL por contenedores, el resto por volumen. Haz clic en un cliente para ver sus expedientes.
     </div>
   </div>
 </template>

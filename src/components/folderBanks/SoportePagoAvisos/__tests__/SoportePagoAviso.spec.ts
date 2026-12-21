@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { defineComponent } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
-import { DISMISS_GUARD_MS, useSoportePagoAvisoInbox } from "../useSoportePagoAvisoInbox";
+import { DISMISS_GUARD_MS, POSPONER_MS, useSoportePagoAvisoInbox } from "../useSoportePagoAvisoInbox";
 import http from "@/api/http";
 import { SOPORTE_PAGO_AVISO_EVENT, fechaCorta, montoConMoneda, type SoportePagoAviso } from "../soportePagoAviso";
 
@@ -79,4 +79,24 @@ test("con varias alertas, Cerrar las deja todas vistas", async () => {
   await flushPromises();
   expect(inbox.pendientes.value).toBe(0);
   expect(visto("1") && visto("2")).toBe(true);
+});
+
+test("Ver más tarde lo deja pospuesto en el servidor y vuelve a salir a las 4 horas si sigue pendiente", async () => {
+  vi.useFakeTimers();
+  pendientes([aviso(5)]);
+  const { inbox } = montar();
+  await flushPromises();
+  listo();
+  expect(inbox.postpone()?.aviso_id).toBe("5");
+  expect(inbox.current.value).toBeNull();
+  expect(visto("5")).toBe(false);
+  const pospuesto = vi.mocked(http).mock.calls.some(([config]) =>
+    (config as unknown as { url: string; method: string }).url.endsWith("solicitud_pago_avisos/5/posponer"));
+  expect(pospuesto).toBe(true);
+
+  await vi.advanceTimersByTimeAsync(POSPONER_MS - 60_000);
+  expect(inbox.current.value).toBeNull();
+  await vi.advanceTimersByTimeAsync(2 * 60_000);
+  await flushPromises();
+  expect(inbox.current.value?.aviso_id).toBe("5");
 });

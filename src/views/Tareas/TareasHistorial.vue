@@ -10,7 +10,7 @@ import {
 } from "@/components/Tareas/tareasApi";
 import type { AvisoSource, AvisoTarea, Carpeta, EstadoTarea, FiltrosHistorial, Prioridad, Tarea } from "@/components/Tareas/tareasApi";
 
-// Historial de solicitudes de tareas, tipo correo: atajos (carpetas) a la izquierda, búsqueda y filtros arriba,
+// Mensajes (historial de solicitudes de tareas), tipo correo; se abre en "Todas": atajos (carpetas) a la izquierda, búsqueda y filtros arriba,
 // pestañas por estado, lista paginada al centro y vista previa a la derecha. Cada usuario ve las suyas (asignadas y
 // enviadas); el Usuario Master (perfil 01) además "Toda la sucursal", en solo lectura sobre las que no son suyas.
 const route = useRoute();
@@ -19,13 +19,14 @@ type SocketAvisos = AvisoSource & { connected?: boolean };
 const sinSocket: SocketAvisos = { on: () => undefined, off: () => undefined };
 const socket = inject<SocketAvisos>(SOCKET_AVISOS, sinSocket);
 
+// "Todas" primero y por defecto: si dice Todos, se ve todo (asignadas y enviadas)
 const CARPETAS: { valor: Carpeta; titulo: string; icono: string; subtitulo: string }[] = [
+  { valor: "TODAS", titulo: "Todas", icono: "mdi-forum-outline",
+    subtitulo: "Todas tus solicitudes: las que te pidieron y las que pediste" },
   { valor: "RECIBIDAS", titulo: "Asignadas a mí", icono: "mdi-account-arrow-left-outline",
     subtitulo: "Las solicitudes que te pidieron y su historial" },
   { valor: "ENVIADAS", titulo: "Enviadas por mí", icono: "mdi-send-outline",
     subtitulo: "Las solicitudes que pediste y cómo avanzan" },
-  { valor: "TODAS", titulo: "Todas las mías", icono: "mdi-calendar-text-outline",
-    subtitulo: "Gestiona tus solicitudes y revisa su historial" },
   { valor: "SUCURSAL", titulo: "Toda la sucursal", icono: "mdi-office-building-outline",
     subtitulo: "Todas las solicitudes de la sucursal (solo lectura en las que no son tuyas)" },
 ];
@@ -41,7 +42,7 @@ const PESTANAS: { valor: EstadoTarea | null; titulo: string; icono: string }[] =
 const POR_PAGINA = [10, 25, 50, 100];
 const carpetaInicial = (): Carpeta => {
   const c = String(route.query.carpeta ?? "");
-  return (["RECIBIDAS", "ENVIADAS", "TODAS"] as string[]).includes(c) ? (c as Carpeta) : "RECIBIDAS";
+  return (["RECIBIDAS", "ENVIADAS", "TODAS"] as string[]).includes(c) ? (c as Carpeta) : "TODAS";
 };
 
 const filtros = ref<FiltrosHistorial>({
@@ -190,6 +191,7 @@ const vencida = (t: Tarea) => !!t.fecha_limite && abierta(t) && t.fecha_limite <
 const opcionesPrioridad = (Object.keys(PRIORIDADES) as Prioridad[]).map((p) => ({ value: p, title: PRIORIDADES[p].titulo }));
 const textoVacio = computed(() => {
   if (hayFiltros.value) return { titulo: "No hay solicitudes con esos filtros", sub: "Cambia la búsqueda o quita los filtros." };
+  if (filtros.value.carpeta === "TODAS") return { titulo: "Todavía no tienes solicitudes", sub: "Las que te pidan y las que pidas aparecerán aquí." };
   if (filtros.value.carpeta === "RECIBIDAS") return { titulo: "No hay solicitudes en esta carpeta", sub: "Cuando te pidan algo, aparecerá aquí." };
   return { titulo: "No hay solicitudes en esta carpeta", sub: "Cuando solicites algo, aparecerá aquí para que puedas dar seguimiento." };
 });
@@ -203,7 +205,7 @@ const textoVacio = computed(() => {
       class="mc__lado"
     >
       <p class="mc__atajos-tit">
-        Atajos
+        Mensajes
       </p>
       <nav class="mc__atajos">
         <button
@@ -381,7 +383,7 @@ const textoVacio = computed(() => {
             size="38"
             color="#1a6bff"
           >
-            mdi-folder
+            {{ carpetaActual.icono }}
           </v-icon>
         </div>
         <div>

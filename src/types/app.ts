@@ -44,6 +44,15 @@ export interface FiltroExpedientesRaiz {
   /** gestión confirmada: "SIN" / "CON" (null: todas) y quién la confirmó */
   gestion?: "SIN" | "CON" | null;
   id_gestion_user?: number | null;
+  /** filtros unidos con el Reporte Control de File */
+  id_operador?: Numerico | null;
+  fecha_disp_desde?: string | null;
+  fecha_disp_hasta?: string | null;
+  salidaflag?: boolean | null;
+  llegadaflag?: boolean | null;
+  disponibilidadflag?: boolean | null;
+  /** nombres de lo elegido, solo para imprimir en los PDF (los pone el panel al Aceptar) */
+  nombres?: Partial<Record<"tipo_embarque" | "puerto_origen" | "puerto_destino" | "agente" | "operador" | "gestionado_por", string | null>>;
   [campo: string]: unknown;
 }
 

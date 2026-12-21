@@ -2,6 +2,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import type { RouteLocationRaw } from "vue-router";
 import { sessionBranchId, sessionUser } from "@/utils/sesion";
 import { shortDate } from "@/utils/dates";
+import { avisosEntrePestanas } from "@/utils/avisosPestanas";
 import { listPendingCotizacionAvisos, markCotizacionAvisoVisto } from "./quoteNotificationApi";
 import type { CotizacionAvisoPendiente } from "./quoteNotificationApi";
 
@@ -161,7 +162,11 @@ export function useGeneratedQuoteNotices(socket: NoticeSocket) {
   async function cargarPendientes() {
     if (!userSeesGeneratedQuotes()) return;
     try {
-      (await listPendingCotizacionAvisos()).forEach((aviso) => enqueue(desdePendiente(aviso)));
+      // otra pestaña de ACO ya los muestra: no se repiten
+      const otras = await pestanas.enOtrasPestanas();
+      (await listPendingCotizacionAvisos())
+        .filter((aviso) => !aviso.codigo || !otras.has(String(aviso.codigo)))
+        .forEach((aviso) => enqueue(desdePendiente(aviso)));
     } catch {
       // siguen guardados y se vuelven a pedir en la próxima reconexión
     }
@@ -175,6 +180,13 @@ export function useGeneratedQuoteNotices(socket: NoticeSocket) {
     if (!queue.value.length) vistos.value = new Set();
   };
 
+  // lo que se cierra en otra pestaña se quita aquí
+  const pestanas = avisosEntrePestanas(
+    "cotizacion-generada",
+    () => queue.value.flatMap((notice) => (notice.codigo ? [String(notice.codigo)] : [])),
+    (codigo) => alAtender({ codigo } as GeneratedQuotePayload),
+  );
+
   onMounted(() => {
     listeners.forEach(({ event, listener }) => socket.on(event, listener));
     socket.on(RECONNECT_EVENT, alReconectar);
@@ -185,6 +197,7 @@ export function useGeneratedQuoteNotices(socket: NoticeSocket) {
     listeners.forEach(({ event, listener }) => socket.off(event, listener));
     socket.off(RECONNECT_EVENT, alReconectar);
     socket.off(ATTENDED_EVENT, alAtender);
+    pestanas.cerrar();
   });
 
   const isSeen = (notice: GeneratedQuoteNotice) => vistos.value.has(notice);
@@ -203,6 +216,7 @@ export function useGeneratedQuoteNotices(socket: NoticeSocket) {
   // Lo que se cierra ("Cerrar" / "Cancelar") queda visto en BD para que no vuelva a salir al recargar ACO
   function marcarVistoEnBd(notice: GeneratedQuoteNotice) {
     if (!notice.codigo || vistos.value.has(notice)) return;
+    pestanas.atendido(notice.codigo);
     markCotizacionAvisoVisto(notice.codigo).catch(() => {
       // si falla, el aviso vuelve a aparecer la próxima vez que se abra ACO
     });

@@ -1,15 +1,19 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { sessionBranchId } from "@/utils/sesion";
+import { avisosEntrePestanas } from "@/utils/avisosPestanas";
 import {
   SOPORTE_PAGO_AVISO_EVENT,
   listarAvisosSoportePago,
   marcarAvisoSoportePagoVisto,
+  posponerAvisoSoportePago,
   esAvisoIndividual,
   type SoportePagoAviso,
 } from "./soportePagoAviso";
 
 // Evita que un clic que venía para otra cosa cierre el aviso apenas aparece
 export const DISMISS_GUARD_MS = 400;
+// "Ver más tarde": el aviso vuelve a salir a las 4 horas
+export const POSPONER_MS = 4 * 60 * 60 * 1000;
 
 type AvisoListener = (aviso: SoportePagoAviso) => void;
 
@@ -41,16 +45,47 @@ export function useSoportePagoAvisoInbox(socket: AvisoSource) {
     queue.value.push(aviso);
   }
 
-  onMounted(async () => {
-    socket.on(SOPORTE_PAGO_AVISO_EVENT, enqueue);
+  function quitar(id: string) {
+    handled.add(id);
+    if (String(queue.value[0]?.aviso_id) === id) shownAt = Date.now();
+    queue.value = queue.value.filter((queued) => String(queued.aviso_id) !== id);
+  }
+  // otra pestaña de ACO: no repetir lo que ya muestra; lo que se atiende allá se quita aquí
+  const pestanas = avisosEntrePestanas(SOPORTE_PAGO_AVISO_EVENT, () => queue.value.map((queued) => String(queued.aviso_id)), quitar);
+
+  // pendientes guardados (no vistos y no pospuestos), menos los que otra pestaña ya muestra
+  async function cargarPendientes(solo?: string) {
     try {
-      (await listarAvisosSoportePago()).forEach(enqueue);
+      const otras = await pestanas.enOtrasPestanas();
+      (await listarAvisosSoportePago())
+        .filter((aviso) => (!solo || String(aviso.aviso_id) === solo) && !otras.has(String(aviso.aviso_id)))
+        .forEach(enqueue);
     } catch {
       // Los no vistos quedan guardados y vuelven a salir la próxima vez que se abra ACO.
     }
+  }
+
+  // "Ver más tarde" en esta pestaña: a las 4 horas el aviso vuelve a salir si sigue pendiente
+  const temporizadores = new Set<ReturnType<typeof setTimeout>>();
+  function volverAMostrar(id: string) {
+    const temporizador = setTimeout(() => {
+      temporizadores.delete(temporizador);
+      handled.delete(id);
+      void cargarPendientes(id);
+    }, POSPONER_MS + 5000);
+    temporizadores.add(temporizador);
+  }
+
+  onMounted(async () => {
+    socket.on(SOPORTE_PAGO_AVISO_EVENT, enqueue);
+    await cargarPendientes();
   });
 
-  onBeforeUnmount(() => socket.off(SOPORTE_PAGO_AVISO_EVENT, enqueue));
+  onBeforeUnmount(() => {
+    socket.off(SOPORTE_PAGO_AVISO_EVENT, enqueue);
+    pestanas.cerrar();
+    temporizadores.forEach(clearTimeout);
+  });
 
   function dismiss(): SoportePagoAviso | null {
     const [aviso] = queue.value;
@@ -58,19 +93,26 @@ export function useSoportePagoAvisoInbox(socket: AvisoSource) {
     handled.add(String(aviso.aviso_id));
     queue.value = queue.value.slice(1);
     shownAt = Date.now();
+    pestanas.atendido(aviso.aviso_id);
     marcarAvisoSoportePagoVisto(aviso.aviso_id).catch(() => {
       // Si falla, el aviso vuelve a salir la próxima vez que se abra ACO.
     });
     return aviso;
   }
 
-  // "Ver más tarde": lo quita por ahora sin marcarlo visto (vuelve a salir la próxima vez que se abra ACO)
+  // "Ver más tarde": lo quita sin marcarlo visto y queda pospuesto 4 horas (en todas las pestañas y al recargar)
   function postpone(): SoportePagoAviso | null {
     const [aviso] = queue.value;
     if (!aviso || Date.now() - shownAt < DISMISS_GUARD_MS) return null;
-    handled.add(String(aviso.aviso_id));
+    const id = String(aviso.aviso_id);
+    handled.add(id);
     queue.value = queue.value.slice(1);
     shownAt = Date.now();
+    pestanas.atendido(id);
+    posponerAvisoSoportePago(aviso.aviso_id).catch(() => {
+      // si falla, sale de nuevo al recargar ACO (como antes)
+    });
+    volverAMostrar(id);
     return aviso;
   }
 
@@ -78,6 +120,7 @@ export function useSoportePagoAvisoInbox(socket: AvisoSource) {
   function dismissAll(): SoportePagoAviso[] {
     if (!queue.value.length || Date.now() - shownAt < DISMISS_GUARD_MS) return [];
     const todos = queue.value;
+    pestanas.atendido(...todos.map((aviso) => aviso.aviso_id));
     todos.forEach((aviso) => {
       handled.add(String(aviso.aviso_id));
       marcarAvisoSoportePagoVisto(aviso.aviso_id).catch(() => {

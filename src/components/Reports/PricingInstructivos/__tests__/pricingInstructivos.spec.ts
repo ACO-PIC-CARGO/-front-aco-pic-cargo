@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cargas, groupByDestino, matchesSearch } from "../pricingInstructivos";
+import { cargas, groupByDestino, matchesSearch, salidasText } from "../pricingInstructivos";
 import type { PricingInstructivoRow } from "../pricingInstructivos";
 
 const row = (overrides: Partial<PricingInstructivoRow>): PricingInstructivoRow => ({
@@ -16,6 +16,11 @@ const row = (overrides: Partial<PricingInstructivoRow>): PricingInstructivoRow =
   tipo: "LCL",
   subtipo: "Grupal",
   ganancia: "100.50",
+  id_master: null,
+  master_branch: null,
+  nro_mbl: null,
+  fecha_etd: null,
+  salida_confirmada: false,
   ...overrides,
 });
 
@@ -36,6 +41,13 @@ describe("pricingInstructivos", () => {
     expect(matchesSearch(row({}), "oscar yael")).toBe(true);
     expect(matchesSearch(row({}), "TR-00")).toBe(false);
     expect(matchesSearch(row({}), "  ")).toBe(true);
+  });
+
+  it("cuenta las salidas confirmadas y las que faltan", () => {
+    expect(salidasText([row({ salida_confirmada: true }), row({}), row({ salida_confirmada: null })])).toEqual([
+      "Confirmadas de salida: 1",
+      "Por confirmar salida: 2",
+    ]);
   });
 
   it("dice carga o cargas", () => {
