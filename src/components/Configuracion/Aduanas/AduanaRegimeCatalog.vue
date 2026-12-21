@@ -2,11 +2,11 @@
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef } from "vue";
 import { storeToRefs } from "pinia";
 import { useDisplay } from "vuetify";
-import Swal from "sweetalert2";
 import { useDialogSave } from "@/composables/useDialogSave";
 import { usePermissions } from "@/composables/usePermissions";
 import { useAduanaCatalogStore } from "@/stores/aduanaCatalog";
 import type { AduanaRegime, AduanaRegimeForm } from "@/types/aduanaCatalog";
+import { aduanaNotice } from "@/utils/aduanaNotice";
 import { hasFailed, notifySuccess } from "@/utils/request";
 
 const SCREEN = "aduanaRegimes";
@@ -42,7 +42,7 @@ async function load() {
   loading.value = true;
   const answer = await store.loadRegimes();
   loading.value = false;
-  if (hasFailed(answer)) Swal.fire({ icon: "error", text: answer.mensaje });
+  if (hasFailed(answer)) aduanaNotice("failure", { title: "No pudimos cargar los regímenes", text: answer.mensaje });
 }
 
 async function persist() {
@@ -64,18 +64,16 @@ async function openDialog(regime: AduanaRegime | null) {
 }
 
 async function remove(regime: AduanaRegime) {
-  const { isConfirmed } = await Swal.fire({
-    icon: "warning",
-    titleText: `¿Eliminar el régimen «${regime.name}»?`,
+  const { isConfirmed } = await aduanaNotice("loss", {
+    title: `¿Eliminar el régimen «${regime.name}»?`,
     text: "Ya no podrás elegirlo en los costos predefinidos.",
-    showCancelButton: true,
-    confirmButtonText: "Eliminar",
-    cancelButtonText: "Cancelar",
+    confirm: "Sí, eliminar",
+    cancel: "Cancelar",
   });
   if (!isConfirmed) return;
   const answer = await store.removeRegime(regime.id);
   if (answer.estadoflag) notifySuccess(answer.mensaje);
-  else Swal.fire({ icon: "warning", text: answer.mensaje });
+  else aduanaNotice("failure", { title: "No se eliminó el régimen", text: answer.mensaje });
   await load();
 }
 
