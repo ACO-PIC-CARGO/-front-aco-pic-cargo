@@ -1,0 +1,174 @@
+/* Notices of the Aduanas screens. Global because Swal mounts them on <body>. */
+.swal2-container.aduana-notice-backdrop.swal2-backdrop-show {
+  background: rgba(208, 242, 240, 0.86);
+}
+.swal2-popup.aduana-notice {
+  --notice-tone: #00918f;
+  --notice-tone-hover: #007a78;
+  --notice-accent: #00918f;
+  --notice-tint: #e0f5f4;
+  --notice-ink: #041650;
+  width: min(680px, 94vw);
+  padding: 32px 36px;
+  border-radius: 28px;
+  box-shadow: 0 18px 48px rgba(4, 60, 70, 0.18);
+}
+.swal2-popup.aduana-notice--danger {
+  --notice-tone: #dc1f2b;
+  --notice-tone-hover: #b91520;
+  --notice-accent: #b90011;
+  --notice-tint: #fde0e1;
+}
+.aduana-notice .swal2-close.aduana-notice__close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  margin: 0;
+  font-size: 34px;
+  color: #7f88a3;
+}
+.aduana-notice .swal2-close.aduana-notice__close:hover {
+  color: var(--notice-ink);
+}
+.aduana-notice .swal2-icon.aduana-notice__icon {
+  width: 92px;
+  height: 92px;
+  margin: 0 auto 16px;
+  font-size: 1rem;
+  color: var(--notice-accent);
+  background: var(--notice-tint);
+  border: 0;
+}
+.aduana-notice .aduana-notice__icon .swal2-icon-content {
+  font-size: 56px;
+  line-height: 1;
+}
+.aduana-notice .aduana-notice__icon svg {
+  display: block;
+  width: 54px;
+  height: 54px;
+}
+.aduana-notice .swal2-title.aduana-notice__title {
+  padding: 0;
+  font-size: clamp(1.375rem, 4.6vw, 2.125rem);
+  font-weight: 900;
+  line-height: 1.16;
+  text-transform: uppercase;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  color: var(--notice-ink);
+}
+.aduana-notice .swal2-html-container.aduana-notice__text {
+  margin: 14px 0 0;
+  padding: 0;
+  font-size: 1.1875rem;
+  line-height: 1.6;
+  text-wrap: balance;
+  white-space: pre-line;
+  color: #333b4d;
+}
+.aduana-notice__accent {
+  font-weight: inherit;
+  color: var(--notice-accent);
+}
+.aduana-notice__text .aduana-notice__accent {
+  font-weight: 700;
+}
+.aduana-notice__pill {
+  padding: 3px 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #ffffff;
+  background: #04432b;
+  border-radius: 8px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.aduana-notice--steps .swal2-title.aduana-notice__title {
+  justify-self: center;
+  padding-bottom: 8px;
+  font-size: clamp(1.5rem, 6vw, 2.75rem);
+  color: #06237f;
+  border-bottom: 5px solid var(--notice-tone);
+}
+.aduana-notice--steps .swal2-html-container.aduana-notice__text {
+  justify-self: center;
+  margin-top: 32px;
+  font-size: 1.375rem;
+  text-align: left;
+  text-wrap: wrap;
+  color: #06237f;
+}
+.aduana-notice--steps ol {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.aduana-notice--steps li {
+  position: relative;
+  min-height: 42px;
+  padding: 3px 0 3px 60px;
+  counter-increment: step;
+}
+.aduana-notice--steps li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 42px;
+  font-weight: 900;
+  line-height: 42px;
+  text-align: center;
+  color: #ffffff;
+  background: var(--notice-tone);
+  border-radius: 50%;
+}
+.aduana-notice .swal2-actions.aduana-notice__actions {
+  gap: 16px;
+  width: 100%;
+  margin: 26px 0 0;
+}
+.aduana-notice__button {
+  flex: 1 1 200px;
+  max-width: 340px;
+  min-height: 58px;
+  padding: 10px 20px;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #0b4f66;
+  background: #ffffff;
+  border: 2px solid #1fcfc3;
+  border-radius: 18px;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.aduana-notice__button:hover {
+  background: #e9faf8;
+}
+.aduana-notice__button--main {
+  color: #ffffff;
+  background: var(--notice-tone);
+  border-color: var(--notice-tone);
+}
+.aduana-notice__button--main:hover {
+  background: var(--notice-tone-hover);
+}
+.aduana-notice__button:focus-visible,
+.aduana-notice__close:focus-visible {
+  outline: 3px solid var(--notice-ink);
+  outline-offset: 2px;
+}
+@media (max-width: 600px) {
+  .swal2-popup.aduana-notice {
+    padding: 24px 18px;
+    border-radius: 22px;
+  }
+  .aduana-notice__button {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
