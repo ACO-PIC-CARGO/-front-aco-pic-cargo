@@ -213,18 +213,6 @@ onMounted(async () => {
       defer
       to="#quote-bar-slot"
     >
-      <v-chip
-        v-if="createdFromPricing"
-        size="small"
-        color="white"
-        variant="flat"
-        class="mx-2 text-indigo-darken-3 font-weight-bold"
-        prepend-icon="mdi-open-in-new"
-        :to="createdFromPricing.to"
-        :target="createdFromPricing.to ? '_blank' : undefined"
-      >
-        {{ createdFromPricing.label }}
-      </v-chip>
       <QuoteConsolidationChip
         v-if="quotePair"
         side="aduana"
@@ -260,6 +248,21 @@ onMounted(async () => {
         </v-btn>
       </template>
     </Teleport>
+    <div
+      v-if="createdFromPricing"
+      class="px-4 pt-2"
+    >
+      <v-chip
+        size="small"
+        color="indigo"
+        variant="tonal"
+        prepend-icon="mdi-open-in-new"
+        :to="createdFromPricing.to"
+        :target="createdFromPricing.to ? '_blank' : undefined"
+      >
+        {{ createdFromPricing.label }}
+      </v-chip>
+    </div>
     <v-stepper
       v-if="isShown"
       v-model="step"
