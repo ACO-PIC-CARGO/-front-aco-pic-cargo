@@ -169,6 +169,33 @@ describe("aduanaQuote store", () => {
       expect(config.params).toEqual({ subtype_id: 7 });
     });
 
+    test("before Costos every section starts checked, and an unchecked one stays out of the first option", async () => {
+      const store = onRoute();
+      httpMock.mockResolvedValueOnce(answered([candidate(), STORAGE]));
+      await store.syncRoute(vi.fn());
+
+      expect([store.isSectionIncluded("Despacho"), store.isSectionIncluded(STORAGE.section)]).toEqual([true, true]);
+      store.setSectionIncluded(STORAGE.section, false);
+      expect(store.isSectionIncluded(STORAGE.section)).toBe(false);
+
+      store.startCosts();
+      expect(concepts(store)).toEqual(["A"]);
+      expect(store.isSectionIncluded(STORAGE.section)).toBe(false);
+    });
+
+    test("another subtype starts with all its sections checked again", async () => {
+      const store = onRoute();
+      httpMock.mockResolvedValueOnce(answered([candidate(), STORAGE]));
+      await store.syncRoute(vi.fn());
+      store.setSectionIncluded(STORAGE.section, false);
+
+      store.header.aduana_subtype_id = 8;
+      httpMock.mockResolvedValueOnce(answered([STORAGE]));
+      await store.syncRoute(vi.fn());
+
+      expect(store.isSectionIncluded(STORAGE.section)).toBe(true);
+    });
+
     test("unchecking a section removes its concepts from every option, and checking adds them back", async () => {
       const store = onRoute();
       httpMock.mockResolvedValueOnce(answered([candidate(), STORAGE]));

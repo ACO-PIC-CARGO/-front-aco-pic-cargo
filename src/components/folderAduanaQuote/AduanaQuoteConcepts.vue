@@ -6,7 +6,7 @@ import { amountRule } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import AduanaPricingNoteField from "./AduanaPricingNoteField.vue";
 import { money } from "./aduanaQuoteFormat";
-import { cifOf, sectionChecked, sectionEdited, sectionsOf } from "./aduanaQuoteLines";
+import { cifOf, sectionEdited, sectionsOf } from "./aduanaQuoteLines";
 
 const store = useAduanaQuoteStore();
 const { readonly, cargo, header, candidates, options, routeReady, loadingCosts } = storeToRefs(store);
@@ -19,7 +19,7 @@ const optionalAmount = [amountRule(null)];
 const sections = computed(() =>
   sectionsOf(readonly.value ? [] : candidates.value, options.value).map(({ name }) => ({
     name,
-    checked: sectionChecked(options.value, name),
+    checked: store.isSectionIncluded(name),
   })),
 );
 

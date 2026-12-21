@@ -60,7 +60,7 @@ const totalsOf = (line: QuoteLine) => lineTotals(line, store.context);
       {{
         readonly
           ? "Esta opción no tiene costos."
-          : "No hay conceptos marcados. Márcalos en Datos de la Carga o agrega un costo con el botón +."
+          : "Esta opción no tiene conceptos. Marca una sección en Datos de la Carga o agrega un costo con el botón +."
       }}
     </p>
     <v-expansion-panels

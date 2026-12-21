@@ -14,6 +14,7 @@ import {
   optionTotals,
   reloadGoodsTaxes,
   sectionsOf,
+  sectionChecked,
   toggleSection,
   withoutOption,
   type LineContext,
@@ -108,6 +109,8 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   const header = ref<QuoteHeader>(emptyHeader());
   const cargo = ref<QuoteCargo>(emptyCargo());
   const candidates = ref<ConceptCandidate[]>([]);
+  /** Sections unchecked before Costos has an option; the first option leaves their concepts out. */
+  const excludedSections = ref<string[]>([]);
   const options = ref<QuoteOption[]>([]);
   const notes = ref<QuoteNotes>(emptyNotes());
   const notesTouched = ref(false);
@@ -178,6 +181,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     header.value = emptyHeader();
     cargo.value = emptyCargo();
     candidates.value = [];
+    excludedSections.value = [];
     options.value = [];
     notes.value = emptyNotes();
     notesTouched.value = false;
@@ -367,6 +371,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
         continue;
       }
       candidates.value = rowsOf(answer);
+      excludedSections.value = [];
       options.value = conceptLines(options.value, candidates.value);
       if (!previous || !sameId(previous.modality_id, current.modality_id)) {
         options.value = reloadGoodsTaxes(options.value, goodsTaxes.value);
@@ -389,11 +394,21 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
 
   function startCosts() {
     if (options.value.length) return;
-    options.value = [firstOption(candidates.value, goodsTaxes.value, today())];
+    const included = candidates.value.filter((candidate) => !excludedSections.value.includes(candidate.section));
+    options.value = [firstOption(included, goodsTaxes.value, today())];
+  }
+
+  function isSectionIncluded(section: string) {
+    return options.value.length ? sectionChecked(options.value, section) : !excludedSections.value.includes(section);
   }
 
   function setSectionIncluded(section: string, included: boolean) {
-    options.value = toggleSection(options.value, candidates.value, section, included);
+    if (options.value.length) {
+      options.value = toggleSection(options.value, candidates.value, section, included);
+      return;
+    }
+    const others = excludedSections.value.filter((name) => name !== section);
+    excludedSections.value = included ? others : [...others, section];
   }
 
   function addOption(from: QuoteOption) {
@@ -523,6 +538,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     loadPorts,
     syncRoute,
     startCosts,
+    isSectionIncluded,
     setSectionIncluded,
     addOption,
     removeOption,
