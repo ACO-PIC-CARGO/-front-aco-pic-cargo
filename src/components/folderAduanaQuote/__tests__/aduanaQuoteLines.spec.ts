@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import {
-  conceptEdited,
   conceptLines,
   copyOption,
   firstOption,
@@ -15,7 +14,6 @@ import {
   quoteTaxFrom,
   reloadGoodsTaxes,
   sectionChecked,
-  sectionEdited,
   sectionsOf,
   sideTotal,
   taxResults,
@@ -234,45 +232,5 @@ describe("lineFromForm", () => {
     const form = { ...lineFormFrom(lineFromConcept(candidate())), section_id: "2", section_name: "Almacen", multiplier_code: "2" };
 
     expect(lineFromForm(form, null, null)).toMatchObject({ concept_id: null, section_id: "2", section_name: "Almacen", multiplier_code: "2" });
-  });
-});
-
-describe("conceptEdited", () => {
-  const concept = candidate({ id: "11", cost: "1000.00" });
-
-  test("a line as the catalog gives it is not edited, even when an amount is typed the same in another format", () => {
-    expect(conceptEdited([optionWith([lineFromConcept(concept)])], concept)).toBe(false);
-    expect(conceptEdited([optionWith([{ ...lineFromConcept(concept), unit_sale: 1000 }])], concept)).toBe(false);
-  });
-
-  test.each([
-    ["its sale", { unit_sale: "1200" }],
-    ["its cost", { unit_cost: 900 }],
-    ["its provider", { provider_id: 5 }],
-    ["its multiplier", { multiplier_code: "2" }],
-    ["its minimum", { use_minimum: true, minimum: 50 }],
-  ])("a line with %s changed in any option is edited", (_name, change) => {
-    const options = [optionWith([lineFromConcept(concept)]), optionWith([{ ...lineFromConcept(concept), ...change }])];
-
-    expect(conceptEdited(options, concept)).toBe(true);
-  });
-});
-
-describe("sectionEdited", () => {
-  const aduana = candidate({ id: "11", concept: "Honorarios" });
-  const almacen = candidate({ id: "21", section_id: "2", section: "Almacen", concept: "Custodia" });
-
-  test("a section whose lines are as the catalog gives them is not edited", () => {
-    expect(sectionEdited([optionWith([lineFromConcept(aduana)])], [aduana, almacen], "Aduana")).toBe(false);
-  });
-
-  test.each([
-    ["an edited concept", [{ ...lineFromConcept(aduana), unit_sale: "1" }]],
-    ["a cost typed by hand", [lineFromConcept(aduana), typedLine("Aduana")]],
-  ])("a section with %s is edited, and another section is not", (_case, lines) => {
-    const options = [optionWith([...lines, { ...lineFromConcept(almacen), unit_sale: "5" }])];
-
-    expect(sectionEdited(options, [aduana, almacen], "Aduana")).toBe(true);
-    expect(sectionEdited([optionWith(lines)], [aduana, almacen], "Almacen")).toBe(false);
   });
 });

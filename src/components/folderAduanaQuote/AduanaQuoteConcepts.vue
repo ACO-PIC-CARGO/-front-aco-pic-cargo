@@ -6,7 +6,8 @@ import { amountRule } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import AduanaPricingNoteField from "./AduanaPricingNoteField.vue";
 import { money } from "./aduanaQuoteFormat";
-import { cifOf, sectionEdited, sectionsOf } from "./aduanaQuoteLines";
+import { LOSES_WORK } from "@/utils/pricingSwal";
+import { cifOf, sectionChecked, sectionsOf } from "./aduanaQuoteLines";
 
 const store = useAduanaQuoteStore();
 const { readonly, cargo, header, candidates, options, routeReady, loadingCosts } = storeToRefs(store);
@@ -24,14 +25,15 @@ const sections = computed(() =>
 );
 
 async function setIncluded(section: string, included: boolean) {
-  if (!included && sectionEdited(options.value, candidates.value, section)) {
+  if (!included && sectionChecked(options.value, section)) {
     const { isConfirmed } = await Swal.fire({
       icon: "warning",
-      titleText: `¿Quitar la sección «${section}»?`,
-      text: "Sus conceptos se borran de todas las opciones, con los cambios que les hiciste. Si la vuelves a marcar, regresan con los valores del subtipo.",
+      title: `¿Quitar la sección «${section}»?`,
+      text: "Sus conceptos se quitan de Costos en todas las opciones, con los cambios que les hiciste. Si la vuelves a marcar, regresan con los valores del subtipo.",
       showCancelButton: true,
-      confirmButtonText: "Quitar sección",
-      cancelButtonText: "Cancelar",
+      confirmButtonText: "Sí, quitar",
+      cancelButtonText: "No, cancelar",
+      ...LOSES_WORK,
     });
     if (!isConfirmed) {
       refusals.value += 1;

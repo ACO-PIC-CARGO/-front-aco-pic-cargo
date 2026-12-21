@@ -8,6 +8,7 @@ import { usePermissions } from "@/composables/usePermissions";
 import { type RouteChange, useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import { useAppStore } from "@/stores/app";
 import { askAdminCredentials } from "@/utils/adminCredentials";
+import { LOSES_WORK } from "@/utils/pricingSwal";
 import { returnToQuoteList } from "@/utils/quoteScreen";
 import { hasFailed, notifySuccess, rowsOf } from "@/utils/request";
 import QuoteSaveChoiceDialog from "@/components/folderPricing/PricingRequest/QuoteSaveChoiceDialog.vue";
@@ -81,18 +82,18 @@ async function confirmReload(change: RouteChange) {
   const question =
     change === "subtype"
       ? {
-          titleText: "Cambiaste el subtipo",
+          title: "Cambiaste el subtipo",
           text: `Cambiar el subtipo reemplaza los costos de la cotización por los conceptos de «${subtype?.name ?? "el subtipo elegido"}», en todas las opciones. Lo que editaste o agregaste a mano se pierde. ¿Continuar?`,
           confirmButtonText: "Reemplazar costos",
           cancelButtonText: "Mantener el subtipo anterior",
         }
       : {
-          titleText: "Cambiaste el sentido",
+          title: "Cambiaste el sentido",
           text: "¿Recargamos los impuestos de la mercancía del nuevo sentido en todas las opciones? Lo que editaste en ellos se pierde.",
           confirmButtonText: "Recargar impuestos",
           cancelButtonText: "Mantener los impuestos actuales",
         };
-  const { isConfirmed } = await Swal.fire({ icon: "question", showCancelButton: true, ...question });
+  const { isConfirmed } = await Swal.fire({ icon: "warning", showCancelButton: true, ...question, ...LOSES_WORK });
   return isConfirmed;
 }
 

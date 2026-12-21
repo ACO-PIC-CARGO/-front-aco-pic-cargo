@@ -53,14 +53,25 @@ test("a section with an edited concept kept after the warning stays checked, so 
   expect(sectionChecked(useAduanaQuoteStore().options, CANDIDATE.section)).toBe(true);
 });
 
-test("a section as the subtype gives it is unchecked without a warning", async () => {
+test("a section with costs asks before it is unchecked, even when nothing was edited", async () => {
+  vi.mocked(Swal.fire).mockResolvedValue({ isConfirmed: true } as never);
   useAduanaQuoteStore().options = [{ ...newOption(1, "2026-11-29"), lines: [lineFromConcept(CANDIDATE)] }];
   show(AduanaQuoteConcepts);
 
   await clickFirstBox();
 
-  expect(Swal.fire).not.toHaveBeenCalled();
+  expect(Swal.fire).toHaveBeenCalledWith(expect.objectContaining({ title: "¿Quitar la sección «Despacho»?" }));
   expect(sectionChecked(useAduanaQuoteStore().options, CANDIDATE.section)).toBe(false);
+});
+
+test("before Costos has an option a section is unchecked without asking: there are no costs to lose", async () => {
+  useAduanaQuoteStore().options = [];
+  show(AduanaQuoteConcepts);
+
+  await clickFirstBox();
+
+  expect(Swal.fire).not.toHaveBeenCalled();
+  expect(useAduanaQuoteStore().isSectionIncluded(CANDIDATE.section)).toBe(false);
 });
 
 test("the only used option stays checked after the warning", async () => {

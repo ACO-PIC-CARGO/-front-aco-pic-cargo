@@ -118,28 +118,8 @@ export const lineFromConcept = (candidate: ConceptCandidate): QuoteLine => ({
 export const conceptChecked = (options: QuoteOption[], conceptId: Id) =>
   options.some((option) => option.lines.some((line) => sameId(line.concept_id, conceptId)));
 
-/** Whether any option holds the concept with values other than the catalog's, so removing it loses work. */
-export const conceptEdited = (options: QuoteOption[], candidate: ConceptCandidate) =>
-  options.some((option) =>
-    option.lines.some(
-      (line) =>
-        sameId(line.concept_id, candidate.id) &&
-        (toNumber(line.unit_cost) !== toNumber(candidate.cost) ||
-          toNumber(line.unit_sale) !== toNumber(candidate.cost) ||
-          line.provider_id !== null ||
-          line.multiplier_code !== candidate.multiplier_code ||
-          line.use_minimum !== candidate.use_minimum ||
-          (line.use_minimum && toNumber(line.minimum) !== toNumber(candidate.minimum))),
-    ),
-  );
-
 export const sectionChecked = (options: QuoteOption[], section: string) =>
   options.some((option) => option.lines.some((line) => line.section_name === section));
-
-/** Whether removing the section loses work: one of its concepts edited, or a cost typed by hand in it. */
-export const sectionEdited = (options: QuoteOption[], candidates: ConceptCandidate[], section: string) =>
-  options.some((option) => option.lines.some((line) => line.section_name === section && line.concept_id === null)) ||
-  candidates.some((candidate) => candidate.section === section && conceptEdited(options, candidate));
 
 /** Unchecking removes every line of the section; checking adds the concepts each option is missing, keeping edits. */
 export const toggleSection = (options: QuoteOption[], candidates: ConceptCandidate[], section: string, included: boolean): QuoteOption[] =>
