@@ -316,3 +316,37 @@ test.each([
   expect(printed.costs).toContain("COMISION AGENCIA");
   expect(printed.taxes).toHaveLength(1);
 });
+
+/** The local charges belong to service 5, which the unification left unchecked. */
+const LOCAL_SERVICE_UNCHECKED = { id: 6, service: "GASTOS LOCALES", codebegend: "DE", status: 0, code_service: 5, id_groupservices: 5, id_begend: 3 };
+function withLocalServiceUnchecked(pricing: ReturnType<typeof usePricingStore>) {
+  pricing.listServices = [...pricing.listServices, LOCAL_SERVICE_UNCHECKED];
+  pricing.opcionCostos = pricing.opcionCostos.map((option) => ({
+    ...option,
+    listCostos: option.listCostos.map((cost) => (cost.eslocalflag ? { ...cost, id_groupservices: 5 } : cost)),
+  }));
+  return pricing;
+}
+
+test.each([
+  ["a unified quote leaves out", pairWith(null), ["COMISION AGENCIA"]],
+  ["a quote without a pair keeps", null, ["GASTOS LOCALES", "COMISION AGENCIA"]],
+])("%s the costs of an unchecked service in the lists sent to Operaciones", async (_case, pair, expected) => {
+  const pricing = withLocalServiceUnchecked(await instructivoOf(pair));
+  await pricing.generaInstructivoparaguardata();
+  const lists = pricing.listIngresosInstructivoAprobar[0]!;
+
+  expect([servicesOf(lists.dataVentas), servicesOf(lists.dataCostos)]).toEqual([expected, expected]);
+});
+
+test.each([
+  ["a unified quote leaves out", pairWith(null), 0],
+  ["a quote without a pair keeps", null, 1],
+])("%s the costs of an unchecked service in the preview", async (_case, pair, localRows) => {
+  respond({ [PAIR_PATH]: pair ? accepted([pair]) : rejected() });
+
+  const { options } = await previewOf(withLocalServiceUnchecked(consolidatedQuote()));
+
+  expect(options[0]!.datosLocales).toHaveLength(localRows);
+  expect(options[0]!.datosAduanas).toHaveLength(1);
+});

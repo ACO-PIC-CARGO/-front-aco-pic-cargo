@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { AduanaBlock, AduanaBlockLine } from "../quoteConsolidationApi";
-import { blockForPdf, blockLineDetail, blockTotal } from "../quoteConsolidationBlock";
+import { blockForPdf, blockLineDetail, blockTotal, countedCosts } from "../quoteConsolidationBlock";
 
 const format = (value: number) => `$${value}`;
 const line = (fields: Partial<AduanaBlockLine> = {}): AduanaBlockLine => ({
@@ -51,4 +51,19 @@ test("the PDF block carries every amount formatted", () => {
 
 test("taxes charged on the concepts travel to the PDF only when there are any", () => {
   expect(blockForPdf(block({ concept_taxes: 54, total: 414 }), "45-A", format)?.impuestosConceptos).toBe("$54");
+});
+
+const SERVICES = [
+  { id_groupservices: 4, status: 1 },
+  { id_groupservices: 5, status: 0 },
+  { id_groupservices: 7, status: false },
+];
+const COSTS = [{ id: 1, id_groupservices: 4 }, { id: 2, id_groupservices: 5 }, { id: 3, id_groupservices: 7 }, { id: 4 }];
+
+test("while unified, the costs of an unchecked service do not count and the rest, typed ones too, do", () => {
+  expect(countedCosts(COSTS, SERVICES, true).map((cost) => cost.id)).toEqual([1, 4]);
+});
+
+test("a quote that is not unified counts every cost, as before", () => {
+  expect(countedCosts(COSTS, SERVICES, false)).toEqual(COSTS);
 });
