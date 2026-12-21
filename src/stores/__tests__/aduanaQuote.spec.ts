@@ -4,6 +4,7 @@ import http from "@/api/http";
 import { lineFromConcept, manualTax, newOption } from "@/components/folderAduanaQuote/aduanaQuoteLines";
 import { savedQuote } from "@/components/folderAduanaQuote/__tests__/savedQuoteFixture";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
+import type { AduanaTax } from "@/types/aduanaCatalog";
 import type { ConceptCandidate, SavedQuote } from "@/types/aduanaQuote";
 
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
@@ -16,6 +17,11 @@ const candidate = (fields: Partial<ConceptCandidate> = {}): ConceptCandidate => 
   ...fields,
 });
 const STORAGE = candidate({ id: "200", section_id: "2", section: "Almacén", concept: "B" });
+const goodsTax = (fields: Pick<AduanaTax, "id" | "name" | "modality_id">): AduanaTax => ({
+  code: fields.name, scope: "GOODS", effect: "ADD", calc: "PERCENT", rate: "6", inclusive: false, amount: null, unit: null,
+  default_quantity: null, minimum: "0", sequence: 0, rate_editable: false, applies_by_default: true, suggested_nature: null,
+  modality: null, regime_id: null, regime: null, base: [], in_use: false, active: true, created_at: null, updated_at: null, ...fields,
+});
 const answered = (data: unknown[]) => ({ data: { estadoflag: true, mensaje: "", tipomensaje: "", data } });
 
 describe("aduanaQuote store", () => {
@@ -80,6 +86,38 @@ describe("aduanaQuote store", () => {
       expect(confirmReload).not.toHaveBeenCalled();
       expect(concepts(store)).toEqual(["A"]);
       expect(store.options[0]!.goods_taxes.map((tax) => tax.definition.name)).toEqual(["Tasa"]);
+    });
+
+    test("whoever confirms a new subtype is told whether its concepts bring prices or leave everything at zero", async () => {
+      const priced = vi.fn().mockResolvedValue(false);
+      await (await movedToStorageSubtype()).syncRoute(priced);
+      expect(priced).toHaveBeenCalledWith(true);
+
+      setActivePinia(createPinia());
+      const free = onRoute();
+      const atZero = vi.fn().mockResolvedValue(false);
+      httpMock.mockResolvedValueOnce(answered([candidate()])).mockResolvedValueOnce(answered([{ ...STORAGE, cost: "0.00" }]));
+      await free.syncRoute(vi.fn());
+      free.startCosts();
+      free.header.aduana_subtype_id = 8;
+      await free.syncRoute(atZero);
+      expect(atZero).toHaveBeenCalledWith(false);
+    });
+
+    test("another direction brings its own goods taxes without asking and keeps the ones typed by hand", async () => {
+      const store = onRoute();
+      const confirmReload = vi.fn().mockResolvedValue(false);
+      store.setup.taxes = [goodsTax({ id: "1", name: "Ad valorem", modality_id: 1 }), goodsTax({ id: "2", name: "Derecho de salida", modality_id: 2 })];
+      httpMock.mockResolvedValueOnce(answered([candidate()]));
+      await store.syncRoute(confirmReload);
+      store.startCosts();
+      store.options[0]!.goods_taxes.push(manualTax({ name: "Tasa", effect: "ADD", calc: "FIXED", rate: null, amount: 5, components: [] }, "GOODS", 1));
+
+      store.header.modality_id = 2;
+      await store.syncRoute(confirmReload);
+
+      expect(confirmReload).not.toHaveBeenCalled();
+      expect(store.options[0]!.goods_taxes.map((tax) => tax.definition.name).sort()).toEqual(["Derecho de salida", "Tasa"]);
     });
 
     test("changing only the direction keeps every line and asks for no concepts", async () => {

@@ -201,7 +201,7 @@ describe("editing", () => {
       "post aduana_quote_pricing_request/50",
     ]);
     expect(push).toHaveBeenCalledWith({ name: "aduanaQuoteView", params: { quoteId: 50 } });
-    expect(Swal.fire).toHaveBeenCalledWith(expect.objectContaining({ icon: "success", title: "Solicitud enviada" }));
+    expect(Swal.fire).toHaveBeenCalledWith(expect.objectContaining({ icon: "success", titleText: "Solicitud enviada" }));
   });
 
   test("the direction and the shipment type are locked, as in Pricing", async () => {

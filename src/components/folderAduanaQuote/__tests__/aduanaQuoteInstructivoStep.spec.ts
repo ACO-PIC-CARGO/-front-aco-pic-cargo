@@ -93,7 +93,7 @@ describe("step 5 of an Aduanas quote", () => {
     wrapper.findComponent(FileSequenceInstructivo).vm.$emit("continuar");
     await flushPromises();
 
-    expect(Swal.fire).not.toHaveBeenCalledWith(expect.objectContaining({ confirmButtonText: "Enviar a Operaciones." }));
+    expect(Swal.fire).not.toHaveBeenCalledWith(expect.objectContaining({ confirmButtonText: "Sí, enviar" }));
     expect(traffic.sendQuote).toHaveBeenCalled();
   });
 

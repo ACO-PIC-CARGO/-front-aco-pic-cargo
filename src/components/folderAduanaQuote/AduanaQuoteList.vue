@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, shallowRef, watch } from "vue";
 import { useDisplay } from "vuetify";
-import Swal from "sweetalert2";
 import moment from "moment";
 import FormatFecha from "@/components/comun/FormatFecha.vue";
 import LastCommentPill from "@/components/folderPricing/LastCommentPill.vue";
@@ -13,6 +12,7 @@ import { usePermissions } from "@/composables/usePermissions";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import { useAppStore } from "@/stores/app";
 import type { AduanaQuoteListRow, AduanaQuotePanelFilters, AduanaQuoteStatusCount, AduanaQuoteView, Id } from "@/types/aduanaQuote";
+import { aduanaNotice } from "@/utils/aduanaNotice";
 import { hasFailed } from "@/utils/request";
 import AduanaCancelRequestDialog from "./AduanaCancelRequestDialog.vue";
 import AduanaPricingRequestButton from "./AduanaPricingRequestButton.vue";
@@ -127,7 +127,7 @@ async function load() {
   loading.value = true;
   const [answer, counts] = await Promise.all([store.list(currentFilters()), store.statusSummary(currentFilters())]);
   loading.value = false;
-  if (hasFailed(answer)) Swal.fire({ icon: "error", text: answer.mensaje });
+  if (hasFailed(answer)) aduanaNotice("failure", { title: "No pudimos cargar las cotizaciones", text: answer.mensaje });
   rows.value = answer.estadoflag ? answer.data : [];
   void consolidationPairs.load(rows.value.map((row) => row.id));
   total.value = Number(rows.value[0]?.total_count ?? 0);

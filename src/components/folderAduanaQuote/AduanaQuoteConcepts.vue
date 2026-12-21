@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed, shallowRef, useTemplateRef } from "vue";
 import { storeToRefs } from "pinia";
-import Swal from "sweetalert2";
 import { amountRule } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import AduanaPricingNoteField from "./AduanaPricingNoteField.vue";
 import { money } from "./aduanaQuoteFormat";
-import { LOSES_WORK } from "@/utils/pricingSwal";
+import { aduanaNotice } from "@/utils/aduanaNotice";
 import { cifOf, sectionChecked, sectionsOf } from "./aduanaQuoteLines";
 
 const store = useAduanaQuoteStore();
@@ -26,14 +25,11 @@ const sections = computed(() =>
 
 async function setIncluded(section: string, included: boolean) {
   if (!included && sectionChecked(options.value, section)) {
-    const { isConfirmed } = await Swal.fire({
-      icon: "warning",
+    const { isConfirmed } = await aduanaNotice("loss", {
       title: `¿Quitar la sección «${section}»?`,
       text: "Sus conceptos se quitan de Costos en todas las opciones, con los cambios que les hiciste. Si la vuelves a marcar, regresan con los valores del subtipo.",
-      showCancelButton: true,
-      confirmButtonText: "Sí, quitar",
-      cancelButtonText: "No, cancelar",
-      ...LOSES_WORK,
+      confirm: "Sí, quitar",
+      cancel: "Cancelar",
     });
     if (!isConfirmed) {
       refusals.value += 1;

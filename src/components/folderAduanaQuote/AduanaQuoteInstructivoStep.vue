@@ -16,6 +16,7 @@ import { useAppStore } from "@/stores/app";
 import { usePricingStore } from "@/stores/pricing";
 import type { AduanaInstructivoData } from "@/types/aduanaQuote";
 import type { ExpedienteMaster, HouseAsociadoMaster } from "@/types/cotizacion";
+import { accent, aduanaNotice, pill } from "@/utils/aduanaNotice";
 import { askExpedienteKind, askMasterAvailabilityDate } from "@/utils/expedienteChoice";
 import { generateIdempotencyKey } from "@/utils/idempotencia";
 import { validarReemplazoAprobacion } from "@/utils/validarReemplazoAprobacion";
@@ -178,7 +179,7 @@ async function cargarInstructivo() {
   const answer = await getAduanaInstructivoData(quoteId.value);
   data.value = rowsOf(answer)[0] ?? null;
   if (!data.value) {
-    Swal.fire({ icon: "error", text: answer.mensaje || "No pudimos cargar el instructivo. Recarga la página e intenta de nuevo." });
+    aduanaNotice("failure", { title: "No pudimos cargar el instructivo", text: answer.mensaje || "Recarga la página e intenta de nuevo." });
     return;
   }
   applyToPricingStore(pricingStore, pricingStateFromAduanaQuote(quote.value, data.value));
@@ -186,7 +187,7 @@ async function cargarInstructivo() {
 
 function abrirCarpeta(url?: string | null) {
   if (!url) {
-    Swal.fire({ icon: "info", text: "Esta cotización todavía no tiene carpeta. Se crea con el expediente al enviarla a Operaciones." });
+    aduanaNotice("notice", { title: "Esta cotización todavía no tiene carpeta", text: "Se crea con el expediente al enviarla a Operaciones." });
     return;
   }
   window.open(url, "_blank");
@@ -200,12 +201,12 @@ function irAControlDeGastos() {
 async function abrirSeleccionDeQuoteAAprobar() {
   const blocker = approvalBlocker(quote.value, today());
   if (blocker) {
-    Swal.fire({ icon: "warning", title: "Costos", text: blocker });
+    aduanaNotice("notice", { title: "No se puede aprobar la cotización", text: blocker });
     return;
   }
   const config = JSON.parse(sessionStorage.getItem("ConfigEmpresa") ?? "{}");
   if (!config.existemaster) {
-    Swal.fire({ icon: "warning", text: "Configura la numeración de expedientes de tu empresa antes de enviar cotizaciones a Operaciones." });
+    aduanaNotice("notice", { title: "Falta la numeración de expedientes", text: "Configúrala en tu empresa antes de enviar cotizaciones a Operaciones." });
     return;
   }
   mastersListos = appStore
@@ -223,16 +224,13 @@ function abrirModalListadoArchivos() {
 
 function abrirSeleccionCorreo() {
   const hasDraft = !!pricingStore.datosPrincipales.datosinstructivomanual;
-  Swal.fire({
-    icon: "question",
-    title: hasDraft ? "¿Continuar el instructivo?" : "¿Empezar Instructivo?",
+  aduanaNotice("question", {
+    title: hasDraft ? "¿Continuar el instructivo?" : "¿Empezar el instructivo?",
     text: hasDraft ? "Tienes un borrador guardado. Seguirás desde donde lo dejaste." : undefined,
-    showConfirmButton: true,
-    confirmButtonText: hasDraft ? "Continuar" : "Empezar",
-    cancelButtonText: "Cancelar",
+    confirm: hasDraft ? "Continuar" : "Empezar",
+    cancel: "Cancelar",
     allowEnterKey: false,
     allowEscapeKey: false,
-    allowOutsideClick: false,
   }).then((confirmacion) => {
     if (confirmacion.isConfirmed) {
       seleccionQuoteAprobar.value = false;
@@ -249,17 +247,13 @@ function cerrarDialogoSequenceInstructivo() {
     modoVista.value = false;
     return;
   }
-  Swal.fire({
-    icon: "warning",
-    title: "Advertencia",
-    text: "Si cierra esta pestaña no se guardará ningún cambio. Está seguro de cerrar esta pestaña.",
+  aduanaNotice("loss", {
+    title: "¿Cerrar el instructivo?",
+    text: "No se guardará ningún cambio.",
+    confirm: "Sí, cerrar",
+    cancel: "Cancelar",
     allowEnterKey: false,
     allowEscapeKey: false,
-    allowOutsideClick: false,
-    confirmButtonText: "Si, cerrar.",
-    cancelButtonText: "Cancelar",
-    cancelButtonColor: "red",
-    showCancelButton: true,
   }).then((res) => {
     if (res.isConfirmed) {
       dialogSequenceInstructivo.value = false;
@@ -280,7 +274,10 @@ async function abrirModalAprobar() {
   const option = usedOptions(quote.value)[0];
   if (!option) return;
   if (option.valid_until < today()) {
-    Swal.fire({ icon: "warning", title: "Advertencia", text: "No se puede aprobar ya que la validez ya expiró." });
+    aduanaNotice("notice", {
+      title: "La vigencia ya pasó",
+      steps: [["Edita la ", accent("cotización"), "."], [`En la opción ${option.number}, cambia la `, pill("Vigencia.")]],
+    });
     return;
   }
   seleccionQuoteAprobar.value = false;
@@ -291,16 +288,13 @@ async function abrirModalAprobar() {
   }
   const daysLeft = validityDaysLeftWhenShort(option.valid_until, today());
   if (daysLeft !== null) {
-    const answer = await Swal.fire({
-      icon: "question",
-      title: "Advertencia",
-      text: `Quedan ${daysLeft} días de validez. ¿Desea continuar.? `,
+    const answer = await aduanaNotice("question", {
+      title: ["La vigencia termina en ", accent(daysLeft === 1 ? "1 día" : `${daysLeft} días`)],
+      text: "¿Quieres enviar la cotización a Operaciones de todos modos?",
+      confirm: "Sí, enviar",
+      cancel: "No aprobar",
       allowEnterKey: false,
-      allowOutsideClick: false,
       allowEscapeKey: false,
-      showCancelButton: true,
-      confirmButtonText: "Enviar a Operaciones.",
-      cancelButtonText: "No aprobar.",
     });
     if (answer.isDismissed) return;
   }
@@ -436,12 +430,12 @@ async function continuarAprobarHouses() {
 }
 
 async function approve(details: AduanaApproval) {
-  Swal.fire({ icon: "info", title: "Aprobando cotización", allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+  aduanaNotice("notice", { title: "Aprobando la cotización", allowOutsideClick: false, showCloseButton: false, didOpen: () => Swal.showLoading() });
   const answer = await approveAduanaQuote(quoteId.value, details, idempotencyKey);
   const approvedRow = rowsOf(answer)[0];
   if (!answer.estadoflag || !approvedRow?.id_master) {
     idempotencyKey = generateIdempotencyKey();
-    Swal.fire({ icon: "error", text: answer.mensaje || "No pudimos aprobar la cotización. Revisa tu conexión e intenta de nuevo." });
+    aduanaNotice("failure", { title: "No pudimos aprobar la cotización", text: answer.mensaje || "Revisa tu conexión e intenta de nuevo." });
     return;
   }
   dialogHouse.value = false;
@@ -471,9 +465,9 @@ async function imprimir() {
       url_logo: sessionUser().path,
     } as ReturnType<typeof instructivoPrintPayload>);
     if (answer.path) window.open(`${import.meta.env.VITE_URL_MAIN}${answer.path}`, "_blank");
-    else Swal.fire({ icon: "error", text: answer.mensaje || "No pudimos generar el PDF. Intenta de nuevo." });
+    else aduanaNotice("failure", { title: "No pudimos generar el PDF", text: answer.mensaje || "Intenta de nuevo." });
   } catch {
-    Swal.fire({ icon: "error", text: "No pudimos generar el PDF. Revisa tu conexión e intenta de nuevo." });
+    aduanaNotice("failure", { title: "No pudimos generar el PDF", text: "Revisa tu conexión e intenta de nuevo." });
   } finally {
     appStore.spiner = false;
   }

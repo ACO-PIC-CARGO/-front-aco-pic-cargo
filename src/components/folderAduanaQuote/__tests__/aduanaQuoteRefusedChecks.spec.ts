@@ -60,7 +60,7 @@ test("a section with costs asks before it is unchecked, even when nothing was ed
 
   await clickFirstBox();
 
-  expect(Swal.fire).toHaveBeenCalledWith(expect.objectContaining({ title: "¿Quitar la sección «Despacho»?" }));
+  expect(Swal.fire).toHaveBeenCalledWith(expect.objectContaining({ titleText: "¿Quitar la sección «Despacho»?" }));
   expect(sectionChecked(useAduanaQuoteStore().options, CANDIDATE.section)).toBe(false);
 });
 

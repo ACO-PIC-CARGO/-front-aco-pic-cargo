@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, shallowRef, useTemplateRef, watch } from "vue";
-import Swal from "sweetalert2";
 import { usePricingQuoteHold } from "@/components/quoteConsolidation/usePricingQuoteHold";
 import { useAppStore } from "@/stores/app";
 import type { Id } from "@/types/aduanaQuote";
+import { aduanaNotice } from "@/utils/aduanaNotice";
 
 // Pricing's own notes step: its report type, preview, print and WhatsApp dialogs run here unchanged.
 const PricingNotes = defineAsyncComponent(() => import("@/components/folderPricing/VerComponent/NotasComponent.vue"));
@@ -28,7 +28,7 @@ async function open() {
   const problem = await quoteHold.hold(pricingQuoteId);
   appStore.spiner = false;
   if (problem) {
-    Swal.fire({ icon: "error", title: "No pudimos abrir la preview", text: problem });
+    aduanaNotice("failure", { title: "No pudimos abrir la preview", text: problem });
     return;
   }
   active.value = true;
