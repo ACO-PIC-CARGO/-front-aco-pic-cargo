@@ -41,6 +41,8 @@ export interface ConsolidationCandidate {
   is_complete: boolean | null;
   /** Whether the Aduanas quote can be unified: the listed one from Pricing, the asking one from Aduanas. */
   aduana_ready: boolean | null;
+  /** Whether that same Aduanas quote already has its subtype, which brings its costs. */
+  aduana_has_subtype: boolean | null;
 }
 
 const JSON_HEADERS = { "Content-Type": "application/json" };

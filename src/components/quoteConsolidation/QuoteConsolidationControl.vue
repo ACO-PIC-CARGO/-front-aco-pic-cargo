@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from "vue";
-import { useRouter } from "vue-router";
-import Swal from "sweetalert2";
 import { usePermissions } from "@/composables/usePermissions";
 import type { Id } from "@/types/aduanaQuote";
-import { LOSES_WORK, MOVES_ON } from "@/utils/pricingSwal";
+import { accent, aduanaNotice, pill, strong } from "@/utils/aduanaNotice";
 import { hasFailed, notifySuccess, rowsOf } from "@/utils/request";
 import { listConsolidationCandidates, type ConsolidationCandidate, type QuotePair, type QuoteSide } from "./quoteConsolidationApi";
 import { consolidationActions, isDraftCandidate, otherQuoteOf, useQuoteConsolidation } from "./useQuoteConsolidation";
@@ -14,11 +12,9 @@ const props = defineProps<{ side: QuoteSide; quoteId: Id; sent: boolean; canChan
 const emit = defineEmits<{ changed: [pair: QuotePair | null]; preview: [] }>();
 
 const OTHER_TEAM = { pricing: "Aduanas", aduana: "Pricing" } as const;
-const NOT_READY_STEPS = "Elige su subtipo de aduana, carga sus costos y marca una opción con «Usar». Después podrás unificarla.";
 
 const { pair, load, consolidate, undo } = useQuoteConsolidation(props.side, () => props.quoteId);
 const { canOpen } = usePermissions();
-const router = useRouter();
 const ready = shallowRef(false);
 const candidates = shallowRef<ConsolidationCandidate[]>([]);
 const chosenId = shallowRef<Id | null>(null);
@@ -55,29 +51,15 @@ async function loadCandidates() {
   notice.value = candidates.value.length ? null : { type: hasFailed(answer) ? "error" : "info", text: answer.mensaje };
 }
 
-/** An Aduanas quote without costs is not unified: from Pricing the notice can open it in a new tab. */
+/** An Aduanas quote without costs is not unified: the notice lists what it still needs. */
 async function explainNotReady(candidate: ConsolidationCandidate) {
-  if (props.side === "aduana") {
-    await Swal.fire({
-      icon: "warning",
-      title: "Esta cotización de Aduanas aún no tiene costos",
-      text: NOT_READY_STEPS,
-      showCancelButton: false,
-      confirmButtonText: "Entendido",
-      ...MOVES_ON,
-    });
-    return;
-  }
-  const { isConfirmed } = await Swal.fire({
-    icon: "warning",
-    title: `La cotización de Aduanas ${candidate.code} aún no tiene costos`,
-    text: NOT_READY_STEPS,
-    showCancelButton: true,
-    confirmButtonText: "Ver cotización de Aduanas",
-    cancelButtonText: "Cerrar",
-    ...MOVES_ON,
-  });
-  if (isConfirmed) window.open(router.resolve({ name: "aduanaQuoteView", params: { quoteId: candidate.id } }).href, "_blank", "noopener");
+  const missing = candidate.aduana_has_subtype
+    ? [["Carga los ", accent("costos"), " y marca una opción con ", pill("Usar.")], ["Guarda la ", strong("cotización completa.")]]
+    : [["Ve a ", accent("Datos"), " y agrega el ", pill("Subtipo de aduana.")], ["Revisa los ", strong("costos cargados.")]];
+  const open = ["Abre la cotización de Aduanas ", accent(candidate.code), "."];
+  // From Pricing that quote is completed in another tab, so the list is read again on the way back.
+  if (props.side === "pricing") window.addEventListener("focus", loadCandidates, { once: true });
+  await aduanaNotice("notice", { title: "No se puede unificar", steps: props.side === "pricing" ? [open, ...missing] : missing });
 }
 
 async function consolidateChosen() {
@@ -95,28 +77,22 @@ async function consolidateChosen() {
 }
 
 async function offerPreview(unified: string) {
-  const { isConfirmed } = await Swal.fire({
-    icon: "success",
+  const { isConfirmed } = await aduanaNotice("success", {
     title: unified,
     text: "¿Quieres ver la preview de la cotización unificada?",
-    showCancelButton: true,
-    confirmButtonText: "Ver preview",
-    cancelButtonText: "Ahora no",
-    ...MOVES_ON,
+    confirm: "Ver preview",
+    cancel: "Ahora no",
   });
   if (isConfirmed) emit("preview");
 }
 
 async function confirmUndo() {
   if (!pair.value) return;
-  const { isConfirmed } = await Swal.fire({
-    icon: "warning",
+  const { isConfirmed } = await aduanaNotice("loss", {
     title: "¿Deshacer la unificación?",
     text: "La cotización de Pricing volverá a mostrar sus propios costos e impuestos de aduana.",
-    showCancelButton: true,
-    confirmButtonText: "Sí, deshacer",
-    cancelButtonText: "No, cancelar",
-    ...LOSES_WORK,
+    confirm: "Sí, deshacer",
+    cancel: "Cancelar",
   });
   if (!isConfirmed) return;
   const outcome = await undo();
@@ -124,7 +100,7 @@ async function confirmUndo() {
     notifySuccess(outcome.message);
     return;
   }
-  Swal.fire({ icon: "warning", title: "No pudimos deshacer la unificación", text: outcome.message });
+  aduanaNotice("failure", { title: "No pudimos deshacer la unificación", text: outcome.message });
   void load();
 }
 
