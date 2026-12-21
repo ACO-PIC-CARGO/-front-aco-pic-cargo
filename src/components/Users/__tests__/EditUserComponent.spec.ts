@@ -63,8 +63,14 @@ const mountEditor = async (detail: Record<string, unknown>) => {
   return wrapper;
 };
 
-const clickButton = async (wrapper: VueWrapper, name: string) => {
-  await wrapper.findAll("button").find((button) => button.text().trim() === name)!.trigger("click");
+const clickButton = async (wrapper: VueWrapper, name: string, which: "first" | "last" = "first") => {
+  const buttons = wrapper.findAll("button").filter((button) => button.text().trim() === name);
+  await buttons[which === "first" ? 0 : buttons.length - 1]!.trigger("click");
+  await flushPromises();
+};
+// cada rol es un chip con su ✕ (Quitar ...)
+const removeRole = async (wrapper: VueWrapper, name: string) => {
+  await wrapper.find(`button[aria-label="Quitar ${name}"]`).trigger("click");
   await flushPromises();
 };
 
@@ -74,11 +80,8 @@ beforeEach(() => {
 
 test("removing a role removes that role, even when an earlier role is hidden", async () => {
   const wrapper = await mountEditor(userDetail());
-  await wrapper.findAll(".v-tab").find((tab) => tab.text().includes("Módulos a Usar"))!.trigger("click");
-  await flushPromises();
 
-  const row = wrapper.findAll("tr").find((tableRow) => tableRow.text().includes("MASTER ADMINISTRATIVO"))!;
-  await row.find("button").trigger("click");
+  await removeRole(wrapper, "MASTER ADMINISTRATIVO");
 
   const statusByCode = Object.fromEntries(useUserStore().positions.map((role) => [role.code, role.status]));
   expect(statusByCode).toEqual({ "02": false, "03": true, "04": false });
@@ -87,15 +90,12 @@ test("removing a role removes that role, even when an earlier role is hidden", a
 
 test("a role added and removed before saving is not sent at all", async () => {
   const wrapper = await mountEditor(userDetail());
-  await wrapper.findAll(".v-tab").find((tab) => tab.text().includes("Módulos a Usar"))!.trigger("click");
-  await flushPromises();
   const picker = wrapper.findAllComponents(VAutocomplete).find((field) => field.props("label") === "Rol")!;
   picker.vm.$emit("update:modelValue", { id: 5, code: "05", name: "MASTER SISTEMA", estado: true });
   await flushPromises();
   await clickButton(wrapper, "Agregar");
 
-  const row = wrapper.findAll("tr").find((tableRow) => tableRow.text().includes("MASTER SISTEMA"))!;
-  await row.find("button").trigger("click");
+  await removeRole(wrapper, "MASTER SISTEMA");
 
   expect(useUserStore().positions.map((role) => role.code)).toEqual(["02", "03", "04"]);
   wrapper.unmount();
@@ -119,12 +119,12 @@ test("the Activo switch sends the numbers the API stores, so a user can be switc
 
 test("a branch added in Editar is sent with its branch id, and removing it before saving drops it", async () => {
   const wrapper = await mountEditor(userDetail({ sucursales: [] }));
-  await clickButton(wrapper, "Guardar");
+  await clickButton(wrapper, "Guardar Cambios");
 
   const picker = wrapper.findAllComponents(VAutocomplete).find((field) => field.props("label") === "Sucursal")!;
   picker.vm.$emit("update:modelValue", branch);
   await flushPromises();
-  await clickButton(wrapper, "Agregar");
+  await clickButton(wrapper, "Agregar", "last");
 
   const store = useUserStore();
   expect(store.sucursales).toEqual([expect.objectContaining({ id_branch: 7, status: true })]);
@@ -137,8 +137,6 @@ test("a branch added in Editar is sent with its branch id, and removing it befor
 
 test("the role picker offers the roles the user may assign, and a role added from it is saved active", async () => {
   const wrapper = await mountEditor(userDetail());
-  await wrapper.findAll(".v-tab").find((tab) => tab.text().includes("Módulos a Usar"))!.trigger("click");
-  await flushPromises();
   const picker = wrapper.findAllComponents(VAutocomplete).find((field) => field.props("label") === "Rol")!;
 
   expect(picker.props("items")).toEqual(roleOptions);
@@ -147,22 +145,25 @@ test("the role picker offers the roles the user may assign, and a role added fro
   await clickButton(wrapper, "Agregar");
 
   expect(useUserStore().positions).toContainEqual(expect.objectContaining({ id_position: 6, status: true }));
-  expect(wrapper.findAll("tr").some((tableRow) => tableRow.text().includes("VENTAS"))).toBe(true);
+  expect(wrapper.find(`button[aria-label="Quitar VENTAS"]`).exists()).toBe(true);
   const paths = vi.mocked(http).mock.calls.map(([config]) => (config as unknown as { url: string }).url);
   expect(paths.some((url) => url.includes("cargar_posicion"))).toBe(false);
   wrapper.unmount();
 });
 
-test("opens on Personal, and Guardar sends the edited names and the corporate email", async () => {
+test("one screen without tabs: Guardar Cambios sends the edited names and the corporate email", async () => {
   const wrapper = await mountEditor(userDetail({ email: "ana@gmail.com", email_corporativo: "ana@gmail.com" }));
   vi.mocked(http).mockClear();
-  expect(wrapper.find(".v-tab--selected").text()).toContain("Personal");
+  expect(wrapper.find(".v-tab").exists()).toBe(false);
+  expect(wrapper.text()).toContain("Información Personal");
+  expect(wrapper.text()).toContain("Acceso al Sistema");
+  expect(wrapper.text()).toContain("Roles y Permisos");
 
   const store = useUserStore();
   store.model.names = "ANA LUCIA";
   store.model.second_surname = "VEGA";
   store.model.email_corporativo = "ana.ramos@empresa.com";
-  await clickButton(wrapper, "Guardar");
+  await clickButton(wrapper, "Guardar Cambios");
 
   const update = vi.mocked(http).mock.calls.find(([config]) => (config as unknown as { url: string }).url.endsWith("actualizar_usuario"));
   expect((update![0] as unknown as { data: Record<string, unknown> }).data).toMatchObject({
@@ -174,13 +175,33 @@ test("opens on Personal, and Guardar sends the edited names and the corporate em
   wrapper.unmount();
 });
 
-test("a malformed corporate email is not sent and opens Datos del Usuario", async () => {
+test("a malformed corporate email is not sent and its field says why", async () => {
   const wrapper = await mountEditor(userDetail({ email_corporativo: "no-es-correo" }));
   vi.mocked(http).mockClear();
-  await clickButton(wrapper, "Guardar");
+  await clickButton(wrapper, "Guardar Cambios");
 
   const paths = vi.mocked(http).mock.calls.map(([config]) => (config as unknown as { url: string }).url);
   expect(paths.some((url) => url.endsWith("actualizar_usuario"))).toBe(false);
-  expect(wrapper.find(".v-tab--selected").text()).toContain("Datos del Usuario");
+  expect(wrapper.text()).toContain("Escribe un correo válido");
+  wrapper.unmount();
+});
+
+test("Ver usuario is the same screen, read only: no Guardar, no role picker and no way to remove a role", async () => {
+  vi.mocked(http).mockImplementation((async (config: { url: string }) => {
+    const path = config.url.slice(URL_MAIN.length);
+    return path.startsWith("ver_usuario") ? answer([userDetail()]) : answer([]);
+  }) as never);
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  const wrapper = mount(EditUserComponent, {
+    props: { soloVer: true },
+    global: { plugins: [createVuetify({ components, directives }), pinia], stubs: { VOverlay: true } },
+  });
+  await flushPromises();
+
+  expect(wrapper.text()).toContain("MASTER OPERATIVO");
+  expect(wrapper.findAll("button").some((button) => button.text().includes("Guardar"))).toBe(false);
+  expect(wrapper.findAllComponents(VAutocomplete).some((field) => field.props("label") === "Rol")).toBe(false);
+  expect(wrapper.find('button[aria-label^="Quitar"]').exists()).toBe(false);
   wrapper.unmount();
 });

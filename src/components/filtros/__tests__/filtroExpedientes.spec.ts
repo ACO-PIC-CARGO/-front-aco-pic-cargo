@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filtroExpedientesVacio, paramsControlFile } from "../filtroExpedientes";
+import { filtroExpedientesVacio, filtrosActivos, paramsControlFile } from "../filtroExpedientes";
 import type { TipoEmbarqueRaiz } from "@/types/app";
 
 describe("filtros unidos: Lista de Expedientes y Reporte Control de File", () => {
@@ -45,5 +45,23 @@ describe("filtros unidos: Lista de Expedientes y Reporte Control de File", () =>
       puerto_origen: "SHANGHAI",
       operador: "ANA",
     });
+  });
+});
+
+describe("botón Limpiar filtros", () => {
+  it("cuenta solo los filtros aplicados: vacíos, Todos y estados en 2 no cuentan", () => {
+    expect(filtrosActivos(filtroExpedientesVacio())).toBe(0);
+    expect(filtrosActivos({ ...filtroExpedientesVacio(), status_operativo: "2", status_administrativo: "2" })).toBe(0);
+    expect(filtrosActivos(null)).toBe(0);
+    expect(
+      filtrosActivos({
+        ...filtroExpedientesVacio(),
+        id_sentido: 1,
+        id_tipo_embarque: { id: 3 } as unknown as TipoEmbarqueRaiz,
+        salidaflag: false,
+        status_operativo: "0",
+        fecha_etd_desde: "2026-12-01",
+      }),
+    ).toBe(5);
   });
 });

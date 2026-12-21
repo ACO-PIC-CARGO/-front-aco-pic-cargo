@@ -36,7 +36,7 @@ import ProveedorNotaPagoBoton from "@/components/comun/ProveedorNotaPagoBoton.vu
 import { useNotasPagoProveedor } from "@/composables/useNotasPagoProveedor";
 import { CONNECTION_ERROR_MESSAGE, hasFailed, notifySuccess, request } from "@/utils/request";
 import { descargarArchivo } from "@/utils/descargarArchivo";
-import { nroFacturaSolicitud, tipoPagoSolicitud } from "@/utils/solicitudPagoOrigen";
+import { esPagoProveedor, nroFacturaSolicitud, tipoPagoSolicitud } from "@/utils/solicitudPagoOrigen";
 import type {
   FacturaProveedorCargada,
   EstadoBandejaSolicitudPago,
@@ -356,9 +356,10 @@ async function cargar() {
   emit("total", total.value);
   void cargarArchivosInstructivo(consulta);
 }
-// N.° de factura comercial, captura de datos bancarios y factura del proveedor (instructivo 6.3)
+// N.° de factura comercial, captura de datos bancarios y factura del proveedor (instructivo 6.3);
+// en las de tipo Proveedor sin instructivo, el SWIFT de la cuenta bancaria del proveedor
 async function cargarArchivosInstructivo(consulta: number) {
-  const ids = filas.value.filter((fila) => fila.pago_instructivoflag).map((fila) => Number(fila.id));
+  const ids = filas.value.filter((fila) => esPagoProveedor(fila)).map((fila) => Number(fila.id));
   if (!ids.length) return;
   const porSolicitud = await archivosInstructivoPorSolicitud(ids);
   if (consulta !== ultimaConsulta) return;

@@ -60,10 +60,11 @@ const filtroPagoInstructivo = ref<{ id_proveedor: number; id_correlativo: number
 const pagosInstructivoDe = (s: Pick<SolicitudPagoControl, "id_proveedor" | "id_correlativo">) =>
   pagosInstructivoMaster.value.filter((p) => p.id_proveedor === s.id_proveedor && (s.id_correlativo == null || p.id_correlativo === s.id_correlativo));
 const pagosInstructivoVer = computed(() => (filtroPagoInstructivo.value ? pagosInstructivoDe(filtroPagoInstructivo.value) : []));
-// N.° de factura comercial, captura de datos bancarios y factura del proveedor (instructivo 6.3)
+// N.° de factura comercial, captura de datos bancarios y factura del proveedor (instructivo 6.3);
+// en las de tipo Proveedor sin instructivo, el SWIFT de la cuenta bancaria del proveedor
 const archivosInstructivo = ref<Record<number, ArchivosInstructivoSolicitud>>({});
 watch(
-  () => solicitudes.value.filter((s) => pagosInstructivoDe(s).length).map((s) => Number(s.id)).join(","),
+  () => solicitudes.value.filter((s) => pagosInstructivoDe(s).length || s.pagoproveedorflag).map((s) => Number(s.id)).join(","),
   async (ids) => {
     archivosInstructivo.value = ids ? await archivosInstructivoPorSolicitud(ids.split(",").map(Number)) : {};
   },

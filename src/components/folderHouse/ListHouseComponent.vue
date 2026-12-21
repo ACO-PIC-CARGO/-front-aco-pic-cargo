@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { onMounted, ref, useTemplateRef } from "vue";
+import { onMounted, ref } from "vue";
+import Swal from "sweetalert2";
 import { useRouter } from "vue-router";
 import { useAppStore } from "@/stores/app";
-import moment from "moment";
 import { useHousesStore } from "@/stores/houses";
 import { usePricingStore } from "@/stores/pricing";
 import GuardarUrlMaster from "@/components/comun/GuardarUrlMaster.vue";
+import ComentarioDialog, { type NuevoComentario } from "@/components/comun/ComentarioDialog.vue";
 import type { HouseListado } from "@/types/cotizacion";
 import type { RegistroConUrlCarpeta } from "@/types/archivos";
-import { sessionBranchId, sessionUserIdOrEmpty } from "@/utils/sesion";
+import { sessionBranchId } from "@/utils/sesion";
 import { usePermissions } from "@/composables/usePermissions";
 
 const props = defineProps<{ statusReport?: boolean; statusList?: string }>();
@@ -52,13 +53,10 @@ const canalColors: Record<string, string> = { VERDE: "green", NARANJA: "orange",
 function canalColor(canal?: string) {
   return canalColors[(canal ?? "").trim().toUpperCase()] ?? "grey";
 }
+// "Añadir comentario": mismo diálogo y guardado que los Comentarios del house (se ven también en su máster)
 const dialogComentario = ref(false);
-const loading = ref(false);
+const savingComentario = ref(false);
 const house = ref<HouseListado>({} as HouseListado);
-const fecha = ref(moment().format("YYYY-MM-DD"));
-const id_vendedor = ref<number | "">("");
-const frmComentario = useTemplateRef("frmComentario");
-const comentario = ref("");
 
 function abrirCaperta(item: HouseListado) {
   folderMaster.value = { id: item.id_master, url_folderonedrive: item.url_folderonedrive };
@@ -99,29 +97,27 @@ function selectHouse(houseItem: HouseListado) {
   });
 }
 function abrirModalComentario(item: HouseListado) {
-  dialogComentario.value = true;
   house.value = item;
-  id_vendedor.value = sessionUserIdOrEmpty();
-  comentario.value = "";
+  dialogComentario.value = true;
 }
-async function guardarComentario() {
-  if ((await frmComentario.value!.validate()).valid) {
-    loading.value = true;
-    appStore.spiner = true;
-
-    await housesStore.insertComentarioHouse({
+async function guardarComentario(nuevo: NuevoComentario) {
+  savingComentario.value = true;
+  try {
+    const answer = await housesStore.guardarComentarioHouse({
       id_house: house.value.id,
-      id_entities: id_vendedor.value,
-      fecha: fecha.value,
-      comentario: comentario.value,
+      id_entities: nuevo.id_entitie,
+      fecha: nuevo.fecha,
+      comentario: nuevo.comentario,
     });
-
-    dialogComentario.value = !dialogComentario.value;
-
+    if (!answer.estadoflag) {
+      await Swal.fire({ icon: "warning", text: answer.mensaje || "No pudimos guardar el comentario. Intenta de nuevo." });
+      return;
+    }
+    dialogComentario.value = false;
+    // los últimos comentarios se ven debajo de la fila
     await housesStore.listarHouse(housesStore.house_filtro);
-
-    appStore.spiner = false;
-    loading.value = false;
+  } finally {
+    savingComentario.value = false;
   }
 }
 
@@ -289,10 +285,11 @@ onMounted(async () => {
               v-if="statusList != '2' && can('listHouse', 'NUEVO')"
               color="primary"
               size="small"
-              title="Agregar comentario"
+              title="Añadir comentario"
+              aria-label="Añadir comentario"
               @click.stop="abrirModalComentario(item)"
             >
-              mdi-chat-plus
+              mdi-comment-plus-outline
             </v-icon>
 
             <v-icon
@@ -349,62 +346,12 @@ onMounted(async () => {
         </v-row>
       </v-container>
 
-      <v-dialog
+      <ComentarioDialog
         v-model="dialogComentario"
-        persistent
-        width="50%"
-      >
-        <v-card>
-          <v-card-title class="d-flex align-center flex-wrap">
-            Registro de Estado/ Comentario - {{ house.code_house }}
-            <v-spacer />
-            <v-btn
-              variant="text"
-              icon
-              color="default"
-              @click="dialogComentario = !dialogComentario"
-            >
-              <v-icon>mdi-close</v-icon>
-            </v-btn>
-          </v-card-title>
-          <v-card-text>
-            <v-form ref="frmComentario">
-              <v-text-field
-                label="Fecha"
-                v-model="fecha"
-                type="date"
-                readonly
-              />
-              <v-autocomplete
-                label="Ejecutivo"
-                :items="pricingStore.listEjecutivo"
-                item-title="name"
-                item-value="id_entitie"
-                v-model="id_vendedor"
-                :rules="[(v) => !!v || 'Dato requerido']"
-              />
-              <v-textarea
-                label="Estado/ Comentario"
-                v-model="comentario"
-                rows="4"
-                auto-grow
-                :rules="[(v) => !!v || 'Dato requerido']"
-              />
-            </v-form>
-          </v-card-text>
-          <v-card-actions>
-            <v-spacer />
-            <v-btn
-              size="small"
-              color="success"
-              @click="guardarComentario"
-              :loading="loading"
-            >
-              Guardar
-            </v-btn>
-          </v-card-actions>
-        </v-card>
-      </v-dialog>
+        :saving="savingComentario"
+        :subtitle="`House ${house.code_house ?? ''}. Se ve también en el house y en la pestaña Comentarios de su máster.`"
+        @save="guardarComentario"
+      />
     </v-card>
     <GuardarUrlMaster
       :dialog-url="dialogUrl"

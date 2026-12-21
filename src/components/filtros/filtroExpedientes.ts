@@ -29,6 +29,18 @@ const vacio = (v: unknown) => (v === null || v === undefined ? "" : v);
 // radios de estado: "0" abierto, "1" cerrado; "2" o vacío = todos
 const estado = (v: unknown) => (v === 0 || v === 1 || v === "0" || v === "1" ? String(v) : "");
 
+/** Cuántos filtros del panel están aplicados (los vacíos y "Todos" no cuentan): para el botón "Limpiar filtros". */
+export function filtrosActivos(f: FiltroExpedientesRaiz | null | undefined): number {
+  if (!f) return 0;
+  const campos = Object.keys(filtroExpedientesVacio()) as (keyof FiltroExpedientesRaiz)[];
+  return campos.filter((campo) => {
+    const valor = f[campo] as unknown;
+    if (campo === "status_operativo" || campo === "status_administrativo") return estado(valor) !== "";
+    if (campo === "id_tipo_embarque") return !!(valor as { id?: unknown } | null)?.id;
+    return valor !== null && valor !== undefined && valor !== "";
+  }).length;
+}
+
 /** Parámetros que espera getControlFile / los PDF del reporte, a partir del panel. */
 export function paramsControlFile(f: FiltroExpedientesRaiz): Record<string, unknown> {
   return {

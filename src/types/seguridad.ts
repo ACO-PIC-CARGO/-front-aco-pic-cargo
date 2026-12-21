@@ -68,6 +68,9 @@ export interface FormUsuario {
   birthday?: string;
   email?: string;
   email_corporativo?: string | null;
+  /** DD/MM/YYYY (solo lectura, cabecera de Editar / Ver usuario) */
+  fecha_creacion?: string | null;
+  fecha_actualizacion?: string | null;
   estadoflag?: boolean;
   cambiarClave?: boolean;
   clave?: string;
