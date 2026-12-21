@@ -22,6 +22,7 @@ import AduanaQuoteDataStep from "./AduanaQuoteDataStep.vue";
 import AduanaPricingPreviewFlow from "./AduanaPricingPreviewFlow.vue";
 import AduanaQuoteInstructivoStep from "./AduanaQuoteInstructivoStep.vue";
 import AduanaQuoteNotesStep from "./AduanaQuoteNotesStep.vue";
+import { bornFromPricing } from "./aduanaQuoteBornFromPricing";
 import { requestPricingAfterSave, showRequestOutcome, type SaveChoice } from "./aduanaQuoteFlow";
 import { dollars } from "./aduanaQuoteFormat";
 import { completeProblem, valuesProblem } from "./aduanaQuoteRules";
@@ -45,7 +46,7 @@ const store = useAduanaQuoteStore();
 const appStore = useAppStore();
 const router = useRouter();
 const route = useRoute();
-const { can } = usePermissions();
+const { can, canOpen } = usePermissions();
 const canEdit = can("aduanaQuoteList", "MODIFICAR");
 const canSave = props.quoteId ? canEdit : can("aduanaQuoteNew", "NUEVO");
 const canRequest = canSave && canEdit;
@@ -58,6 +59,7 @@ const pairPreview = useTemplateRef("pairPreview");
 const saving = shallowRef(false);
 const notesOpened = shallowRef(false);
 const quotePair = shallowRef<QuotePair | null>(null);
+const createdFromPricing = computed(() => bornFromPricing(store.saved, canOpen("lstQuote")));
 const hasOptions = computed(() => store.options.length > 0);
 const isShown = computed(() => !props.quoteId || store.saved !== null);
 const instructivoShown = computed(() => store.readonly && Boolean(store.saved?.is_complete));
@@ -246,6 +248,21 @@ onMounted(async () => {
         </v-btn>
       </template>
     </Teleport>
+    <div
+      v-if="createdFromPricing"
+      class="px-4 pt-2"
+    >
+      <v-chip
+        size="small"
+        color="indigo"
+        variant="tonal"
+        prepend-icon="mdi-open-in-new"
+        :to="createdFromPricing.to"
+        :target="createdFromPricing.to ? '_blank' : undefined"
+      >
+        {{ createdFromPricing.label }}
+      </v-chip>
+    </div>
     <v-stepper
       v-if="isShown"
       v-model="step"
