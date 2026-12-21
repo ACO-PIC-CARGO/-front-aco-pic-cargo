@@ -248,6 +248,9 @@ export interface SavedQuote
   pricing_notes: string | null;
   /** Set once it is sent to Operaciones or Tráfico. */
   approved_at?: string | null;
+  /** The Pricing quote that created it; not a unification. */
+  created_from_pricing_quote_id?: Id | null;
+  created_from_pricing_code?: string | null;
   /** The Pricing instructivo draft, in the same shape as table_quote.datosinstructivomanual. */
   instructivo?: DatosPrincipales["datosinstructivomanual"] | null;
 }
