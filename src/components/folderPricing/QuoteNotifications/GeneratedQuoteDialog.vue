@@ -42,8 +42,8 @@ useAlertaRegistro(
     const notice = current.value;
     if (!notice) return null;
     return notice.source === "bot"
-      ? infoDeAviso("cotizacion-bot", "COTIZACION_BOT", notice)
-      : infoDeAviso("cotizacion-calculadora", "COTIZACION_CALCULADORA", notice);
+      ? infoDeAviso("cotizacion-bot", "COTIZACION_BOT", notice, notices.value)
+      : infoDeAviso("cotizacion-calculadora", "COTIZACION_CALCULADORA", notice, notices.value);
   }),
 );
 // A second notice arriving while one is open turns the dialog into the grouped list.

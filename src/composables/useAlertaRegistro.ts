@@ -4,7 +4,7 @@
 // pierde el registro, no el aviso.
 import { nextTick, onBeforeUnmount, watch, type Ref } from "vue";
 import axios from "axios";
-import { toBlob } from "html-to-image";
+import { getFontEmbedCSS, toBlob } from "html-to-image";
 
 export type AlertaTipo =
   | "COTIZACION"
@@ -33,19 +33,26 @@ const MAX_ACCION = 40;
 const vacio = (valor: unknown) => valor === null || valor === undefined || valor === "";
 type Aviso = Record<string, unknown>;
 
-/** Misma clave y título que arma el servidor (Backend-Aco src/libs/alertLog.ts) con el aviso tal como llegó. */
-export function infoDeAviso(evento: string, tipo: AlertaTipo, aviso: unknown): AlertaInfo {
+/**
+ * Misma clave y título que arma el servidor (Backend-Aco src/libs/alertLog.ts) con el aviso tal como llegó.
+ * @param lista avisos que se ven juntos (tabla / lista del popup): se guardan todos en datos.lista, porque la imagen
+ * solo muestra los visibles; cada vez que cambia cuántos son se anota de nuevo
+ */
+export function infoDeAviso(evento: string, tipo: AlertaTipo, aviso: unknown, lista?: unknown[]): AlertaInfo {
   const a = (aviso ?? {}) as Aviso;
   const id = [a.notification_id, a.aviso_id, a.codigo, a.id, a.id_cotizacion, a.nro_cotizacion].find((valor) => !vacio(valor));
   const titulo =
     [a.titulo, a.title, a.mensaje].find((valor) => !vacio(valor)) ??
-    [a.quote ?? a.nro_cotizacion ?? a.codigo, a.cliente ?? a.consignatario].filter((valor) => !vacio(valor)).join(" · ");
+    [a.quote ?? a.quote_code ?? a.nro_cotizacion ?? a.codigo, a.cliente ?? a.client_name ?? a.consignatario]
+      .filter((valor) => !vacio(valor))
+      .join(" · ");
   return {
     evento,
     tipo,
     clave: vacio(id) ? null : `${tipo}:${String(id)}`,
     titulo: vacio(titulo) ? null : String(titulo).slice(0, 500),
-    datos: aviso,
+    datos: lista && lista.length > 1 ? { ...a, lista } : aviso,
+    ...(lista && lista.length > 1 ? { instancia: lista.length } : {}),
   };
 }
 
@@ -56,10 +63,89 @@ export function accionDeBoton(boton: Element): string | null {
   return texto ? texto.slice(0, MAX_ACCION).toUpperCase() : null;
 }
 
-async function capturar(elemento: HTMLElement | null): Promise<Blob | null> {
+// espera a que termine la animación de apertura (como mucho 1,5 s)
+async function esperarAnimaciones(elemento: HTMLElement) {
+  const animaciones = elemento.getAnimations?.({ subtree: true }) ?? [];
+  if (!animaciones.length) return;
+  await Promise.race([
+    Promise.allSettled(animaciones.map((animacion) => animacion.finished)),
+    new Promise((resolve) => setTimeout(resolve, 1500)),
+  ]);
+}
+
+// Los íconos (mdi) se dibujan en ::before con la fuente "Material Design Icons": html-to-image solo incrusta las
+// fuentes que ve en los elementos, no en los pseudo-elementos, y sin ella los íconos salen como cuadraditos.
+// Se arma su @font-face con la fuente en data URL una sola vez.
+let cssIconos: Promise<string> | null = null;
+const comoDataUrl = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const lector = new FileReader();
+    lector.onload = () => resolve(String(lector.result));
+    lector.onerror = () => reject(lector.error);
+    lector.readAsDataURL(blob);
+  });
+async function armarCssIconos(): Promise<string> {
+  for (const hoja of Array.from(document.styleSheets)) {
+    let reglas: CSSRuleList;
+    try {
+      reglas = hoja.cssRules;
+    } catch {
+      continue; // hoja de otro dominio
+    }
+    for (const regla of Array.from(reglas)) {
+      if (!(regla instanceof CSSFontFaceRule)) continue;
+      if (!/Material Design Icons/i.test(regla.style.getPropertyValue("font-family"))) continue;
+      const src = regla.style.getPropertyValue("src");
+      const archivo = src.match(/url\(["']?([^"')]+\.woff2[^"')]*)["']?\)/)?.[1] ?? src.match(/url\(["']?([^"')]+)["']?\)/)?.[1];
+      if (!archivo) continue;
+      const respuesta = await fetch(new URL(archivo, hoja.href ?? document.baseURI).href);
+      if (!respuesta.ok) continue;
+      const formato = /\.woff2/i.test(archivo) ? "woff2" : /\.woff/i.test(archivo) ? "woff" : "truetype";
+      return `@font-face{font-family:"Material Design Icons";src:url(${await comoDataUrl(await respuesta.blob())}) format("${formato}");font-weight:normal;font-style:normal;}`;
+    }
+  }
+  return "";
+}
+function fuenteIconos(): Promise<string> {
+  cssIconos ??= armarCssIconos().catch(() => "");
+  return cssIconos;
+}
+
+/**
+ * Foto PNG del aviso tal como se ve. El contenedor de un diálogo está posicionado en pantalla (fixed / absolute,
+ * desplazado y con transform): en la copia que se fotografía se le quita eso, si no el aviso sale corrido o en blanco.
+ */
+export async function capturar(elemento: HTMLElement | null): Promise<Blob | null> {
   if (!elemento) return null;
   try {
-    return await toBlob(elemento, { pixelRatio: 1, cacheBust: true, backgroundColor: "#ffffff" });
+    await esperarAnimaciones(elemento);
+    const ancho = Math.ceil(elemento.getBoundingClientRect().width);
+    const alto = Math.ceil(Math.max(elemento.getBoundingClientRect().height, elemento.scrollHeight));
+    if (!ancho || !alto) return null;
+    const fuentes = (await getFontEmbedCSS(elemento).catch(() => "")) + (await fuenteIconos());
+    return await toBlob(elemento, {
+      fontEmbedCSS: fuentes,
+      pixelRatio: 1,
+      backgroundColor: "#ffffff",
+      width: ancho,
+      height: alto,
+      style: {
+        position: "static",
+        inset: "auto",
+        top: "0",
+        left: "0",
+        right: "auto",
+        bottom: "auto",
+        margin: "0",
+        transform: "none",
+        translate: "none",
+        opacity: "1",
+        width: `${ancho}px`,
+        height: `${alto}px`,
+        maxHeight: "none",
+        maxWidth: "none",
+      },
+    });
   } catch {
     return null;
   }

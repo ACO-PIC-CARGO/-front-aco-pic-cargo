@@ -47,6 +47,11 @@ const MOMENTOS = [
   { title: "Mostrado", value: "MOSTRADO", color: "primary", icono: "mdi-monitor-eye", ayuda: "Le apareció en pantalla" },
   { title: "Acción", value: "ACCION", color: "success", icono: "mdi-gesture-tap", ayuda: "Pulsó un botón del aviso" },
 ];
+// "2026-12-21 10:46:24" -> "21/12/2026 10:46:24" (una sola línea)
+const fechaHora = (texto: string | null | undefined) => {
+  const fecha = moment(texto ?? "", ["YYYY-MM-DD HH:mm:ss", "YYYY-MM-DD HH:mm", "DD/MM/YYYY HH:mm"], true);
+  return fecha.isValid() ? fecha.format("DD/MM/YYYY HH:mm:ss") : (texto ?? "—");
+};
 const tipoTexto = (tipo: string) => TIPOS.find((item) => item.value === tipo)?.title ?? tipo;
 const momentoDe = (momento: string) => MOMENTOS.find((item) => item.value === momento) ?? { title: momento, value: momento, color: "grey", icono: "mdi-bell-outline", ayuda: "" };
 
@@ -120,7 +125,7 @@ const pagina = ref(1);
 const porPagina = ref(25);
 
 const columnas = computed(() => [
-  { title: "Fecha y hora", key: "fecha", sortable: false, width: 150 },
+  { title: "Fecha y hora", key: "fecha", sortable: false, width: 170 },
   { title: "Usuario", key: "usuario", sortable: false },
   { title: "Tipo de aviso", key: "tipo", sortable: false },
   { title: "Aviso", key: "titulo", sortable: false },
@@ -180,23 +185,68 @@ function alCambiarTabla(opciones: { page: number; itemsPerPage: number }) {
   void cargar();
 }
 
-// imagen del aviso tal como le apareció al usuario
-const imagen = reactive({ abierta: false, cargando: false, url: "", error: "", registro: null as Registro | null });
-function liberarImagen() {
-  if (imagen.url) URL.revokeObjectURL(imagen.url);
-  imagen.url = "";
-}
+// imagen del aviso tal como le apareció al usuario + todo lo que se le notificó (la imagen solo muestra lo visible:
+// en una lista de 20 cotizaciones, la tabla de abajo trae las 20)
+const imagen = reactive({
+  abierta: false,
+  cargando: false,
+  url: "",
+  error: "",
+  registro: null as Registro | null,
+  datos: null as Record<string, unknown> | null,
+});
+const COLUMNAS_DETALLE = [
+  { titulo: "Cotización / código", claves: ["nro_cotizacion", "quote_code", "quote", "codigo", "expediente"] },
+  { titulo: "Cliente", claves: ["cliente", "client_name", "nombrecliente", "consignatario"] },
+  { titulo: "Teléfono", claves: ["telefono", "client_phone"] },
+  { titulo: "Tipo", claves: ["tipo", "shipment_name", "embarque"] },
+  { titulo: "Proveedor", claves: ["proveedor"] },
+  { titulo: "Monto", claves: ["monto"] },
+  { titulo: "Moneda", claves: ["moneda"] },
+  { titulo: "Peso", claves: ["peso", "weight"] },
+  { titulo: "Volumen", claves: ["volumen", "volume"] },
+  { titulo: "Vendedor", claves: ["nombrevendedor_chatwoot", "vendedor", "created_by_name"] },
+  { titulo: "Fecha", claves: ["fecha_registro", "created_at", "fechapago"] },
+  { titulo: "Detalle", claves: ["titulo", "mensaje"] },
+];
+const valorDe = (fila: Record<string, unknown>, claves: string[]) => {
+  const valor = claves.map((clave) => fila[clave]).find((v) => v !== null && v !== undefined && v !== "" && typeof v !== "object");
+  return valor === undefined ? "" : String(valor);
+};
+const filasDetalle = computed<Record<string, unknown>[]>(() => {
+  const datos = imagen.datos;
+  if (!datos) return [];
+  return Array.isArray(datos.lista) ? (datos.lista as Record<string, unknown>[]) : [datos];
+});
+const columnasDetalle = computed(() =>
+  COLUMNAS_DETALLE.filter((columna) => filasDetalle.value.some((fila) => valorDe(fila, columna.claves))),
+);
 async function verImagen(registro: Registro) {
   liberarImagen();
-  Object.assign(imagen, { abierta: true, cargando: true, error: "", registro });
+  Object.assign(imagen, { abierta: true, cargando: true, error: "", registro, datos: null });
   try {
-    const { data } = await axios.get<Blob>(url(`alertas_registro/${registro.id}/captura`), { responseType: "blob" });
-    imagen.url = URL.createObjectURL(data);
-  } catch {
-    imagen.error = "La imagen de este aviso ya no está disponible.";
+    const detalle = rowsOf(
+      await request<{ datos: Record<string, unknown> | null; tiene_captura: boolean }>({
+        method: "get",
+        url: url(`alertas_registro/${registro.id}/detalle`),
+      }),
+    )[0];
+    imagen.datos = detalle?.datos ?? null;
+    if (registro.tiene_captura) {
+      try {
+        const { data } = await axios.get<Blob>(url(`alertas_registro/${registro.id}/captura`), { responseType: "blob" });
+        imagen.url = URL.createObjectURL(data);
+      } catch {
+        imagen.error = "La imagen de este aviso ya no está disponible.";
+      }
+    }
   } finally {
     imagen.cargando = false;
   }
+}
+function liberarImagen() {
+  if (imagen.url) URL.revokeObjectURL(imagen.url);
+  imagen.url = "";
 }
 watch(
   () => imagen.abierta,
@@ -387,6 +437,9 @@ onBeforeUnmount(() => {
         hover
         @update:options="alCambiarTabla"
       >
+        <template #[`item.fecha`]="{ item }">
+          <span class="alr__fecha">{{ fechaHora(item.fecha) }}</span>
+        </template>
         <template #[`item.usuario`]="{ item }">
           <span :class="{ 'alr__todos': !item.id_user }">{{ item.usuario }}</span>
         </template>
@@ -423,8 +476,7 @@ onBeforeUnmount(() => {
         </template>
         <template #[`item.imagen`]="{ item }">
           <v-tooltip
-            v-if="item.tiene_captura"
-            text="Ver lo que le apareció en pantalla"
+            :text="item.tiene_captura ? 'Ver lo que le apareció en pantalla y todo lo que se le notificó' : 'Ver lo que se le notificó'"
             location="top"
           >
             <template #activator="{ props: tip }">
@@ -439,7 +491,6 @@ onBeforeUnmount(() => {
               />
             </template>
           </v-tooltip>
-          <span v-else>—</span>
         </template>
       </v-data-table-server>
     </v-card>
@@ -464,7 +515,7 @@ onBeforeUnmount(() => {
           />
         </v-card-title>
         <v-card-subtitle class="alr__img-sub">
-          {{ imagen.registro?.fecha }} · {{ tipoTexto(imagen.registro?.tipo ?? "") }}
+          {{ fechaHora(imagen.registro?.fecha) }} · {{ tipoTexto(imagen.registro?.tipo ?? "") }}
           <template v-if="imagen.registro?.accion">
             · Pulsó: {{ imagen.registro.accion }}
           </template>
@@ -478,7 +529,7 @@ onBeforeUnmount(() => {
               indeterminate
               color="primary"
             />
-            <span>Cargando imagen…</span>
+            <span>Cargando lo que se le notificó…</span>
           </div>
           <v-alert
             v-else-if="imagen.error"
@@ -493,6 +544,61 @@ onBeforeUnmount(() => {
             alt="Imagen del aviso tal como le apareció al usuario"
             class="alr__img"
           >
+
+          <!-- todo lo que se le notificó (la imagen solo muestra lo que cabía en pantalla) -->
+          <section
+            v-if="!imagen.cargando && filasDetalle.length"
+            class="alr__detalle"
+          >
+            <h3 class="alr__detalle-titulo">
+              <v-icon size="20">
+                mdi-format-list-bulleted
+              </v-icon>
+              Lo que se le notificó
+              <span class="alr__detalle-cuenta">({{ filasDetalle.length }} {{ filasDetalle.length === 1 ? "elemento" : "elementos" }})</span>
+            </h3>
+            <v-table
+              v-if="columnasDetalle.length"
+              density="compact"
+              class="alr__detalle-tabla"
+            >
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th
+                    v-for="columna in columnasDetalle"
+                    :key="columna.titulo"
+                  >
+                    {{ columna.titulo }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="(fila, indice) in filasDetalle"
+                  :key="indice"
+                >
+                  <td>{{ indice + 1 }}</td>
+                  <td
+                    v-for="columna in columnasDetalle"
+                    :key="columna.titulo"
+                  >
+                    {{ valorDe(fila, columna.claves) || "—" }}
+                  </td>
+                </tr>
+              </tbody>
+            </v-table>
+            <pre
+              v-else
+              class="alr__detalle-json"
+            >{{ JSON.stringify(imagen.datos, null, 2) }}</pre>
+          </section>
+          <p
+            v-else-if="!imagen.cargando && !imagen.url && !imagen.error"
+            class="alr__sub"
+          >
+            Este registro no guardó el contenido del aviso.
+          </p>
         </v-card-text>
       </v-card>
     </v-dialog>
@@ -537,6 +643,9 @@ onBeforeUnmount(() => {
     grid-template-columns: 1fr;
   }
 }
+.alr__fecha {
+  white-space: nowrap;
+}
 .alr__todos {
   font-style: italic;
   color: #64748b;
@@ -556,7 +665,46 @@ onBeforeUnmount(() => {
 .alr__img-sub {
   white-space: normal;
 }
+.alr__detalle {
+  width: 100%;
+  margin-top: 16px;
+}
+.alr__detalle-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+.alr__detalle-cuenta {
+  font-weight: 500;
+  color: #64748b;
+}
+.alr__detalle-tabla {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  overflow: auto;
+}
+.alr__detalle-tabla th {
+  font-weight: 700 !important;
+  white-space: nowrap;
+  background: #f8fafc;
+}
+.alr__detalle-json {
+  max-height: 360px;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
 .alr__img-cuerpo {
+  flex-direction: column;
+  align-items: center;
   display: flex;
   justify-content: center;
   background: #f1f5f9;
