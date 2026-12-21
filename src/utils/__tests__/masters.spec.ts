@@ -35,12 +35,14 @@ describe("master list", () => {
     expect(isMasterClosed({ statuslock: false, statuslockadm: 0 })).toBe(false);
   });
 
-  test("rows are shaded from the closing state the list returns", () => {
-    expect(masterRowClass({ id: 1, status: 1, statuslock: true, statuslockadm: true })).toBe("rowRedMark");
-    expect(masterRowClass({ id: 1, status: 1, statuslock: false, statuslockadm: true })).toBe("rowRed");
-    expect(masterRowClass({ id: 1, status: 0, statuslock: true, statuslockadm: true })).toBe("rowNull");
-    expect(masterRowClass({ id: 1, status: 1, statuslock: false, statuslockadm: false, background: "#ff9898" })).toBe("rowLlego");
-    expect(masterRowClass({ id: 1, status: 1, statuslock: false, statuslockadm: false, background: "white" })).toBeUndefined();
+  test("rows take the Control de File colour the list returns; an annulled master stays red", () => {
+    expect(masterRowClass({ id: 1, status: 1, background: "#F8BBD0" })).toBe("rowVencido");
+    expect(masterRowClass({ id: 1, status: 1, statuslock: true, statuslockadm: true, background: "#00EA80" })).toBe("rowLlego");
+    expect(masterRowClass({ id: 1, status: 1, background: "#fddd0c" })).toBe("rowLlegar");
+    expect(masterRowClass({ id: 1, status: 1, background: "#CFD8DC" })).toBe("rowTransito");
+    expect(masterRowClass({ id: 1, status: 1, background: "#E1BEE7" })).toBe("rowOtro");
+    expect(masterRowClass({ id: 1, status: 0, statuslock: true, statuslockadm: true, background: "#00EA80" })).toBe("rowNull");
+    expect(masterRowClass({ id: 1, status: 1, background: undefined })).toBeUndefined();
   });
 
   test("a house can move only to another active, open master", () => {

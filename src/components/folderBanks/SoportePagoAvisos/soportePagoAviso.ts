@@ -28,6 +28,8 @@ export interface AvisoExpedienteDatos {
   house?: string;
   id_house?: number;
   cliente?: string;
+  /** vendedor de la cotización (Pricing o Aduanas) */
+  vendedor?: string;
   sentido?: string;
   embarque?: string;
   subtipo?: string;
@@ -84,6 +86,10 @@ export async function listarAvisosSoportePago(): Promise<SoportePagoAviso[]> {
 
 export async function marcarAvisoSoportePagoVisto(avisoId: number | string): Promise<void> {
   await http({ method: "put", url: url(`solicitud_pago_avisos/${avisoId}/visto`) });
+}
+// "Ver más tarde": no vuelve a salir (ni en otra pestaña ni al recargar) hasta dentro de 4 horas
+export async function posponerAvisoSoportePago(avisoId: number | string): Promise<void> {
+  await http({ method: "put", url: url(`solicitud_pago_avisos/${avisoId}/posponer`) });
 }
 
 export interface GestionExpediente {

@@ -8,6 +8,7 @@ import * as directives from "vuetify/directives";
 import Swal from "sweetalert2";
 import SolicitudesPago from "@/components/folderBilling/SolicitudesPagoControlGastos.vue";
 import RechazarSolicitudDialog from "@/components/folderBilling/RechazarSolicitudDialog.vue";
+import { useModoVer } from "@/composables/useModoVer";
 import { URL_MAIN, accepted, httpMock } from "@/stores/__tests__/catalogHttp";
 
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
@@ -20,7 +21,7 @@ vi.mock("vue-router", async (importOriginal) => ({
     resolve: (to: { name: string; params: Record<string, unknown> }) => ({ href: `/${to.name}/${Object.values(to.params).join("/")}` }),
   }),
 }));
-vi.mock("sweetalert2", () => ({ default: { fire: vi.fn().mockResolvedValue({ isConfirmed: true }) } }));
+vi.mock("sweetalert2", () => ({ default: { fire: vi.fn().mockResolvedValue({ isConfirmed: true }), isVisible: () => false } }));
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
@@ -63,7 +64,18 @@ beforeEach(() => {
 });
 afterEach(() => wrapper?.unmount());
 
-async function render(actions: string[]) {
+// el menú "Acciones" se monta en el body
+async function abrirAcciones(w: VueWrapper, fila: number) {
+  await w.findAll("tbody tr")[fila]!.find(".acciones-menu__btn").trigger("click");
+  await flushPromises();
+  const items = [...document.querySelectorAll<HTMLButtonElement>(".acciones-menu__item")];
+  return {
+    titulos: items.map((item) => item.querySelector("b")!.textContent),
+    item: (titulo: string) => items.find((item) => item.querySelector("b")!.textContent === titulo)!,
+  };
+}
+
+async function render(actions: string[], props: Record<string, unknown> = {}) {
   sessionStorage.setItem(
     "permissions",
     JSON.stringify({
@@ -77,7 +89,7 @@ async function render(actions: string[]) {
   const pinia = createPinia();
   setActivePinia(pinia);
   wrapper = mount(SolicitudesPago, {
-    props: { idMaster: 10 },
+    props: { idMaster: 10, ...props },
     global: { plugins: [createVuetify({ components, directives }), pinia] },
   });
   await flushPromises();
@@ -151,14 +163,34 @@ test("Aprobar no longer offers to reject: Rechazar is its own button for the pen
   expect(vi.mocked(Swal.fire).mock.calls[0]![0]).toMatchObject({ confirmButtonText: expect.stringContaining("APROBAR") });
   expect(vi.mocked(Swal.fire).mock.calls[0]![0]).not.toHaveProperty("showDenyButton", true);
 
-  // fila 2 (PENGER): el botón Rechazar abre el modal para el paso de Gerencia
-  await w.findAll("tbody tr")[1]!.find(".solpago__rechazar").trigger("click");
+  // fila 2 (PENGER): la acción Rechazar abre el modal para el paso de Gerencia
+  (await abrirAcciones(w, 1)).item("Rechazar / Devolver").click();
   await flushPromises();
   const dialog = w.findComponent(RechazarSolicitudDialog);
   expect(dialog.props()).toMatchObject({ modelValue: true, solicitud: { id: 2, area: "GER" }, tipo: "PAGO", ruta: "solicitud_pago_rechazar" });
 
-  // pagada: no hay paso que rechazar
-  expect(w.findAll("tbody tr")[3]!.find(".solpago__rechazar").attributes("disabled")).toBeDefined();
+});
+
+test("a paid request has no step to reject", async () => {
+  const w = await render(["VER", "MODIFICAR"]);
+  expect((await abrirAcciones(w, 3)).item("Rechazar / Devolver").disabled).toBe(true);
+});
+
+test("the Acciones button has every action the user can do, with Imprimir Gerencia", async () => {
+  const w = await render(["VER", "NUEVO", "MODIFICAR", "ELIMINAR"]);
+  expect((await abrirAcciones(w, 0)).titulos).toEqual([
+    "Ver solicitud", "Imprimir Gerencia", "Editar", "Rechazar / Devolver", "Eliminar",
+  ]);
+});
+
+test("in view mode the menu only lets the read-only actions through", async () => {
+  const guardModoVer = useModoVer({ activo: () => true, puedeEditar: () => false, irAEditar: () => {} });
+  const w = await render(["VER", "NUEVO", "MODIFICAR", "ELIMINAR"], { guardModoVer });
+  httpMock.mockClear();
+  (await abrirAcciones(w, 0)).item("Eliminar").click();
+  await flushPromises();
+  expect(vi.mocked(Swal.fire).mock.calls.at(-1)![0]).toMatchObject({ title: "Modo de solo consulta" });
+  expect(httpMock).not.toHaveBeenCalled();
 });
 
 test("a rejected request shows who rejected it and why", async () => {

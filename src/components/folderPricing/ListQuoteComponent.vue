@@ -9,6 +9,7 @@ import Swal from "sweetalert2";
 import axios from "@/api/http";
 import GuardarUrlPricing from "../comun/GuardarUrlPricing.vue";
 import { usePricingStore } from "@/stores/pricing";
+import { useShipmentSubtypeStore } from "@/stores/shipmentSubtype";
 import {
   quoteListHeaders,
   showsCallActions,
@@ -54,6 +55,7 @@ withDefaults(
 const router = useRouter();
 const appStore = useAppStore();
 const pricingStore = usePricingStore();
+const shipmentSubtypeStore = useShipmentSubtypeStore();
 const { can } = usePermissions();
 const consolidationPairs = useQuoteConsolidationPairs("pricing");
 watch(
@@ -702,6 +704,33 @@ onMounted(async () => {
           </v-btn>
         </div>
         <v-divider class="applied-filters-divider" />
+        <div
+          data-testid="applied-filters-hint"
+          class="applied-filters-hint"
+        >
+          <span class="applied-filters-hint__icon">
+            <v-icon
+              icon="mdi-information-variant"
+              color="white"
+              size="30"
+            />
+          </span>
+          <div class="applied-filters-hint__text">
+            Las fechas mostradas son solo de visualización.<br>
+            Si deseas filtrar por estos u otros criterios, haz clic en el botón <b>Filtrar</b>.
+          </div>
+          <v-btn
+            class="applied-filters-hint__btn"
+            color="#1565c0"
+            variant="elevated"
+            size="large"
+            rounded="lg"
+            prepend-icon="mdi-filter"
+            @click="pricingStore.filtrarQuoteFlag = true"
+          >
+            Filtrar / Reporte
+          </v-btn>
+        </div>
         <v-row>
           <v-col
             v-if="viewDates"
@@ -901,7 +930,7 @@ onMounted(async () => {
           >
             <v-autocomplete
               auto-select-first
-              :items="pricingStore.listQuoteStatus"
+              :items="pricingStore.listQuoteStatusFilter"
               label="Estado de la Cotización"
               density="compact"
               readonly
@@ -990,6 +1019,24 @@ onMounted(async () => {
               item-title="embarque"
               item-value="id"
               v-model="pricingStore.filtro.id_shipment"
+            />
+          </v-col>
+          <v-col
+            cols="12"
+            md="2"
+            class="py-1"
+            v-if="pricingStore.filtro.id_shipment_subtype"
+          >
+            <v-autocomplete
+              :items="shipmentSubtypeStore.subtypes"
+              label="Sub tipo de embarque"
+              density="compact"
+              readonly
+              hide-details
+              variant="outlined"
+              item-title="name"
+              item-value="id"
+              v-model="pricingStore.filtro.id_shipment_subtype"
             />
           </v-col>
           <v-col
@@ -2053,6 +2100,38 @@ onMounted(async () => {
 }
 .applied-filters-divider {
   margin: 16px 0 24px;
+}
+.applied-filters-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 28px;
+  padding: 16px 28px;
+  background: #eaf3fd;
+  border: 1.5px solid #1e88e5;
+  border-radius: 16px;
+}
+.applied-filters-hint__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: #1565c0;
+}
+.applied-filters-hint__text {
+  flex: 1 1 320px;
+  color: #1f2937;
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+.applied-filters-hint__btn {
+  text-transform: none;
+  font-weight: 700;
+  letter-spacing: 0;
 }
 .clsFechaPor {
   padding: 15px 25px 10px 25px;

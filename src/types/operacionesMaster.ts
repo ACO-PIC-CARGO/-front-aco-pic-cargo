@@ -42,6 +42,8 @@ export interface HouseListadoMaster {
 
 export interface MasterListado {
   id: number;
+  /** incoterm del máster (FOB, CIF...), columna aparte del sentido */
+  nameincoterm?: string | null;
   /** "Ya lo estoy gestionando" del aviso de expediente nuevo */
   gestion_confirmada?: boolean;
   gestion_fecha?: string | null;

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useQuoteNotificationInbox } from "./useQuoteNotificationInbox";
 import PricingRequestNotice from "./PricingRequestNotice.vue";
 import ReturnedNotice from "./ReturnedNotice.vue";
 import SentToClientNotice from "./SentToClientNotice.vue";
 import type { QuoteNotice } from "./quoteNotificationApi";
+import { infoDeAviso, useAlertaRegistro } from "@/composables/useAlertaRegistro";
 
 const props = defineProps<{
   socket: {
@@ -17,6 +18,13 @@ const props = defineProps<{
 const router = useRouter();
 const { current, dismiss } = useQuoteNotificationInbox(props.socket);
 
+// Registro de alertas (GERENCIA): mostrado con su imagen y cada botón que se pulse
+const dialogo = ref<{ contentEl?: HTMLElement | null } | null>(null);
+useAlertaRegistro(
+  computed(() => dialogo.value?.contentEl ?? null),
+  computed(() => (current.value ? infoDeAviso("aviso-cotizacion", "COTIZACION", current.value) : null)),
+);
+
 const maxWidth = computed(() => (current.value?.kind === "pricing_request" ? 640 : 450));
 
 function viewQuote() {
@@ -27,6 +35,7 @@ function viewQuote() {
 
 <template>
   <v-dialog
+    ref="dialogo"
     :model-value="!!current"
     persistent
     :max-width="maxWidth"

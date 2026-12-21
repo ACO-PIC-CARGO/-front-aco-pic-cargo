@@ -26,7 +26,12 @@ export interface TopClientShipment {
   cost_pr: number | string;
   income_op: number | string;
   cost_op: number | string;
+  profit_pr?: number | string;
   profit_op: number | string;
+  /** Houses del expediente (más de 1 = Grupal) y la parte de los costos del expediente que le toca al cliente. */
+  houses_master?: number;
+  reparto_pct?: number | string | null;
+  reparto?: "contenedores" | "volumen" | "partes iguales" | null;
 }
 
 export interface RankedClient {
@@ -37,16 +42,20 @@ export interface RankedClient {
   client: string;
   document: string;
   shipments: number;
+  /** Profit de Pricing */
+  profitPr: number;
+  /** Profit de Operaciones (la "Utilidad") */
   profit: number;
   lastShipment: string;
 }
 
-export type TopClientsOrder = "shipments" | "profit" | "lastShipment";
+export type TopClientsOrder = "shipments" | "profitPr" | "profit" | "lastShipment";
 export type SortDirection = "desc" | "asc";
 
 export const ORDER_OPTIONS: { value: TopClientsOrder; title: string; icon: string }[] = [
   { value: "shipments", title: "Cantidad de embarques", icon: "mdi-chart-bar" },
-  { value: "profit", title: "Utilidad", icon: "mdi-database-outline" },
+  { value: "profitPr", title: "Profit PR", icon: "mdi-database-outline" },
+  { value: "profit", title: "Profit OP", icon: "mdi-database-outline" },
 ];
 
 export const PAGE_SIZES = [10, 25, 50, 100];
@@ -69,6 +78,7 @@ export const rankClients = (rows: TopClientRow[], order: TopClientsOrder, direct
       client: row.client,
       document: row.document,
       shipments: toNumber(row.shipments),
+      profitPr: toNumber(row.profit_pr),
       profit: toNumber(row.profit_op),
       lastShipment: row.last_shipment ?? "",
     }))
@@ -87,9 +97,10 @@ export const totalsOf = (rows: RankedClient[]) =>
     (total, row) => ({
       clients: total.clients + 1,
       shipments: total.shipments + row.shipments,
+      profitPr: total.profitPr + row.profitPr,
       profit: total.profit + row.profit,
     }),
-    { clients: 0, shipments: 0, profit: 0 },
+    { clients: 0, shipments: 0, profitPr: 0, profit: 0 },
   );
 
 export const usd = (value: number): string =>
@@ -114,6 +125,10 @@ export const displayDate = (value: string | null): string => {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? "");
   return match ? `${match[3]}/${match[2]}/${match[1]}` : "Sin fecha";
 };
+
+// Columna "Cliente Varios": Grupal si el expediente tiene varios houses; sino Individual.
+export const clienteVarios = (shipment: Pick<TopClientShipment, "houses_master">): "Grupal" | "Individual" =>
+  Number(shipment.houses_master) > 1 ? "Grupal" : "Individual";
 
 export const amount = (value: number | string | null | undefined): number => toNumber(value);
 

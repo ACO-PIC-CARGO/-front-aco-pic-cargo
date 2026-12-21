@@ -6,12 +6,21 @@ import moment from "moment";
 import Swal from "sweetalert2";
 import { useMasterusuariosStore } from "@/stores/masterusuarios";
 import { usePricingStore } from "@/stores/pricing";
+import { useShipmentSubtypeStore } from "@/stores/shipmentSubtype";
 import { usePermissions } from "@/composables/usePermissions";
 import { chosenOptionTitle } from "@/utils/selectOptions";
 import { viewDateLabel, viewDatesProblem } from "@/components/folderPricing/quoteListViewDates";
 
 const appStore = useAppStore();
 const pricingStore = usePricingStore();
+// Sub tipo de embarque depende del tipo de embarque, igual que en la cotización.
+const shipmentSubtypeStore = useShipmentSubtypeStore();
+const shipmentSubtypes = computed(() => shipmentSubtypeStore.ofShipment(pricingStore.filtro.id_shipment));
+function cambiarTipoEmbarque() {
+  if (!shipmentSubtypes.value.some((subtype) => subtype.id === pricingStore.filtro.id_shipment_subtype)) {
+    pricingStore.filtro.id_shipment_subtype = null;
+  }
+}
 const canPrint = usePermissions().can("lstQuote", "EXPORTAR");
 const masterusuariosStore = useMasterusuariosStore();
 
@@ -173,7 +182,7 @@ async function reporteMarketing() {
     )?.name;
   }
   if (f.id_status) {
-    filtroSeleccionado["Estado Cotización"] = store.listQuoteStatus.find(
+    filtroSeleccionado["Estado Cotización"] = store.listQuoteStatusFilter.find(
       (v) => v.id == f.id_status,
     )?.name;
   }
@@ -197,6 +206,11 @@ async function reporteMarketing() {
       (v) => v.id == f.id_shipment,
     )?.embarque;
   }
+  if (f.id_shipment_subtype) {
+    filtroSeleccionado["Sub tipo de embarque"] = shipmentSubtypeStore.subtypes.find(
+      (v) => v.id == f.id_shipment_subtype,
+    )?.name;
+  }
   if (f.id_incoterm) {
     filtroSeleccionado.Incoterms = store.listIncoterms.find(
       (v) => v.id == f.id_incoterm,
@@ -211,7 +225,7 @@ async function reporteMarketing() {
     )?.name;
   }
   if (f.id_status) {
-    filtroCabecera.QuoteStatus = store.listQuoteStatus.find(
+    filtroCabecera.QuoteStatus = store.listQuoteStatusFilter.find(
       (v) => v.id == f.id_status,
     )?.name;
   }
@@ -234,6 +248,11 @@ async function reporteMarketing() {
     filtroCabecera.Shipment = store.listShipment.find(
       (v) => v.id == f.id_shipment,
     )?.embarque;
+  }
+  if (f.id_shipment_subtype) {
+    filtroCabecera.SubtipoEmbarque = shipmentSubtypeStore.subtypes.find(
+      (v) => v.id == f.id_shipment_subtype,
+    )?.name;
   }
   if (f.id_incoterm) {
     filtroCabecera.Incoterms = store.listIncoterms.find(
@@ -275,7 +294,7 @@ async function reporteListado() {
     )?.name;
   }
   if (f.id_status) {
-    filtroSeleccionado["Estado Cotización"] = store.listQuoteStatus.find(
+    filtroSeleccionado["Estado Cotización"] = store.listQuoteStatusFilter.find(
       (v) => v.id == f.id_status,
     )?.name;
   }
@@ -299,6 +318,11 @@ async function reporteListado() {
       (v) => v.id == f.id_shipment,
     )?.embarque;
   }
+  if (f.id_shipment_subtype) {
+    filtroSeleccionado["Sub tipo de embarque"] = shipmentSubtypeStore.subtypes.find(
+      (v) => v.id == f.id_shipment_subtype,
+    )?.name;
+  }
   if (f.id_incoterm) {
     filtroSeleccionado.Incoterms = store.listIncoterms.find(
       (v) => v.id == f.id_incoterm,
@@ -313,7 +337,7 @@ async function reporteListado() {
     )?.name;
   }
   if (f.id_status) {
-    filtroCabecera.QuoteStatus = store.listQuoteStatus.find(
+    filtroCabecera.QuoteStatus = store.listQuoteStatusFilter.find(
       (v) => v.id == f.id_status,
     )?.name;
   }
@@ -336,6 +360,11 @@ async function reporteListado() {
     filtroCabecera.Shipment = store.listShipment.find(
       (v) => v.id == f.id_shipment,
     )?.embarque;
+  }
+  if (f.id_shipment_subtype) {
+    filtroCabecera.SubtipoEmbarque = shipmentSubtypeStore.subtypes.find(
+      (v) => v.id == f.id_shipment_subtype,
+    )?.name;
   }
   if (f.id_incoterm) {
     filtroCabecera.Incoterms = store.listIncoterms.find(
@@ -385,6 +414,7 @@ function getTextoPorId(
 }
 
 onMounted(async () => {
+  if (!shipmentSubtypeStore.subtypes.length) shipmentSubtypeStore.load();
   await pricingStore.getMarketingList();
   await pricingStore.getQuoteStatus();
   await pricingStore.getModality();
@@ -457,7 +487,7 @@ onMounted(async () => {
             >
               <v-autocomplete
                 auto-select-first
-                :items="pricingStore.listQuoteStatus"
+                :items="pricingStore.listQuoteStatusFilter"
                 label="Estado de la Cotización"
                 density="compact"
                 item-title="name"
@@ -525,12 +555,12 @@ onMounted(async () => {
               class="py-1"
             >
               <v-autocomplete
-                :items="pricingStore.listShipment"
-                label="Carga*"
+                :items="pricingStore.listIncoterms"
+                label="Incoterm*"
                 density="compact"
-                item-title="embarque"
+                item-title="name"
                 item-value="id"
-                v-model="pricingStore.filtro.id_shipment"
+                v-model="pricingStore.filtro.id_incoterm"
                 clearable
               />
             </v-col>
@@ -540,12 +570,32 @@ onMounted(async () => {
               class="py-1"
             >
               <v-autocomplete
-                :items="pricingStore.listIncoterms"
-                label="Incoterm*"
+                :items="pricingStore.listShipment"
+                label="Tipo de embarque"
+                density="compact"
+                item-title="embarque"
+                item-value="id"
+                v-model="pricingStore.filtro.id_shipment"
+                clearable
+                @update:model-value="cambiarTipoEmbarque"
+              />
+            </v-col>
+            <v-col
+              cols="12"
+              md="6"
+              class="py-1"
+            >
+              <v-autocomplete
+                v-model="pricingStore.filtro.id_shipment_subtype"
+                :items="shipmentSubtypes"
+                label="Sub tipo de embarque"
+                :placeholder="pricingStore.filtro.id_shipment ? '' : 'Elige primero el tipo de embarque'"
+                persistent-placeholder
+                :disabled="!pricingStore.filtro.id_shipment"
+                no-data-text="Este tipo de embarque no tiene sub tipos"
                 density="compact"
                 item-title="name"
                 item-value="id"
-                v-model="pricingStore.filtro.id_incoterm"
                 clearable
               />
             </v-col>

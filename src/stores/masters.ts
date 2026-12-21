@@ -164,6 +164,10 @@ export const useMastersStore = defineStore("masters", () => {
     fecha_eta_desde: null,
     fecha_etd_hasta: null,
     fecha_eta_hasta: null,
+    // confirmación de salida / llegada / disponibilidad: null = Todos
+    salidaflag: null,
+    llegadaflag: null,
+    disponibilidadflag: null,
   } as FiltroExpedientesRaiz);
   const master_fecha_eta = ref(localDateAtAppLoad);
   const master_fecha_etd = ref(localDateAtAppLoad);

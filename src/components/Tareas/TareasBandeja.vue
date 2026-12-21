@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, mergeProps, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
+import { useDisplay } from "vuetify";
 import { sessionBranchId } from "@/utils/sesion";
+import { infoDeAviso, useAlertaRegistro } from "@/composables/useAlertaRegistro";
 import NuevaTareaDialog from "./NuevaTareaDialog.vue";
 import TareaDetalleDialog from "./TareaDetalleDialog.vue";
 import { ESTADOS, PRIORIDADES, TAREA_AVISO_EVENT, cuando, estadoSesion, listarTareas } from "./tareasApi";
 import type { AvisoTarea, Bandeja, Tarea } from "./tareasApi";
 
-// Sobre de la cabecera: solo las solicitudes abiertas (pendientes / en proceso); todo lo demás en "Ver historial".
+// Botón "Mensajes" de la cabecera (antes un sobre solo, que no se entendía): solo las solicitudes abiertas (pendientes / en proceso); todo lo demás en "Ver historial".
 // Solicitudes recibidas (asignadas) y enviadas. El contador son las recibidas abiertas
 // (pendientes / en proceso) para recordarlas; lo sin leer se marca con el punto azul y el icono de alerta.
 // El icono hereda el color de texto de la barra (la barra cambia de color según la pantalla).
@@ -23,6 +25,8 @@ const props = defineProps<{ socket: AvisoSource }>();
 const abierto = ref(false);
 const bandeja = ref<Bandeja>("RECIBIDAS");
 const router = useRouter();
+// en celular solo el icono; en pantallas grandes, icono + "Mensajes"
+const { smAndDown } = useDisplay();
 const tareas = ref<Tarea[]>([]);
 const cargando = ref(false);
 const error = ref("");
@@ -36,6 +40,17 @@ const detalleId = ref<number | null>(null);
 const toast = ref(false);
 const toastTexto = ref("");
 const toastTarea = ref<number | null>(null);
+// Registro de alertas (GERENCIA): cada aviso de tarea mostrado (con su imagen) y el botón que se pulse
+const toastAviso = ref<{ aviso: AvisoTarea; vez: number } | null>(null);
+const toastRef = ref<{ contentEl?: HTMLElement | null } | null>(null);
+useAlertaRegistro(
+  computed(() => toastRef.value?.contentEl ?? null),
+  computed(() =>
+    toast.value && toastAviso.value
+      ? { ...infoDeAviso(TAREA_AVISO_EVENT, "TAREA", toastAviso.value.aviso), instancia: toastAviso.value.vez }
+      : null,
+  ),
+);
 
 const etiquetaContador = computed(() => (recibidasAbiertas.value > 99 ? "99+" : String(recibidasAbiertas.value)));
 const tituloBoton = computed(() => {
@@ -43,8 +58,15 @@ const tituloBoton = computed(() => {
     recibidasAbiertas.value ? `${recibidasAbiertas.value} por atender` : "",
     sinLeer.value ? `${sinLeer.value} con novedades sin leer` : "",
   ].filter(Boolean);
-  return partes.length ? `Solicitudes de tareas: ${partes.join(", ")}` : "Solicitudes de tareas";
+  return partes.length ? `Mensajes (solicitudes de tareas): ${partes.join(", ")}` : "Mensajes (solicitudes de tareas)";
 });
+// segunda línea del tooltip: cuántas hay por atender / sin leer
+const detalleTip = computed(() =>
+  [
+    recibidasAbiertas.value ? `${recibidasAbiertas.value} por atender` : "",
+    sinLeer.value ? `${sinLeer.value} sin leer` : "",
+  ].filter(Boolean).join(" · "),
+);
 
 async function refrescarEstado() {
   const r = await estadoSesion();
@@ -84,6 +106,7 @@ function onAviso(aviso: AvisoTarea) {
     ? `${aviso.creador} te envió una solicitud: "${aviso.titulo}"`
     : `${aviso.ultimo_usuario ?? "Alguien"} cambió "${aviso.titulo}" a ${estado}`;
   toastTarea.value = aviso.id ?? null;
+  toastAviso.value = { aviso, vez: (toastAviso.value?.vez ?? 0) + 1 };
   toast.value = true;
 }
 const onConnect = () => void refrescarEstado();
@@ -113,7 +136,8 @@ function alCrear() {
 }
 function verHistorial() {
   abierto.value = false;
-  void router.push({ name: "tareasHistorial", query: { carpeta: bandeja.value } });
+  // "Ver todos": todas las mías (asignadas y enviadas), con todos sus estados
+  void router.push({ name: "tareasHistorial", query: { carpeta: "TODAS" } });
 }
 function alCerrarDetalle() {
   detalleId.value = null;
@@ -135,31 +159,84 @@ const fechaCorta = (f: string) => f.split("-").reverse().join("/");
     offset="8"
   >
     <template #activator="{ props: activador }">
-      <v-btn
-        v-bind="activador"
-        icon
-        variant="text"
-        class="tban__boton mx-1"
-        :aria-label="tituloBoton"
-        :title="tituloBoton"
+      <!-- al pasar el mouse: qué es este botón -->
+      <v-tooltip
+        location="bottom end"
+        :disabled="abierto"
+        content-class="tban__tip"
       >
-        <!-- rojo: hay novedades sin leer; amarillo: solo pendientes ya vistas -->
-        <v-badge
-          :model-value="recibidasAbiertas > 0 || sinLeer > 0"
-          :content="recibidasAbiertas > 0 ? etiquetaContador : undefined"
-          :dot="recibidasAbiertas === 0"
-          :color="sinLeer > 0 ? 'error' : 'amber-darken-1'"
-          :class="{ 'tban__badge--visto': sinLeer === 0 }"
-          bordered
-        >
-          <v-icon>{{ sinLeer ? "mdi-email-alert-outline" : "mdi-email-outline" }}</v-icon>
-        </v-badge>
-      </v-btn>
+        <template #activator="{ props: tip }">
+          <!-- celular: solo el icono con contador -->
+          <v-btn
+            v-if="smAndDown"
+            v-bind="mergeProps(activador, tip)"
+            icon
+            variant="text"
+            class="tban__boton mx-1"
+            :aria-label="tituloBoton"
+          >
+            <!-- rojo: hay novedades sin leer; amarillo: solo pendientes ya vistas -->
+            <v-badge
+              :model-value="recibidasAbiertas > 0 || sinLeer > 0"
+              :content="recibidasAbiertas > 0 ? etiquetaContador : undefined"
+              :dot="recibidasAbiertas === 0"
+              :color="sinLeer > 0 ? 'error' : 'amber-darken-1'"
+              :class="{ 'tban__badge--visto': sinLeer === 0 }"
+              bordered
+            >
+              <v-icon>{{ sinLeer ? "mdi-message-alert-outline" : "mdi-message-text-outline" }}</v-icon>
+            </v-badge>
+          </v-btn>
+          <!-- pantallas grandes: píldora azul "Mensajes" con contador a la derecha -->
+          <v-btn
+            v-else
+            v-bind="mergeProps(activador, tip)"
+            color="primary"
+            variant="flat"
+            rounded="pill"
+            height="42"
+            class="tban__boton tban__boton--pildora mx-2"
+            :aria-label="tituloBoton"
+          >
+            <v-badge
+              :model-value="recibidasAbiertas > 0 || sinLeer > 0"
+              dot
+              :color="sinLeer > 0 ? 'error' : 'amber-darken-1'"
+              offset-x="-2"
+              offset-y="-2"
+            >
+              <v-icon size="24">
+                {{ sinLeer ? "mdi-message-alert-outline" : "mdi-message-text-outline" }}
+              </v-icon>
+            </v-badge>
+            <span class="tban__etiqueta">Mensajes</span>
+            <span
+              v-if="recibidasAbiertas > 0"
+              class="tban__contador"
+              :class="sinLeer > 0 ? 'tban__contador--nuevo' : 'tban__contador--visto'"
+            >{{ etiquetaContador }}</span>
+          </v-btn>
+        </template>
+        <div class="tban__tip-fila">
+          <v-icon size="16">
+            mdi-information-outline
+          </v-icon>
+          <div>
+            <div>Comunicación interna con tu equipo</div>
+            <div
+              v-if="detalleTip"
+              class="tban__tip-detalle"
+            >
+              {{ detalleTip }}
+            </div>
+          </div>
+        </div>
+      </v-tooltip>
     </template>
 
     <v-card
       class="tban"
-      elevation="8"
+      elevation="5"
     >
       <header class="tban__cab">
         <v-icon
@@ -168,7 +245,7 @@ const fechaCorta = (f: string) => f.split("-").reverse().join("/");
         >
           mdi-clipboard-check-outline
         </v-icon>
-        <span class="tban__titulo">Solicitudes de tareas</span>
+        <span class="tban__titulo">Mensajes</span>
         <v-btn
           v-if="puedeEnviar"
           color="primary"
@@ -292,10 +369,10 @@ const fechaCorta = (f: string) => f.split("-").reverse().join("/");
         <v-btn
           variant="text"
           color="primary"
-          prepend-icon="mdi-history"
+          prepend-icon="mdi-forum-outline"
           @click="verHistorial"
         >
-          Ver historial
+          Ver todos los mensajes
         </v-btn>
       </footer>
     </v-card>
@@ -312,6 +389,7 @@ const fechaCorta = (f: string) => f.split("-").reverse().join("/");
   />
 
   <v-snackbar
+    ref="toastRef"
     v-model="toast"
     location="top right"
     timeout="8000"
@@ -346,7 +424,18 @@ const fechaCorta = (f: string) => f.split("-").reverse().join("/");
 
 <style scoped>
 /* sin color propio: toma el color de texto de la barra, que cambia según la pantalla */
-.tban__boton { color: inherit; }
+.tban__boton { color: inherit; text-transform: none; letter-spacing: 0; }
+.tban__etiqueta { margin-left: 10px; font-weight: 600; font-size: 0.95rem; }
+.tban__boton--pildora { color: #fff; padding: 0 12px 0 16px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
+.tban__contador {
+  margin-left: 10px; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 0.8rem; font-weight: 700; line-height: 1;
+}
+.tban__contador--nuevo { background: #e53935; color: #fff; }
+.tban__contador--visto { background: #ffb300; color: #3e2723; }
+.tban__tip-fila { display: flex; gap: 8px; align-items: flex-start; max-width: 220px; }
+.tban__tip-detalle { font-size: 0.78rem; opacity: 0.75; margin-top: 2px; }
 .tban { width: 440px; max-width: calc(100vw - 24px); }
 .tban__cab { display: flex; align-items: center; gap: 8px; padding: 12px 14px 8px; }
 .tban__titulo { flex: 1; font-weight: 600; font-size: 1rem; }
@@ -372,4 +461,12 @@ const fechaCorta = (f: string) => f.split("-").reverse().join("/");
 .tban__persona { font-size: 0.8rem; color: #4b5563; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tban__chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
 .tban__toast :deep(.v-snackbar__content) { color: #1f2937; }
+</style>
+
+<style>
+/* tooltip del botón Mensajes (se teletransporta fuera del componente): tarjeta blanca */
+.v-tooltip > .v-overlay__content.tban__tip {
+  background: #fff; color: #1f2937; border-radius: 10px; padding: 10px 12px;
+  font-size: 0.85rem; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+}
 </style>

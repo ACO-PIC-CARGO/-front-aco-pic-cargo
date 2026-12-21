@@ -10,6 +10,7 @@ import { useSoportePagoAvisoInbox } from "./useSoportePagoAvisoInbox";
 import { confirmarGestionExpediente, esAvisoExpediente, esAvisoModificada, fechaCorta, montoConMoneda, type SoportePagoAviso } from "./soportePagoAviso";
 import SolicitudModificadaAviso from "./SolicitudModificadaAviso.vue";
 import ExpedienteNuevoAviso from "./ExpedienteNuevoAviso.vue";
+import { infoDeAviso, useAlertaRegistro } from "@/composables/useAlertaRegistro";
 
 // Alertas de Pagos a proveedores e Ingresos: solicitud de pago, soporte de pago subido / eliminado, solicitud de
 // confirmación de ingreso e ingreso confirmado. Llegan a los usuarios de "Configuración de notificaciones"
@@ -25,10 +26,20 @@ const router = useRouter();
 const { current, avisos, pendientes, dismiss, dismissAll, postpone } = useSoportePagoAvisoInbox(props.socket);
 const { smAndDown } = useDisplay();
 
+
 // más de una alerta: tabla (Expediente | Proveedor | Monto | Fecha | Soporte) y "Cerrar" las deja vistas
 const modificada = computed(() => !!current.value && esAvisoModificada(current.value.tipo));
 const expediente = computed(() => !!current.value && esAvisoExpediente(current.value.tipo));
 const enTabla = computed(() => pendientes.value > 1 && !modificada.value && !expediente.value);
+
+// Registro de alertas (GERENCIA): mostrado con su imagen y cada botón que se pulse
+const dialogo = ref<{ contentEl?: HTMLElement | null } | null>(null);
+useAlertaRegistro(
+  computed(() => dialogo.value?.contentEl ?? null),
+  computed(() =>
+    current.value ? infoDeAviso("aviso-soporte-pago", "SOPORTE_PAGO", current.value, enTabla.value ? avisos.value : undefined) : null,
+  ),
+);
 
 // "Ya lo estoy gestionando": guarda fecha y usuario y lleva al expediente (master o expediente de Tráfico).
 // Si otro usuario ya lo tomó (avisos a la vez), no se pisa: se muestra quién y desde cuándo.
@@ -159,6 +170,7 @@ function verCotizacion() {
 
 <template>
   <v-dialog
+    ref="dialogo"
     :model-value="!!current"
     persistent
     :max-width="enTabla ? 980 : modificada ? 680 : expediente ? 720 : 480"

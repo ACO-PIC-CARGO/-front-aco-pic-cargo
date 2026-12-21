@@ -109,6 +109,9 @@ async function getSessionBranchId(): Promise<number | string | null> {
   return idBranch;
 }
 
+/** Estado virtual del filtro de cotizaciones: las aprobadas (aprobadoflag), sin importar su estado. */
+export const QUOTE_STATUS_APROBADO = -1;
+
 export const usePricingStore = defineStore("pricing", () => {
   const {
     calcularFac,
@@ -258,6 +261,11 @@ export const usePricingStore = defineStore("pricing", () => {
   const listCall = ref<LlamadaCotizacion[]>([]);
   const listMarketing = ref<Marketing[]>([]);
   const listQuoteStatus = ref<EstadoCotizacion[]>([]);
+  // Filtro del listado: los estados más "APROBADO" (id -1), que el backend filtra por table_quote.aprobadoflag.
+  const listQuoteStatusFilter = computed<EstadoCotizacion[]>(() => [
+    ...listQuoteStatus.value,
+    { id: QUOTE_STATUS_APROBADO, name: "APROBADO" },
+  ]);
   const listEjecutivo = ref<EjecutivoCotizacion[]>([]);
   const listModality = ref<Modalidad[]>([]);
   const listShipment = ref<TipoCarga[]>([]);
@@ -7239,6 +7247,7 @@ export const usePricingStore = defineStore("pricing", () => {
     listCall,
     listMarketing,
     listQuoteStatus,
+    listQuoteStatusFilter,
     listEjecutivo,
     listModality,
     listShipment,

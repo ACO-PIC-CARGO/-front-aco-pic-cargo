@@ -58,7 +58,7 @@ async function save() {
       </v-card-title>
       <v-card-subtitle
         v-if="subtitle"
-        class="pb-2"
+        class="pb-2 text-wrap"
       >
         {{ subtitle }}
       </v-card-subtitle>

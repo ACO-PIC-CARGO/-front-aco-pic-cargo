@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { monthYear, rangeText, rankClients, totalsOf, usd, yearsParam } from "../topClients";
+import { clienteVarios, monthYear, rangeText, rankClients, totalsOf, usd, yearsParam } from "../topClients";
 import type { TopClientRow } from "../topClients";
 
 const rows: TopClientRow[] = [
@@ -28,8 +28,18 @@ describe("Top clientes", () => {
     expect(order(rankClients(rows, "lastShipment", "asc"))[2]).toBe("Nova SAC");
   });
 
+  it("ranks by the Pricing profit", () => {
+    expect(order(rankClients(rows, "profitPr"))).toEqual(["Comercial Lizet", "Sin cliente asignado", "Nova SAC"]);
+  });
+
+  it("Cliente Varios: Grupal with several houses, otherwise Individual", () => {
+    expect(clienteVarios({ houses_master: 3 })).toBe("Grupal");
+    expect(clienteVarios({ houses_master: 1 })).toBe("Individual");
+    expect(clienteVarios({})).toBe("Individual");
+  });
+
   it("adds clients, shipments and profit", () => {
-    expect(totalsOf(rankClients(rows, "shipments"))).toEqual({ clients: 3, shipments: 9, profit: 960.5 });
+    expect(totalsOf(rankClients(rows, "shipments"))).toEqual({ clients: 3, shipments: 9, profitPr: 1009, profit: 960.5 });
   });
 
   it("formats money, ranges and months as the mockup", () => {

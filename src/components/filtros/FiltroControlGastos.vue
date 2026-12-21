@@ -89,7 +89,7 @@ onMounted(() => {
   <div class="filtro-cg">
     <header class="filtro-cg__header">
       <div>
-        <div class="text-overline filtro-cg__eyebrow">
+        <div class="text-label-small text-uppercase filtro-cg__eyebrow">
           Expedientes máster
         </div>
         <div class="text-title-large font-weight-bold">

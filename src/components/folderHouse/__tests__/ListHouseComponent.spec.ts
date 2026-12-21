@@ -24,9 +24,10 @@ Object.defineProperty(window, "visualViewport", {
 });
 
 const SESSION_ENTITY_ID = 4;
+// "Ejecutivo" del diálogo común de comentarios (cargar_ejecutivo: trabajadores de la empresa)
 const EXECUTIVES = [
-  { id_branch: 22, id_entitie: SESSION_ENTITY_ID, status: 1, name: "ANA SESION" },
-  { id_branch: 23, id_entitie: 12, status: 1, name: "LUIS VENTAS" },
+  { id: SESSION_ENTITY_ID, nombrecompleto: "ANA SESION" },
+  { id: 12, nombrecompleto: "LUIS VENTAS" },
 ];
 const HOUSE = { id: 31, id_master: 7, code_house: "H-31", list_comentarios: [], status: 1 };
 let wrapper: VueWrapper | undefined;
@@ -37,11 +38,12 @@ beforeEach(() => {
   sessionStorage.setItem("dataUser", JSON.stringify([{ id_branch: 22, id: SESSION_ENTITY_ID }]));
   bodies = {
     listado_houses: accepted([HOUSE]),
-    getModulesEntities: accepted(EXECUTIVES),
+    cargar_ejecutivo: accepted(EXECUTIVES),
     insertComentarioHouse: accepted([]),
   };
   httpMock.mockImplementation(async (config) => {
-    const path = config.url.slice(URL_MAIN.length).split("?")[0]!;
+    // los pedidos con request() llegan sin URL_MAIN (la pone el baseURL de axios)
+    const path = (config.url.startsWith(URL_MAIN) ? config.url.slice(URL_MAIN.length) : config.url).split("?")[0]!;
     return { data: bodies[path] ?? accepted([]) };
   });
 });
@@ -59,7 +61,7 @@ async function openList(config: { errorHandler?: (error: unknown) => void } = {}
 
 async function openCommentDialog() {
   await openList();
-  await wrapper!.find(".mdi-chat-plus").trigger("click");
+  await wrapper!.find(".mdi-comment-plus-outline").trigger("click");
   await flushPromises();
 }
 
@@ -73,7 +75,7 @@ async function saveComment(text: string) {
 }
 
 const sentComments = () =>
-  httpMock.mock.calls.map(([config]) => config).filter((config) => config.url === URL_MAIN + "insertComentarioHouse");
+  httpMock.mock.calls.map(([config]) => config).filter((config) => config.url.endsWith("insertComentarioHouse"));
 
 test("offers the company's executives with the session user already chosen as the author", async () => {
   await openCommentDialog();

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useDisplay } from "vuetify";
 import { useRoute, useRouter } from "vue-router";
 import Swal from "sweetalert2";
@@ -17,6 +17,7 @@ import {
   useGeneratedQuoteNotices,
 } from "./useGeneratedQuoteNotices";
 import type { GeneratedQuoteNotice, GeneratedQuotePayload, QuoteModality } from "./useGeneratedQuoteNotices";
+import { infoDeAviso, useAlertaRegistro } from "@/composables/useAlertaRegistro";
 
 const props = defineProps<{
   socket: {
@@ -32,6 +33,19 @@ const pricingStore = usePricingStore();
 // celular: la lista ocupa toda la pantalla (la web mantiene su diálogo)
 const { smAndDown } = useDisplay();
 const { notices, current, pendingCount, dismiss, dismissAll, markSeen, isSeen } = useGeneratedQuoteNotices(props.socket);
+
+// Registro de alertas (GERENCIA): mostrado con su imagen y cada botón que se pulse
+const dialogo = ref<{ contentEl?: HTMLElement | null } | null>(null);
+useAlertaRegistro(
+  computed(() => dialogo.value?.contentEl ?? null),
+  computed(() => {
+    const notice = current.value;
+    if (!notice) return null;
+    return notice.source === "bot"
+      ? infoDeAviso("cotizacion-bot", "COTIZACION_BOT", notice, notices.value)
+      : infoDeAviso("cotizacion-calculadora", "COTIZACION_CALCULADORA", notice, notices.value);
+  }),
+);
 // A second notice arriving while one is open turns the dialog into the grouped list.
 const isList = computed(() => notices.value.length > 1);
 
@@ -110,6 +124,7 @@ async function reloadList() {
 
 <template>
   <v-dialog
+    ref="dialogo"
     :model-value="!!current"
     persistent
     :max-width="isList ? 860 : 420"

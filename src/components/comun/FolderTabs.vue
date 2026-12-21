@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="T extends string | number">
-defineProps<{ items: { value: T; title: string; subtitle?: string; icon?: string; badge?: number; color?: string }[] }>();
+defineProps<{ items: { value: T; title: string; subtitle?: string; details?: string[]; icon?: string; badge?: number; color?: string }[] }>();
 
 const selected = defineModel<T>({ required: true });
 </script>
@@ -32,6 +32,11 @@ const selected = defineModel<T>({ required: true });
             v-if="item.subtitle"
             class="folder-tabs__subtitle"
           >{{ item.subtitle }}</span>
+          <span
+            v-for="detail in item.details"
+            :key="detail"
+            class="folder-tabs__subtitle"
+          >{{ detail }}</span>
         </span>
         <span
           v-if="item.badge"

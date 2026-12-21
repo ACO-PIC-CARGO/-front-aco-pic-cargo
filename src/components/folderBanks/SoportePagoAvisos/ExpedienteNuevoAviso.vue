@@ -3,7 +3,7 @@ import { computed } from "vue";
 import type { SoportePagoAviso } from "./soportePagoAviso";
 
 // Aviso al aprobar una cotización: "Nuevo Expediente Creado" (EXP_CREADO) o "Nuevo Embarque de Tráfico" (EXP_TRAFICO).
-// Ver más tarde: vuelve a salir al abrir ACO; Ya lo estoy gestionando: guarda fecha y usuario y lleva al expediente.
+// Ver más tarde: vuelve a salir a las 4 horas (no al abrir otra pestaña); Ya lo estoy gestionando: guarda fecha y usuario y lleva al expediente.
 const props = defineProps<{ aviso: SoportePagoAviso; pendientes: number; confirmando?: boolean }>();
 const emit = defineEmits<{ despues: []; instructivo: []; gestionando: [] }>();
 
@@ -12,6 +12,7 @@ const datos = computed(() => props.aviso.datos ?? {});
 const filas = computed(() => [
   { icono: "mdi-file-document-outline", label: "Expediente", valor: datos.value.expediente || props.aviso.expediente || "—", tipo: "codigo" },
   { icono: "mdi-account-group-outline", label: "Cliente", valor: datos.value.cliente || props.aviso.cliente || "—", tipo: "texto" },
+  { icono: "mdi-account-tie-outline", label: "Vendedor", valor: datos.value.vendedor || "—", tipo: "texto" },
   { icono: "mdi-swap-horizontal", label: "Sentido", valor: datos.value.sentido || "—", tipo: "texto" },
   { icono: "mdi-ferry", label: "Tipo de embarque", valor: datos.value.embarque || "—", tipo: datos.value.embarque ? "chip" : "texto" },
   { icono: "mdi-account-multiple-outline", label: "Subtipo", valor: datos.value.subtipo || "—", tipo: datos.value.subtipo ? "chip" : "texto" },

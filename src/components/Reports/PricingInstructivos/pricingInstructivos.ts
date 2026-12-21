@@ -14,6 +14,13 @@ export interface PricingInstructivoRow {
   tipo: string;
   subtipo: string;
   ganancia: number | string;
+  /** Máster del house y su sucursal; null mientras la carga siga en Tráfico. */
+  id_master: number | null;
+  master_branch: number | null;
+  /** BL, ETD y check "Salida Confirmada" del máster. */
+  nro_mbl: string | null;
+  fecha_etd: string | null;
+  salida_confirmada: boolean | null;
 }
 
 export interface DestinoGroup {
@@ -43,7 +50,7 @@ export const matchesSearch = (row: PricingInstructivoRow, search: string): boole
   const words = normalize(search.trim()).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
   const haystack = normalize(
-    [row.quote, row.expediente, row.house, row.cliente, row.vendedor, row.sentido, row.tipo, row.subtipo].join(" "),
+    [row.quote, row.expediente, row.house, row.nro_mbl, row.cliente, row.vendedor, row.sentido, row.tipo, row.subtipo].join(" "),
   );
   return words.every((word) => haystack.includes(word));
 };
@@ -53,6 +60,15 @@ export const groupByDestino = (rows: PricingInstructivoRow[]): DestinoGroup[] =>
     const group = rows.filter((row) => row.destino === destino);
     return { destino, rows: group, ganancia: group.reduce((sum, row) => sum + amount(row.ganancia), 0) };
   });
+
+// Salidas confirmadas en el máster; sin máster todavía cuenta como por confirmar.
+export const salidasText = (rows: PricingInstructivoRow[]): string[] => {
+  const confirmadas = rows.filter((row) => row.salida_confirmada).length;
+  return [
+    `Confirmadas de salida: ${confirmadas.toLocaleString("es-PE")}`,
+    `Por confirmar salida: ${(rows.length - confirmadas).toLocaleString("es-PE")}`,
+  ];
+};
 
 export const cargas = (count: number): string => `${count.toLocaleString("es-PE")} ${count === 1 ? "carga" : "cargas"}`;
 
@@ -67,6 +83,7 @@ export interface InstructivosFilter {
   id_status: number | null;
   id_modality: number | null;
   id_shipment: number | null;
+  id_shipment_subtype: number | null;
   id_incoterm: number | null;
   id_temperatura: number | null;
   creacion_desde: string | null;
@@ -93,6 +110,7 @@ export const emptyFilter = (desde: string | null, hasta: string | null): Instruc
   id_status: null,
   id_modality: null,
   id_shipment: null,
+  id_shipment_subtype: null,
   id_incoterm: null,
   id_temperatura: null,
   creacion_desde: null,

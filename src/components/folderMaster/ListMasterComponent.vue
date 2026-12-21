@@ -8,9 +8,11 @@ import Swal from "sweetalert2";
 import GuardarUrlMaster from "../comun/GuardarUrlMaster.vue";
 import FormatFecha from "../comun/FormatFecha.vue";
 import MasterDateHistory from "./MasterDateHistory.vue";
+import ComentarioDialog, { type NuevoComentario } from "@/components/comun/ComentarioDialog.vue";
 import { useMasterusuariosStore } from "@/stores/masterusuarios";
 import { usePricingStore } from "@/stores/pricing";
 import { useMastersStore } from "@/stores/masters";
+import { filtroExpedientesVacio, filtrosActivos } from "../filtros/filtroExpedientes";
 import { usePermissions } from "@/composables/usePermissions";
 import type { RegistroConUrlCarpeta } from "@/types/archivos";
 import type { CotizacionListado } from "@/types/cotizacion";
@@ -26,7 +28,7 @@ import {
   withAuthorization,
   PERMISOS_AUTORIZA,
 } from "@/utils/adminCredentials";
-import { sessionBranchId, sessionUserIdOrEmpty } from "@/utils/sesion";
+import { sessionBranchId } from "@/utils/sesion";
 
 const appStore = useAppStore();
 const appRouter = useRouter();
@@ -37,8 +39,17 @@ const { can } = usePermissions();
 const itemsMasterList = computed(() => appStore.itemsMasterList);
 const itemsModality = computed(() => appStore.itemsModality);
 const frmQuote = useTemplateRef("frmQuote");
-const frmComentario = useTemplateRef("frmComentario");
 
+// leyenda de colores de las filas (mismos del Reporte Control de File; la fecha es disponibilidad en
+// importación y ETD en exportación)
+const LEYENDA = [
+  { clase: "llego", texto: "Cargas Llegadas" },
+  { clase: "llegar", texto: "Cargas a 5 días de llegar" },
+  { clase: "vencido", texto: "Llegó y sigue abierto" },
+  { clase: "transito", texto: "Falta más de 5 días" },
+  { clase: "otro", texto: "Sin sentido Imp./Exp." },
+  { clase: "anulado", texto: "Anulado" },
+];
 const loading = ref(false);
 const dialogUrl = ref(false);
 const url_folderonedrive = ref("");
@@ -46,12 +57,7 @@ const masterEditar = ref<RegistroConUrlCarpeta>({});
 const exp = ref<MasterListado>({} as MasterListado);
 const dialogFecha = ref(false);
 const dialogEscogerCotizacion = ref(false);
-const id_vendedor = ref(sessionUserIdOrEmpty());
 const id_quote = ref("");
-const comentario = ref("");
-const fecha = ref(moment().format("YYYY-MM-DD"));
-const dialog = ref(false);
-const master = ref<MasterListado>("" as unknown as MasterListado);
 const search = ref("");
 const expanded = ref<string[]>([]);
 const loadingDataTable = ref(false);
@@ -60,6 +66,7 @@ const headers = [
   { title: "Codigo", key: "code_master", align: "start" },
   { title: "BL Master", key: "nro_mbl", align: "start" },
   { title: "Sentido", key: "namemodality" },
+  { title: "Incoterms", key: "nameincoterm" },
   { title: "Origen", key: "nameportbegin" },
   { title: "Destino", key: "nameportend" },
   { title: "Agente", key: "nameagent" },
@@ -80,6 +87,54 @@ const activos = computed(() => mastersConHouse.value.filter((m) => Number(m.stat
 const sinGestion = computed(() => activos.value.filter((m) => !m.gestion_confirmada).length);
 const conGestion = computed(() => activos.value.length - sinGestion.value);
 const dosDigitos = (n: number) => String(n).padStart(2, "0");
+
+// "Añadir comentario" desde el listado: mismo diálogo y mismo guardado que la pestaña Comentarios del máster
+const comentarioDe = ref<MasterListado | null>(null);
+const dialogComentario = ref(false);
+const savingComentario = ref(false);
+function abrirComentario(item: MasterListado) {
+  comentarioDe.value = item;
+  dialogComentario.value = true;
+}
+async function guardarComentario(nuevo: NuevoComentario) {
+  const master = comentarioDe.value;
+  if (!master) return;
+  savingComentario.value = true;
+  try {
+    const saved = await mastersStore.insertComentarioMaster({
+      id_master: master.id,
+      id_entitie: nuevo.id_entitie ?? undefined,
+      fecha: nuevo.fecha,
+      comentario: nuevo.comentario,
+    });
+    if (!saved) return;
+    dialogComentario.value = false;
+    // los últimos comentarios se ven al desplegar la fila
+    await appStore._getMasterList();
+  } catch (error) {
+    console.error(error);
+    await Swal.fire({ icon: "error", text: "No pudimos guardar el comentario. Revisa tu conexión e intenta de nuevo." });
+  } finally {
+    savingComentario.value = false;
+  }
+}
+
+// "Limpiar filtros" (siempre visible; muestra cuántos hay aplicados): deja todo en Todos y recarga la lista
+const cantidadFiltros = computed(() => filtrosActivos(mastersStore.master_filtro));
+const limpiandoFiltros = ref(false);
+async function limpiarFiltros() {
+  limpiandoFiltros.value = true;
+  appStore.spiner = true;
+  try {
+    search.value = "";
+    Object.assign(mastersStore.master_filtro, filtroExpedientesVacio(), { nombres: undefined, pagina: 1 });
+    await mastersStore._getTotalMasterList();
+    await appStore._getMasterList();
+  } finally {
+    appStore.spiner = false;
+    limpiandoFiltros.value = false;
+  }
+}
 
 async function cerrarDialog() {
   dialogUrl.value = false;
@@ -379,28 +434,6 @@ function redirectHouseVer(id: number) {
     },
   });
 }
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-function abrirModalNotaMaster(item: MasterListado) {
-  master.value = item;
-  dialog.value = true;
-}
-async function guardarComentario() {
-  if ((await frmComentario.value!.validate()).valid) {
-    loading.value = true;
-    appStore.spiner = true;
-    await mastersStore.insertComentarioMaster({
-      id_entitie: id_vendedor.value as number,
-      id_master: master.value.id,
-      fecha: fecha.value,
-      comentario: comentario.value,
-    });
-    dialog.value = !dialog.value;
-    await appStore._getMasterList();
-    comentario.value = "";
-    appStore.spiner = false;
-    loading.value = false;
-  }
-}
 async function redireccionarQuote() {
   if ((await frmQuote.value!.validate()).valid) {
     appRouter.push({
@@ -534,6 +567,16 @@ onMounted(async () => {
           FILTRAR
         </v-btn>
         <v-btn
+          color="#1e88e5"
+          variant="outlined"
+          class="master-list__btn"
+          prepend-icon="mdi-filter-remove-outline"
+          :loading="limpiandoFiltros"
+          @click="limpiarFiltros()"
+        >
+          LIMPIAR FILTROS{{ cantidadFiltros ? ` (${cantidadFiltros})` : "" }}
+        </v-btn>
+        <v-btn
           v-if="can('listMaster', 'NUEVO')"
           color="#43a047"
           variant="flat"
@@ -543,15 +586,16 @@ onMounted(async () => {
           NUEVO EXPEDIENTE
         </v-btn>
         <v-spacer />
+        <!-- mismos colores que el Reporte Control de File -->
         <div class="master-list__legend">
           <span
-            class="master-list__legend-dot master-list__legend-dot--llego"
-          />
-          Cargas Llegadas
-          <span
-            class="master-list__legend-dot master-list__legend-dot--llegar"
-          />
-          Cargas a 5 días de llegar
+            v-for="l in LEYENDA"
+            :key="l.clase"
+            class="master-list__legend-item"
+          >
+            <span :class="['master-list__legend-dot', `master-list__legend-dot--${l.clase}`]" />
+            {{ l.texto }}
+          </span>
         </div>
       </div>
 
@@ -1085,6 +1129,23 @@ onMounted(async () => {
             </template>
             <span>Abrir Carpeta</span>
           </v-tooltip>
+          <v-tooltip location="top">
+            <template #activator="{ props }">
+              <v-btn
+                v-if="item.status == 1 && can('listMaster', 'MODIFICAR')"
+                variant="text"
+                icon
+                v-bind="props"
+                color="#1e88e5"
+                size="small"
+                aria-label="Añadir comentario"
+                @click="abrirComentario(item)"
+              >
+                <v-icon> mdi-comment-plus-outline </v-icon>
+              </v-btn>
+            </template>
+            <span>Añadir comentario</span>
+          </v-tooltip>
           <!-- <v-tooltip top>
             <template v-slot:activator="{ on, attrs }">
 
@@ -1142,65 +1203,6 @@ onMounted(async () => {
         </template>
       </v-data-table>
     </v-card>
-    <v-dialog
-      v-model="dialog"
-      persistent
-      width="50%"
-    >
-      <v-card>
-        <v-card-title class="d-flex align-center flex-wrap">
-          Registro de Estado/ Comentario - {{ master.code_master }}
-          <v-spacer />
-          <v-btn
-            variant="text"
-            icon
-            color="default"
-            @click="dialog = !dialog"
-          >
-            <v-icon class="mx-1">
-              mdi-close
-            </v-icon>
-          </v-btn>
-        </v-card-title>
-        <v-card-text>
-          <v-form ref="frmComentario">
-            <v-text-field
-              label="Fecha"
-              v-model="fecha"
-              type="date"
-              readonly
-            />
-            <v-autocomplete
-              label="Ejecutivo"
-              class="my-1"
-              :items="pricingStore.listEjecutivo"
-              item-title="name"
-              item-value="id_entitie"
-              v-model="id_vendedor"
-              :rules="[(v) => !!v || 'Dato requerido']"
-            />
-            <v-textarea
-              label="Estado/ Comentario"
-              v-model="comentario"
-              rows="4"
-              auto-grow
-              :rules="[(v) => !!v || 'Dato requerido']"
-            />
-          </v-form>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn
-            size="small"
-            color="success"
-            @click="guardarComentario"
-            :loading="loading"
-          >
-            Guardar
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
     <v-dialog
       v-model="dialogFecha"
       width="45%"
@@ -1298,6 +1300,12 @@ onMounted(async () => {
       :editable="can('listMaster', 'MODIFICAR')"
       @cerrar="cerrarDialog"
     />
+    <ComentarioDialog
+      v-model="dialogComentario"
+      :saving="savingComentario"
+      :subtitle="`Expediente máster ${comentarioDe?.code_master ?? ''}. Se ve también en la pestaña Comentarios del máster.`"
+      @save="guardarComentario"
+    />
   </v-container>
 </template>
 
@@ -1330,10 +1338,16 @@ onMounted(async () => {
 }
 .master-list__legend {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: 4px 14px;
+  max-width: 560px;
   font-size: 12px;
   color: #4b5563;
+}
+.master-list__legend-item .master-list__legend-dot {
+  margin-left: 0;
 }
 .master-list__legend-dot {
   display: inline-block;
@@ -1347,6 +1361,25 @@ onMounted(async () => {
 }
 .master-list__legend-dot--llegar {
   background: #fddd0c;
+}
+.master-list__legend-dot--vencido {
+  background: #f8bbd0;
+}
+.master-list__legend-dot--transito {
+  background: #cfd8dc;
+}
+.master-list__legend-dot--otro {
+  background: #e1bee7;
+}
+.master-list__legend-dot--anulado {
+  background: #ffd9d9;
+  border: 1px solid #b71c1c;
+}
+.master-list__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
 }
 .master-list__table :deep(thead th) {
   background: #eef2f7 !important;
@@ -1386,13 +1419,15 @@ onMounted(async () => {
 }
 
 /* colores de fila: el <tr> lo pinta Vuetify por dentro, por eso van con :deep (si no, el scoped no los alcanza) */
-.master-list__table :deep(tr.rowRed) > td {
-  background: #e2e8ec !important;
-  color: #000000;
+/* colores del Reporte Control de File: ya llegó y sigue abierto, falta más, ni importación ni exportación */
+.master-list__table :deep(tr.rowVencido) > td {
+  background: #f8bbd0 !important;
 }
-.master-list__table :deep(tr.rowRedMark) > td {
-  background: #b6c8d4 !important;
-  color: #000000;
+.master-list__table :deep(tr.rowTransito) > td {
+  background: #cfd8dc !important;
+}
+.master-list__table :deep(tr.rowOtro) > td {
+  background: #e1bee7 !important;
 }
 /* carga llegada (verde) y a 5 días de llegar (amarillo), igual que la leyenda */
 .master-list__table :deep(tr.rowLlego) > td {

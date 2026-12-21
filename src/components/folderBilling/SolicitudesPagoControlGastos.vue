@@ -14,7 +14,10 @@ import SoportePagoDialog from "./SoportePagoDialog.vue";
 import SolicitudPagoVerDialog from "./SolicitudPagoVerDialog.vue";
 import SolicitudesPagoMovil from "./SolicitudesPagoMovil.vue";
 import SoporteHoras from "./SoporteHoras.vue";
-import ImprimirGerenciaBtn from "./ImprimirGerenciaBtn.vue";
+import AccionesMenu from "@/components/comun/AccionesMenu.vue";
+import type { AccionFila } from "@/types/accionFila";
+import type { useModoVer } from "@/composables/useModoVer";
+import { imprimirGerencia } from "@/utils/imprimirGerencia";
 import RechazarSolicitudDialog from "./RechazarSolicitudDialog.vue";
 import { useRechazoSolicitud, verMotivoRechazo } from "@/composables/useRechazoSolicitud";
 import ClientePagoChip from "./ClientePagoChip.vue";
@@ -34,7 +37,7 @@ import PagoProveedorInstructivoDialog from "./PagoProveedorInstructivoDialog.vue
 import { archivosInstructivoPorSolicitud, usePagoProveedorInstructivo } from "@/composables/usePagoProveedorInstructivo";
 import type { ArchivosInstructivoSolicitud } from "@/composables/usePagoProveedorInstructivo";
 
-const props = defineProps<{ idMaster?: number | null }>();
+const props = defineProps<{ idMaster?: number | null; guardModoVer?: ReturnType<typeof useModoVer> }>();
 // ya no emite "actualizado": Costos lee las mismas solicitudes del store compartido
 
 const { can } = usePermissions();
@@ -57,10 +60,11 @@ const filtroPagoInstructivo = ref<{ id_proveedor: number; id_correlativo: number
 const pagosInstructivoDe = (s: Pick<SolicitudPagoControl, "id_proveedor" | "id_correlativo">) =>
   pagosInstructivoMaster.value.filter((p) => p.id_proveedor === s.id_proveedor && (s.id_correlativo == null || p.id_correlativo === s.id_correlativo));
 const pagosInstructivoVer = computed(() => (filtroPagoInstructivo.value ? pagosInstructivoDe(filtroPagoInstructivo.value) : []));
-// N.° de factura comercial, captura de datos bancarios y factura del proveedor (instructivo 6.3)
+// N.° de factura comercial, captura de datos bancarios y factura del proveedor (instructivo 6.3);
+// en las de tipo Proveedor sin instructivo, el SWIFT de la cuenta bancaria del proveedor
 const archivosInstructivo = ref<Record<number, ArchivosInstructivoSolicitud>>({});
 watch(
-  () => solicitudes.value.filter((s) => pagosInstructivoDe(s).length).map((s) => Number(s.id)).join(","),
+  () => solicitudes.value.filter((s) => pagosInstructivoDe(s).length || s.pagoproveedorflag).map((s) => Number(s.id)).join(","),
   async (ids) => {
     archivosInstructivo.value = ids ? await archivosInstructivoPorSolicitud(ids.split(",").map(Number)) : {};
   },
@@ -223,6 +227,76 @@ function tituloAccion(s: SolicitudPagoAccion, accion: "Editar" | "Eliminar") {
   return `${accion} solicitud de pago${tieneAprobacionesSolicitud(s) ? " (requiere clave de administrador)" : ""}`;
 }
 
+// Botón "Acciones" de cada fila, igual que en Bancos > Solicitudes de pago
+function accionesMenu(s: SolicitudPagoControl): AccionFila[] {
+  const viva = !anuladaSolicitud(s);
+  // la que viene del instructivo se ve con "Pago proveedor" (sin Ver solicitud)
+  const lista: AccionFila[] = [
+    pagosInstructivoDe(s).length
+      ? {
+          titulo: "Pago proveedor",
+          detalle: "Abre el pago al proveedor del instructivo.",
+          icono: "mdi-eye-outline",
+          color: "azul",
+          soloVer: true,
+          accion: () => verPagoInstructivo(s),
+        }
+      : {
+          titulo: "Ver solicitud",
+          detalle: "Facturas cargadas y la solicitud de pago.",
+          icono: "mdi-eye-outline",
+          color: "azul",
+          soloVer: true,
+          accion: () => verSolicitud(s),
+        },
+  ];
+  // factura / proforma + solicitud + Control de Gastos + soporte bancario en un solo PDF (en segundo plano)
+  if (viva) {
+    lista.push({
+      titulo: "Imprimir Gerencia",
+      detalle: "Imprime juntos la factura o proforma, la solicitud, el Control de Gastos y el soporte bancario.",
+      icono: "mdi-file-pdf-box",
+      color: "rojo",
+      soloVer: true,
+      accion: () => void imprimirGerencia(s.id),
+    });
+  }
+  if (puedeEditarSolicitud.value && viva) {
+    lista.push({
+      titulo: "Editar",
+      detalle: "Cambia los datos de la solicitud.",
+      icono: "mdi-pencil-outline",
+      color: "morado",
+      deshabilitado: tieneSalidaBancosSolicitud(s),
+      ayuda: tituloAccion(s, "Editar"),
+      accion: () => editarSolicitudCg(s),
+    });
+  }
+  if (puedeAprobar.value && viva && s.codigo_estado !== "RECHAZADA") {
+    lista.push({
+      titulo: "Rechazar / Devolver",
+      detalle: "Devuelve la solicitud por datos incorrectos.",
+      icono: "mdi-arrow-u-left-top",
+      color: "naranja",
+      deshabilitado: !puedeRechazar(s.codigo_estado, true),
+      ayuda: tituloRechazar(s.codigo_estado),
+      accion: () => abrirRechazo(s.id, s.codigo_estado),
+    });
+  }
+  if (puedeEliminarSolicitud.value && viva) {
+    lista.push({
+      titulo: "Eliminar",
+      detalle: "Elimina la solicitud de pago.",
+      icono: "mdi-trash-can-outline",
+      color: "rojo",
+      deshabilitado: tieneSalidaBancosSolicitud(s),
+      ayuda: tituloAccion(s, "Eliminar"),
+      accion: () => eliminarSolicitudCg(s),
+    });
+  }
+  return lista;
+}
+
 function abrirSoporte(s: SolicitudPagoControl) {
   solicitudSoporte.value = s;
   dialogSoporte.value = true;
@@ -285,9 +359,15 @@ defineExpose({ cargar });
         <thead>
           <tr>
             <th>Fecha de solicitud</th>
-            <th>Expediente</th>
-            <th>Proveedor</th>
-            <th>Monto</th>
+            <th class="solpago__fija solpago__fija--expediente">
+              Expediente
+            </th>
+            <th class="solpago__fija solpago__fija--proveedor">
+              Proveedor
+            </th>
+            <th class="solpago__fija solpago__fija--monto">
+              Monto
+            </th>
             <!-- datos para pagar: Método de pago, Banco, SWIFT (del instructivo), Beneficiario, Cuenta y N.° de Factura Comercial -->
             <th>Método de pago</th>
             <th>Banco</th>
@@ -336,7 +416,7 @@ defineExpose({ cargar });
             <td class="text-no-wrap">
               {{ formatoFecha(s.fechasolicitud) }}
             </td>
-            <td>
+            <td class="solpago__fija solpago__fija--expediente">
               <ExpedienteVarios
                 tipo="pago"
                 :solicitud="s"
@@ -350,7 +430,7 @@ defineExpose({ cargar });
                 </div>
               </ExpedienteVarios>
             </td>
-            <td>
+            <td class="solpago__fija solpago__fija--proveedor">
               <div class="solpago__prov">
                 <span class="solpago__provname">{{ etiquetaProveedor(s) }}</span>
                 <v-btn
@@ -366,7 +446,7 @@ defineExpose({ cargar });
                 </v-btn>
               </div>
             </td>
-            <td class="solpago__monto text-no-wrap">
+            <td class="solpago__fija solpago__fija--monto solpago__monto text-no-wrap">
               {{ formatoMonto(s.monto) }} {{ s.moneda }}
               <v-btn
                 icon
@@ -628,60 +708,7 @@ defineExpose({ cargar });
               </v-btn>
             </td>
             <td class="text-center">
-              <!-- 1. editar  2. eliminar  3. ver: editar/eliminar con las mismas reglas que Control de Gastos -->
               <div class="solpago__acciones">
-                <v-btn
-                  v-if="puedeEditarSolicitud && !anuladaSolicitud(s)"
-                  icon="mdi-pencil-outline"
-                  variant="text"
-                  size="small"
-                  :color="tieneSalidaBancosSolicitud(s) ? 'grey' : 'primary'"
-                  :title="tituloAccion(s, 'Editar')"
-                  aria-label="Editar solicitud de pago"
-                  @click="editarSolicitudCg(s)"
-                />
-                <v-btn
-                  v-if="puedeEliminarSolicitud && !anuladaSolicitud(s)"
-                  icon="mdi-trash-can-outline"
-                  variant="text"
-                  size="small"
-                  :color="tieneSalidaBancosSolicitud(s) ? 'grey' : 'error'"
-                  :title="tituloAccion(s, 'Eliminar')"
-                  aria-label="Eliminar solicitud de pago"
-                  :loading="eliminandoSolicitud === s.id"
-                  @click="eliminarSolicitudCg(s)"
-                />
-                <!-- la que viene del instructivo se ve con "Pago proveedor" (sin Ver solicitud) -->
-                <v-btn
-                  v-if="!pagosInstructivoDe(s).length"
-                  icon="mdi-eye-outline"
-                  variant="tonal"
-                  size="small"
-                  color="primary"
-                  title="Ver solicitud de pago"
-                  aria-label="Ver solicitud de pago"
-                  data-modo-ver="permitido"
-                  @click="verSolicitud(s)"
-                />
-                <!-- factura / proforma + solicitud + Control de Gastos + soporte bancario en un solo PDF, para Gerencia -->
-                <ImprimirGerenciaBtn
-                  v-if="!anuladaSolicitud(s)"
-                  :id-solicitud="s.id"
-                />
-                <v-btn
-                  v-if="pagosInstructivoDe(s).length"
-                  size="small"
-                  variant="tonal"
-                  color="primary"
-                  prepend-icon="mdi-eye-outline"
-                  class="solpago__pago6"
-                  title="Ver el pago al proveedor del instructivo"
-                  aria-label="Ver el pago al proveedor del instructivo"
-                  data-modo-ver="permitido"
-                  @click="verPagoInstructivo(s)"
-                >
-                  Pago proveedor
-                </v-btn>
                 <v-btn
                   v-if="s.codigo_estado === 'RECHAZADA'"
                   size="small"
@@ -689,25 +716,17 @@ defineExpose({ cargar });
                   rounded="lg"
                   color="error"
                   prepend-icon="mdi-comment-alert-outline"
-                  class="solpago__rechazar"
+                  class="solpago__motivo"
                   data-modo-ver="permitido"
                   @click="motivoDe(s)"
                 >
                   Ver motivo
                 </v-btn>
-                <v-btn
-                  v-else-if="puedeAprobar && !anuladaSolicitud(s)"
-                  size="small"
-                  variant="outlined"
-                  rounded="lg"
-                  color="error"
-                  class="solpago__rechazar"
-                  :disabled="!puedeRechazar(s.codigo_estado, true)"
-                  :title="tituloRechazar(s.codigo_estado)"
-                  @click="abrirRechazo(s.id, s.codigo_estado)"
-                >
-                  Rechazar
-                </v-btn>
+                <AccionesMenu
+                  :acciones="accionesMenu(s)"
+                  :cargando="eliminandoSolicitud === s.id"
+                  :guard-modo-ver="guardModoVer"
+                />
               </div>
             </td>
           </tr>
@@ -844,7 +863,9 @@ defineExpose({ cargar });
 }
 .solpago__table {
   width: 100%;
-  border-collapse: collapse;
+  /* con "collapse" las columnas fijas pierden sus bordes al desplazar */
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 0.85rem;
 }
 .solpago__table th {
@@ -860,6 +881,37 @@ defineExpose({ cargar });
   padding: 8px;
   border-top: 1px solid #edf1f8;
   vertical-align: middle;
+}
+/* al desplazar a la derecha quedan fijas Expediente, Proveedor y Monto (la fecha se va), igual que en Bancos */
+.solpago__table .solpago__fija {
+  position: sticky;
+  z-index: 1;
+}
+.solpago__table td.solpago__fija {
+  background: var(--sp-surface);
+}
+.solpago__table th.solpago__fija {
+  z-index: 2;
+}
+.solpago__table .solpago__fija--expediente {
+  left: 0;
+  width: 160px;
+  min-width: 160px;
+  max-width: 160px;
+}
+.solpago__table .solpago__fija--proveedor {
+  left: 160px;
+  width: 170px;
+  min-width: 170px;
+  max-width: 170px;
+}
+.solpago__table .solpago__fija--monto {
+  left: 330px;
+  width: 160px;
+  min-width: 160px;
+  max-width: 160px;
+  border-right: 1px solid var(--sp-border);
+  box-shadow: 6px 0 8px -6px rgba(30, 58, 138, 0.25);
 }
 .solpago__table tbody tr:hover td {
   background: #f8fbff;
@@ -892,6 +944,8 @@ defineExpose({ cargar });
   gap: 2px;
 }
 .solpago__provname {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-weight: 700;
   color: var(--sp-primary);
 }
@@ -1008,12 +1062,8 @@ defineExpose({ cargar });
   font-size: 0.92rem;
 }
 
-/* acciones: editar, eliminar y ver */
-.solpago__pago6 {
-  text-transform: none;
-  letter-spacing: 0;
-}
-.solpago__rechazar {
+/* acciones de la fila */
+.solpago__motivo {
   min-width: 0;
   font-weight: 600;
   letter-spacing: 0;
@@ -1023,7 +1073,7 @@ defineExpose({ cargar });
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 8px;
   white-space: nowrap;
 }
 </style>

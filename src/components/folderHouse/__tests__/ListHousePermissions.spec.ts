@@ -54,7 +54,7 @@ const savesFolder = async () => {
   return [...document.body.querySelectorAll("button")].some((button) => (button.textContent ?? "").includes("Guardar"));
 };
 const rowControls = () => ({
-  comentar: wrapper!.find(".mdi-chat-plus").exists(),
+  comentar: wrapper!.find(".mdi-comment-plus-outline").exists(),
   editar: wrapper!.find(".mdi-pencil").exists(),
 });
 

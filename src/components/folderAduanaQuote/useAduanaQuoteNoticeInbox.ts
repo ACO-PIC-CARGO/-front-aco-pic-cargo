@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { rowsOf } from "@/utils/request";
 import { sessionBranchId } from "@/utils/sesion";
+import { avisosEntrePestanas } from "@/utils/avisosPestanas";
 import {
   dismissAduanaQuoteNotice,
   listPendingAduanaQuoteNotices,
@@ -41,16 +42,25 @@ export function useAduanaQuoteNoticeInbox(socket: NoticeSource) {
     queue.value = queue.value.filter((queued) => String(queued.notification_id) !== id);
   }
 
+  // otra pestaña de ACO: no repetir lo que ya muestra; lo que se atiende allá se quita aquí
+  const pestanas = avisosEntrePestanas(
+    ADUANA_NOTICE_EVENT,
+    () => queue.value.map((queued) => String(queued.notification_id)),
+    (id) => closeForAll({ notification_id: id }),
+  );
+
   onMounted(async () => {
     socket.on(ADUANA_NOTICE_EVENT, enqueue);
     socket.on(ADUANA_NOTICE_CLOSED_EVENT, closeForAll);
     // A failed load leaves the notices stored; they show again the next time ACO opens.
-    rowsOf(await listPendingAduanaQuoteNotices()).forEach(enqueue);
+    const otras = await pestanas.enOtrasPestanas();
+    rowsOf(await listPendingAduanaQuoteNotices()).filter((notice) => !otras.has(String(notice.notification_id))).forEach(enqueue);
   });
 
   onBeforeUnmount(() => {
     socket.off(ADUANA_NOTICE_EVENT, enqueue);
     socket.off(ADUANA_NOTICE_CLOSED_EVENT, closeForAll);
+    pestanas.cerrar();
   });
 
   function take(settle: (noticeId: AduanaQuoteNotice["notification_id"]) => unknown): AduanaQuoteNotice | null {
@@ -59,6 +69,7 @@ export function useAduanaQuoteNoticeInbox(socket: NoticeSource) {
     handled.add(String(notice.notification_id));
     queue.value = queue.value.slice(1);
     shownAt = Date.now();
+    pestanas.atendido(notice.notification_id);
     void settle(notice.notification_id);
     return notice;
   }

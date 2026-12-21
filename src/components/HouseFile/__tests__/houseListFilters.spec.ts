@@ -35,3 +35,30 @@ test("leaves out the filters that are empty", () => {
   expect(houseListParams(emptyHouseFilter())).toStrictEqual({});
   expect(houseListParams({ ...emptyHouseFilter(), id_tipo_embarque: null } as unknown as FiltroExpedientesRaiz)).toStrictEqual({});
 });
+
+test("sends the master filters shared with the expedientes list (status 'Todos' is left out)", () => {
+  const filter = {
+    ...emptyHouseFilter(),
+    id_agente: 4,
+    id_operador: 7,
+    gestion: "SIN",
+    id_gestion_user: 5,
+    fecha_disp_desde: "2026-12-01",
+    fecha_disp_hasta: "2026-12-31",
+    salidaflag: true,
+    llegadaflag: false,
+    status_operativo: "0",
+  } as FiltroExpedientesRaiz;
+
+  expect(houseListParams(filter)).toStrictEqual({
+    id_agente: 4,
+    id_operador: 7,
+    gestion: "SIN",
+    id_gestion_user: 5,
+    fecha_disp_desde: "2026-12-01",
+    fecha_disp_hasta: "2026-12-31",
+    salidaflag: true,
+    llegadaflag: false,
+    status_op: "0",
+  });
+});

@@ -579,6 +579,7 @@ export interface FiltroCotizaciones {
   id_status?: number | string | null;
   id_modality?: number | string | null;
   id_shipment?: number | string | null;
+  id_shipment_subtype?: number | null;
   id_incoterm?: number | string | null;
   id_masterdetalletemperaturaventa?: number | string | null;
   estado?: string | boolean | null;

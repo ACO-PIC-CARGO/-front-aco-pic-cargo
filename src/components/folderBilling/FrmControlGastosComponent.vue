@@ -39,6 +39,7 @@ const master = computed(() => controlGastosStore.listControlGastos[0]);
 const escapar = (v: unknown) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const valor = (v: unknown, sufijo = "") => (v === null || v === undefined || v === "" ? "—" : `${escapar(v)}${sufijo}`);
+const SIN_CONTENEDORES = "Sin contenedores registrados";
 const gruposCabecera = computed(() => {
   const m = master.value;
   if (!m) return [];
@@ -69,9 +70,14 @@ const gruposCabecera = computed(() => {
       titulo: "Datos de la carga",
       icono: "mdi-package-variant-closed",
       datos: [
-        { label: "Bultos", valor: valor(m.master_bultos) },
-        { label: "Peso", valor: valor(m.master_peso, " Kg") },
-        { label: "Volumen", valor: valor(m.master_volumen, " m<sup>3</sup>") },
+        // FCL: los contenedores en lugar de bultos / peso / volumen
+        ...(m.master_fcl
+          ? [{ label: "Contenedores", valor: valor(m.master_contenedores || SIN_CONTENEDORES) }]
+          : [
+              { label: "Bultos", valor: valor(m.master_bultos) },
+              { label: "Peso", valor: valor(m.master_peso, " Kg") },
+              { label: "Volumen", valor: valor(m.master_volumen, " m<sup>3</sup>") },
+            ]),
         { label: "F. ETD", valor: valor(m.master_fechaetd) },
         { label: "F. ETA", valor: valor(m.master_fechaeta) },
         { label: "F. Disp.", valor: valor(m.master_fechadisponibilidad) },
@@ -440,35 +446,41 @@ onMounted(async () => {
                   <h3>Datos de la carga</h3>
 
                   <div>
-                    <p>
-                      Bultos:
-                      {{
-                        (controlGastosStore.listControlGastos[0] &&
-                          controlGastosStore.listControlGastos[0]
-                            .master_bultos) ||
-                          ""
-                      }}
+                    <!-- FCL: los contenedores en lugar de bultos / peso / volumen -->
+                    <p v-if="master?.master_fcl">
+                      Contenedores: {{ master.master_contenedores || SIN_CONTENEDORES }}
                     </p>
-                    <p>
-                      Peso:
-                      {{
-                        (controlGastosStore.listControlGastos[0] &&
-                          controlGastosStore.listControlGastos[0]
-                            .master_peso) ||
-                          ""
-                      }}
-                      Kg
-                    </p>
-                    <p>
-                      Volumen:
-                      {{
-                        (controlGastosStore.listControlGastos[0] &&
-                          controlGastosStore.listControlGastos[0]
-                            .master_volumen) ||
-                          ""
-                      }}
-                      m<sup>3</sup>
-                    </p>
+                    <template v-else>
+                      <p>
+                        Bultos:
+                        {{
+                          (controlGastosStore.listControlGastos[0] &&
+                            controlGastosStore.listControlGastos[0]
+                              .master_bultos) ||
+                            ""
+                        }}
+                      </p>
+                      <p>
+                        Peso:
+                        {{
+                          (controlGastosStore.listControlGastos[0] &&
+                            controlGastosStore.listControlGastos[0]
+                              .master_peso) ||
+                            ""
+                        }}
+                        Kg
+                      </p>
+                      <p>
+                        Volumen:
+                        {{
+                          (controlGastosStore.listControlGastos[0] &&
+                            controlGastosStore.listControlGastos[0]
+                              .master_volumen) ||
+                            ""
+                        }}
+                        m<sup>3</sup>
+                      </p>
+                    </template>
                     <p>
                       F. ETD:
                       {{
@@ -768,6 +780,7 @@ onMounted(async () => {
         <SolicitudesPago
           ref="solicitudesPago"
           :id-master="idMasterSolicitudes"
+          :guard-modo-ver="guardModoVer"
         />
       </v-col>
     </v-row>
