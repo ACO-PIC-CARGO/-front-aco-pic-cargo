@@ -14,7 +14,7 @@ import {
   optionTotals,
   reloadGoodsTaxes,
   sectionsOf,
-  toggleConcept,
+  toggleSection,
   withoutOption,
   type LineContext,
 } from "@/components/folderAduanaQuote/aduanaQuoteLines";
@@ -392,8 +392,8 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     options.value = [firstOption(candidates.value, goodsTaxes.value, today())];
   }
 
-  function setConceptIncluded(candidate: ConceptCandidate, included: boolean) {
-    options.value = toggleConcept(options.value, candidate, included);
+  function setSectionIncluded(section: string, included: boolean) {
+    options.value = toggleSection(options.value, candidates.value, section, included);
   }
 
   function addOption(from: QuoteOption) {
@@ -523,7 +523,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     loadPorts,
     syncRoute,
     startCosts,
-    setConceptIncluded,
+    setSectionIncluded,
     addOption,
     removeOption,
     ensureNotes,

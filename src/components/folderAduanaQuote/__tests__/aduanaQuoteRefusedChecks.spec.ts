@@ -7,7 +7,7 @@ import * as components from "vuetify/components";
 import * as directives from "vuetify/directives";
 import AduanaQuoteComparisonStep from "@/components/folderAduanaQuote/AduanaQuoteComparisonStep.vue";
 import AduanaQuoteConcepts from "@/components/folderAduanaQuote/AduanaQuoteConcepts.vue";
-import { conceptChecked, lineFromConcept, newOption } from "@/components/folderAduanaQuote/aduanaQuoteLines";
+import { lineFromConcept, newOption, sectionChecked } from "@/components/folderAduanaQuote/aduanaQuoteLines";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import type { ConceptCandidate } from "@/types/aduanaQuote";
 
@@ -41,7 +41,7 @@ beforeEach(() => {
 
 afterEach(() => wrapper?.unmount());
 
-test("an edited concept kept after the warning stays checked, so one click is enough to try again", async () => {
+test("a section with an edited concept kept after the warning stays checked, so one click is enough to try again", async () => {
   vi.mocked(Swal.fire).mockResolvedValue({ isConfirmed: false } as never);
   show(AduanaQuoteConcepts);
 
@@ -50,17 +50,17 @@ test("an edited concept kept after the warning stays checked, so one click is en
 
   await clickFirstBox();
   expect(Swal.fire).toHaveBeenCalledTimes(2);
-  expect(conceptChecked(useAduanaQuoteStore().options, CANDIDATE.id)).toBe(true);
+  expect(sectionChecked(useAduanaQuoteStore().options, CANDIDATE.section)).toBe(true);
 });
 
-test("a concept as the subtype gives it is unchecked without a warning", async () => {
+test("a section as the subtype gives it is unchecked without a warning", async () => {
   useAduanaQuoteStore().options = [{ ...newOption(1, "2026-11-29"), lines: [lineFromConcept(CANDIDATE)] }];
   show(AduanaQuoteConcepts);
 
   await clickFirstBox();
 
   expect(Swal.fire).not.toHaveBeenCalled();
-  expect(conceptChecked(useAduanaQuoteStore().options, CANDIDATE.id)).toBe(false);
+  expect(sectionChecked(useAduanaQuoteStore().options, CANDIDATE.section)).toBe(false);
 });
 
 test("the only used option stays checked after the warning", async () => {

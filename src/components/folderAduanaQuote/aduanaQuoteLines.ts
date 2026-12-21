@@ -133,11 +133,20 @@ export const conceptEdited = (options: QuoteOption[], candidate: ConceptCandidat
     ),
   );
 
-/** Unchecking removes the concept from every option; checking adds it only where it is missing, keeping edits. */
-export const toggleConcept = (options: QuoteOption[], candidate: ConceptCandidate, included: boolean): QuoteOption[] =>
+export const sectionChecked = (options: QuoteOption[], section: string) =>
+  options.some((option) => option.lines.some((line) => line.section_name === section));
+
+/** Whether removing the section loses work: one of its concepts edited, or a cost typed by hand in it. */
+export const sectionEdited = (options: QuoteOption[], candidates: ConceptCandidate[], section: string) =>
+  options.some((option) => option.lines.some((line) => line.section_name === section && line.concept_id === null)) ||
+  candidates.some((candidate) => candidate.section === section && conceptEdited(options, candidate));
+
+/** Unchecking removes every line of the section; checking adds the concepts each option is missing, keeping edits. */
+export const toggleSection = (options: QuoteOption[], candidates: ConceptCandidate[], section: string, included: boolean): QuoteOption[] =>
   options.map((option) => {
-    if (!included) return { ...option, lines: option.lines.filter((line) => !sameId(line.concept_id, candidate.id)) };
-    return conceptChecked([option], candidate.id) ? option : { ...option, lines: [...option.lines, lineFromConcept(candidate)] };
+    if (!included) return { ...option, lines: option.lines.filter((line) => line.section_name !== section) };
+    const missing = candidates.filter((candidate) => candidate.section === section && !conceptChecked([option], candidate.id));
+    return { ...option, lines: [...option.lines, ...missing.map(lineFromConcept)] };
   });
 
 /** Another subtype replaces every line, typed by hand ones too: they belong to the old subtype's sections. */

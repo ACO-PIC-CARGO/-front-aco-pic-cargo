@@ -169,17 +169,17 @@ describe("aduanaQuote store", () => {
       expect(config.params).toEqual({ subtype_id: 7 });
     });
 
-    test("unchecking a concept removes it from every option, and checking adds it back", async () => {
+    test("unchecking a section removes its concepts from every option, and checking adds them back", async () => {
       const store = onRoute();
       httpMock.mockResolvedValueOnce(answered([candidate(), STORAGE]));
       await store.syncRoute(vi.fn());
       store.startCosts();
       store.addOption(store.currentOption!);
 
-      store.setConceptIncluded(STORAGE, false);
+      store.setSectionIncluded(STORAGE.section, false);
       expect(store.options.map((option) => option.lines.map((line) => line.concept))).toEqual([["A"], ["A"]]);
 
-      store.setConceptIncluded(STORAGE, true);
+      store.setSectionIncluded(STORAGE.section, true);
       expect(store.options.map((option) => option.lines.map((line) => line.concept))).toEqual([["A", "B"], ["A", "B"]]);
     });
   });
