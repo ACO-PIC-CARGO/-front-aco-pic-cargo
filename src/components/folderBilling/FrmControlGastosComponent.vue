@@ -11,6 +11,9 @@ import { sessionBranchId } from "@/utils/sesion";
 import { downloadPdf } from "@/utils/pdfDownload";
 import { usePermissions } from "@/composables/usePermissions";
 import { useModoVer } from "@/composables/useModoVer";
+import { expenseControlParts } from "@/utils/expenseControlParts";
+import type { EgresoProveedor, HouseIngreso } from "@/types/billingEntries";
+import AduanaTaxesControlGastos from "./AduanaTaxesControlGastos.vue";
 import "@/styles/control-gastos-responsive.css";
 
 const { smAndDown } = useDisplay();
@@ -31,8 +34,16 @@ const controlGastosStore = useControlGastosStore();
 const bancosStore = useBancosStore();
 const enterprisesStore = useEnterprisesStore();
 const solicitudesPago = useTemplateRef<{ cargar: () => Promise<void> }>("solicitudesPago");
-const egresos = useTemplateRef<{ cargarSolicitudesExistentes: () => Promise<void> }>("egresos");
 const idMasterSolicitudes = computed(() => controlGastosStore.listControlGastos[0]?.master_id ?? null);
+
+const houses = computed(() => controlGastosStore.master_houses as unknown as HouseIngreso[]);
+const parts = computed(() => expenseControlParts(houses.value, controlGastosStore.master_egresos as unknown as EgresoProveedor[]));
+const unifiedElsewhere = computed(() =>
+  [...new Map(houses.value.map((house) => [house.id_house, house])).values()].filter((house) => house.unified_with && !house.unified_with.here),
+);
+function openExpediente(idMaster: number) {
+  window.open(router.resolve({ name: "verControlGasto", params: { id: idMaster, id_branch: route.params.id_branch } }).href, "_blank");
+}
 
 // cabecera
 const master = computed(() => controlGastosStore.listControlGastos[0]);
@@ -698,39 +709,106 @@ onMounted(async () => {
         </v-col>
       </template>
       <v-col
+        v-for="house in unifiedElsewhere"
+        :key="house.id_house"
         cols="12"
-        v-bind="guardModoVer"
       >
-        <Ingresos
-          @recargar-datos="recargarDatos()"
-          :pr-flag="prFlag"
-          :op-flag="opFlag"
-          :ingreso_pr="ingreso_pr"
-          :ingreso_op="ingreso_op"
-          @recalcular-profit="calcularProfit()"
-          :editable="true"
-          :master_houses="controlGastosStore.master_houses"
-        />
+        <v-alert
+          type="info"
+          variant="tonal"
+          density="compact"
+        >
+          <template v-if="house.unified_with!.id_master">
+            {{ house.quote }} está unificada con {{ house.unified_with!.quote }}. Sus montos están en el expediente {{ house.unified_with!.code_master }}.
+          </template>
+          <template v-else>
+            {{ house.quote }} está unificada con {{ house.unified_with!.quote }}, que aún no se envía a Operaciones.
+          </template>
+          <template
+            v-if="house.unified_with!.id_master"
+            #append
+          >
+            <v-btn
+              size="small"
+              variant="tonal"
+              prepend-icon="mdi-eye"
+              @click="openExpediente(house.unified_with!.id_master)"
+            >
+              Ver expediente
+            </v-btn>
+          </template>
+        </v-alert>
       </v-col>
-      <!-- EGRESOS -->
-      <v-col
-        cols="12"
-        v-bind="guardModoVer"
+      <template
+        v-for="part in parts"
+        :key="part.origin ?? ''"
       >
-        <Egresos
-          ref="egresos"
-          :status-btn="statusBtn"
-          :pr-flag="prFlag"
-          :op-flag="opFlag"
-          :egreso_pr="egreso_pr"
-          :egreso_op="egreso_op"
-          @recalcular-profit="calcularProfit()"
-          @status-btn="statusBtn = $event"
-          @recargar-datos="recargarDatos()"
-          :editable="true"
-          :master_egresos="controlGastosStore.master_egresos"
-        />
-      </v-col>
+        <v-col
+          v-if="part.origin"
+          cols="12"
+        >
+          <section
+            class="cg-parte"
+            :class="`cg-parte--${part.origin.toLowerCase()}`"
+          >
+            <h2>{{ part.title }}</h2>
+            <div class="cg-parte__totales">
+              <span
+                v-for="stage in (['pr', 'op'] as const)"
+                :key="stage"
+                class="cg-total"
+                :class="`cg-total--${stage}`"
+              >
+                {{ stage === "pr" ? "Pricing" : "Operaciones" }}
+                · Ingresos: <b>{{ part.income[stage].toFixed(2) }}</b>
+                · Costos: <b>{{ part.cost[stage].toFixed(2) }}</b>
+                · Profit: <b>{{ (part.income[stage] - part.cost[stage]).toFixed(2) }} USD</b>
+              </span>
+            </div>
+          </section>
+        </v-col>
+        <v-col
+          cols="12"
+          v-bind="guardModoVer"
+        >
+          <Ingresos
+            :origin="part.origin"
+            :pr-flag="prFlag"
+            :op-flag="opFlag"
+            :ingreso_pr="part.income.pr"
+            :ingreso_op="part.income.op"
+            :editable="true"
+            :master_houses="controlGastosStore.master_houses"
+            @recargar-datos="recargarDatos()"
+            @recalcular-profit="calcularProfit()"
+          />
+        </v-col>
+        <!-- EGRESOS -->
+        <v-col
+          cols="12"
+          v-bind="guardModoVer"
+        >
+          <Egresos
+            :origin="part.origin"
+            :status-btn="statusBtn"
+            :pr-flag="prFlag"
+            :op-flag="opFlag"
+            :egreso_pr="part.cost.pr"
+            :egreso_op="part.cost.op"
+            :editable="true"
+            :master_egresos="controlGastosStore.master_egresos"
+            @recalcular-profit="calcularProfit()"
+            @status-btn="statusBtn = $event"
+            @recargar-datos="recargarDatos()"
+          />
+        </v-col>
+        <v-col
+          v-if="part.taxes.length"
+          cols="12"
+        >
+          <AduanaTaxesControlGastos :taxes="part.taxes" />
+        </v-col>
+      </template>
       <!-- SOLICITUDES DE COBRO (debajo de Costos, encima de Pagos) -->
       <v-col
         cols="12"

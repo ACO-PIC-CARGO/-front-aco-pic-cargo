@@ -73,6 +73,16 @@ import {
   mensajeClaveSolicitud,
   tieneAprobacionesSolicitud,
 } from "@/composables/useAccionesSolicitudPago";
+import ExpenseSummaryRow from "./ExpenseSummaryRow.vue";
+import type { ExpenseOrigin } from "@/types/billingEntries";
+import {
+  PART_NAMES,
+  costMoney,
+  costsOf,
+  isShared,
+  providersOf,
+  sectionsOf,
+} from "@/utils/expenseControlParts";
 
 const componentProps = withDefaults(
   defineProps<{
@@ -86,6 +96,8 @@ const componentProps = withDefaults(
     editable?: boolean;
     // eslint-disable-next-line vue/prop-name-casing
     master_egresos?: ControlGastoHouse[];
+    /** Shows only this side of a Control de Gastos split in Pricing and Aduanas. */
+    origin?: ExpenseOrigin;
   }>(),
   {
     statusBtn: 0,
@@ -95,6 +107,7 @@ const componentProps = withDefaults(
     egreso_op: 0,
     editable: true,
     master_egresos: undefined,
+    origin: undefined,
   }
 );
 const emit = defineEmits<{
@@ -338,6 +351,15 @@ let paymentsProvider: EgresoProveedor | undefined;
 const masterEgresos = computed(
   () => componentProps.master_egresos as unknown as EgresoProveedor[]
 );
+const shownProviders = computed(() =>
+  providersOf(masterEgresos.value ?? [], componentProps.origin)
+);
+const costSummaryRestColumns = (provider: EgresoProveedor) =>
+  (mostrarColumnaMonedaDiferenteDolar(provider)
+    ? mostrarImpuesto.value
+      ? 4
+      : 3
+    : 0) + (componentProps.editable ? 4 : 3);
 const ingreso_pr = undefined as unknown as number;
 const ingreso_op = undefined as unknown as number;
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -366,8 +388,23 @@ const listHouses = computed(() => {
       consigner: "COSTO ASOCIADO AL MASTER",
       id_orders: null,
     },
-    ...unicos.values(),
+    // both halves of a unified pair have the same client: the quote tells their houses apart
+    ...[...unicos.values()].map((house) =>
+      componentProps.origin
+        ? { ...house, consigner: `${house.consigner} · ${house.quote}` }
+        : house
+    ),
   ];
+});
+const aduanaOrders = computed(() => {
+  const orders = new Set(
+    controlGastosStore.master_houses
+      .filter((house) => house.origin === "ADUANA" && house.id_orders)
+      .map((house) => Number(house.id_orders))
+  );
+  return componentProps.origin === "ADUANA" && orders.size === 1
+    ? [...orders][0]!
+    : null;
 });
 const nombreCodigoPago = computed(() => {
   const shipment =
@@ -532,7 +569,7 @@ function nuevoEngreso(item: Partial<EgresoProveedor> = {}) {
   isBotonGuardarEgresoDisabled.value = false;
 
   egresos.value.id = null;
-  egresos.value.id_orders = null;
+  egresos.value.id_orders = aduanaOrders.value;
   egresos.value.concepto = "";
   egresos.value.statusCalcula = false;
   egresos.value.opcion = null;
@@ -2883,7 +2920,7 @@ watch(
     </div>
     <v-expansion-panels variant="accordion">
       <v-expansion-panel
-        v-for="(egresoProveedor, index) in masterEgresos || []"
+        v-for="(egresoProveedor, index) in shownProviders"
         :key="index"
         :value="egresoProveedor.isExpanded"
       >
@@ -2949,19 +2986,32 @@ watch(
                   >
                     <v-icon>mdi-percent-box-outline</v-icon>
                   </v-btn>
+                  <p
+                    v-if="isShared(egresoProveedor.detalle, origin)"
+                    class="cg-compartido"
+                  >
+                    También tiene costos en
+                    {{ PART_NAMES[origin === "ADUANA" ? "PRICING" : "ADUANA"] }}.
+                    La deuda, las facturas, la copia de montos y la solicitud de
+                    pago son una sola para los dos.
+                  </p>
                 </td>
                 <td data-label="Total Pricing" class="cg-pr">
-                  {{ egresoProveedor.total_total_pr }}
+                  {{ costMoney(egresoProveedor, origin).pr }}
                 </td>
                 <td data-label="Total Operaciones" class="cg-op">
-                  {{ egresoProveedor.total_total_op }}
+                  {{ costMoney(egresoProveedor, origin).op }}
                 </td>
                 <td data-label="Deuda Actual" class="cg-deuda">
                   {{ egresoProveedor.monto_pagar_op }}
                 </td>
                 <td data-label="Acciones" class="cg-full" v-if="editable">
+                  <p v-if="!egresoProveedor.id_proveedor" class="cg-compartido">
+                    Edita cada concepto y elige su proveedor para poder
+                    solicitar el pago.
+                  </p>
                   <!-- uno debajo del otro -->
-                  <div class="egreso-botones">
+                  <div v-else class="egreso-botones">
                     <v-btn
                       v-if="can('listControlGastos', 'NUEVO')"
                       color="info"
@@ -3017,7 +3067,7 @@ watch(
                 <td data-label="Factura o Proforma" v-if="editable">
                   <!-- Paso 1: cargar factura o proforma (solo mientras no tenga ninguna);
                        con facturas se desactiva y se activa el ojo -->
-                  <div class="egreso-acciones">
+                  <div v-if="egresoProveedor.id_proveedor" class="egreso-acciones">
                     <span
                       class="d-inline-block"
                       :title="
@@ -3077,6 +3127,7 @@ watch(
                   @click.stop
                 >
                   <div
+                    v-if="egresoProveedor.id_proveedor"
                     class="solreq-fila"
                     :class="{
                       'solreq-fila--pago':
@@ -3478,7 +3529,7 @@ watch(
             <tbody>
               <template
                 v-for="(grupo, idx) in groupDetallePorCliente(
-                  egresoProveedor.detalle
+                  costsOf(egresoProveedor, origin)
                 )"
                 :key="`header-${
                   grupo.id_house || grupo.code_house || grupo.consigner || idx
@@ -3517,145 +3568,166 @@ watch(
                   </td>
                 </tr>
                 <template v-if="isClienteAbierto(egresoProveedor, grupo)">
-                  <tr
-                    v-for="item in grupo.items"
-                    :key="`item-${
-                      grupo.id_house ||
-                      grupo.code_house ||
-                      grupo.consigner ||
-                      item.id
-                    }`"
+                  <template
+                    v-for="section in sectionsOf(grupo.items)"
+                    :key="section.name ?? ''"
                   >
-                    <td data-label="Proveedor" class="cg-full">
-                      {{ item.nombre_proveedor }}
-                    </td>
-                    <td data-label="Descripción" class="cg-full cg-titulo">
-                      {{ item.concepto }}
-                    </td>
-                    <td data-label="Monto Pr" style="background: #d6f4ff">
-                      {{ parseFloat(String(item.monto_pr)).toFixed(2) }}
-                    </td>
-                    <td
-                      :data-label="`${enterprisesStore.impuesto.nombre_impuesto} Pr`"
-                      style="background: #d6f4ff"
-                      v-if="mostrarImpuesto"
+                    <tr v-if="section.name" class="cg-fila-seccion">
+                      <td :colspan="mostrarImpuesto ? 16 : 13">
+                        {{ section.name }}
+                      </td>
+                    </tr>
+                    <tr
+                      v-for="item in section.rows"
+                      :key="item.id"
                     >
-                      {{ parseFloat(String(item.igv_pr)).toFixed(2) }}
-                    </td>
-                    <td data-label="Total Pr" style="background: #d6f4ff">
-                      {{ parseFloat(String(item.total_pr)).toFixed(2) }}
-                    </td>
-                    <td data-label="Monto Op" style="background: #ffd6d6">
-                      {{ parseFloat(String(item.monto_op)).toFixed(2) }}
-                    </td>
-                    <td
-                      :data-label="`${enterprisesStore.impuesto.nombre_impuesto} Op`"
-                      style="background: #ffd6d6"
-                      v-if="mostrarImpuesto"
-                    >
-                      {{ parseFloat(String(item.igv_op)).toFixed(2) }}
-                    </td>
-                    <!-- <td style="background: #ffd6d6">
-                      {{ parseFloat(item.igv_op).toFixed(2) }}
-                    </td> -->
-                    <td data-label="Total Op" style="background: #ffd6d6">
-                      {{ parseFloat(String(item.total_op)).toFixed(2) }}
-                    </td>
-                    <td
-                      data-label="Monto Op Cuenta Banco"
-                      style="background: #d8ffde"
-                      v-if="mostrarColumnaMonedaDiferenteDolar(egresoProveedor)"
-                    >
-                      {{
-                        parseFloat(String(item.montoopcuentabanco)).toFixed(2)
-                      }}
-                      {{ item.acronym }}
-                    </td>
-                    <td
-                      :data-label="`${enterprisesStore.impuesto.nombre_impuesto} Op Cuenta Banco`"
-                      style="background: #d8ffde"
-                      v-if="
-                        mostrarImpuesto &&
-                        mostrarColumnaMonedaDiferenteDolar(egresoProveedor)
-                      "
-                    >
-                      {{ parseFloat(String(item.igvopcuentabanco)).toFixed(2) }}
-                      {{ item.acronym }}
-                    </td>
-                    <td
-                      data-label="Total Op Cuenta Banco"
-                      style="background: #d8ffde"
-                      v-if="mostrarColumnaMonedaDiferenteDolar(egresoProveedor)"
-                    >
-                      {{
-                        parseFloat(String(item.totalopcuentabanco)).toFixed(2)
-                      }}
-                      {{ item.acronym }}
-                    </td>
-                    <td
-                      data-label="Tipo Cambio Cuenta Banco"
-                      style="background: #d8ffde"
-                      v-if="mostrarColumnaMonedaDiferenteDolar(egresoProveedor)"
-                    >
-                      {{ item.tipocambio == 1 ? "No Aplica" : item.tipocambio }}
-                    </td>
-                    <td data-label="Enviado a Admin." class="text-center">
-                      <v-chip
-                        v-if="item.statusadmin == 1 && item.pagado == 1"
-                        size="small"
-                        class="mx-auto"
-                        color="green"
-                        variant="outlined"
+                      <td data-label="Proveedor" class="cg-full">
+                        {{ item.nombre_proveedor }}
+                      </td>
+                      <td data-label="Descripción" class="cg-full cg-titulo">
+                        {{ item.concepto }}
+                      </td>
+                      <td data-label="Monto Pr" style="background: #d6f4ff">
+                        {{ parseFloat(String(item.monto_pr)).toFixed(2) }}
+                      </td>
+                      <td
+                        :data-label="`${enterprisesStore.impuesto.nombre_impuesto} Pr`"
+                        style="background: #d6f4ff"
+                        v-if="mostrarImpuesto"
                       >
-                        SI
-                      </v-chip>
-                      <v-chip
-                        v-if="item.statusadmin == 1 && item.pagado == 0"
-                        size="small"
-                        class="mx-auto"
-                        color="orange"
-                        variant="outlined"
+                        {{ parseFloat(String(item.igv_pr)).toFixed(2) }}
+                      </td>
+                      <td data-label="Total Pr" style="background: #d6f4ff">
+                        {{ parseFloat(String(item.total_pr)).toFixed(2) }}
+                      </td>
+                      <td data-label="Monto Op" style="background: #ffd6d6">
+                        {{ parseFloat(String(item.monto_op)).toFixed(2) }}
+                      </td>
+                      <td
+                        :data-label="`${enterprisesStore.impuesto.nombre_impuesto} Op`"
+                        style="background: #ffd6d6"
+                        v-if="mostrarImpuesto"
                       >
-                        SI
-                      </v-chip>
-                    </td>
-                    <td data-label="Fecha Pago" class="text-center">
-                      {{ item.fecha_pago_letra }}
-                    </td>
-                    <td data-label="Status">
-                      <v-chip
-                        v-if="item.pagado == 1"
-                        size="small"
-                        class="ma-2 text-white"
-                        color="green"
-                        variant="flat"
+                        {{ parseFloat(String(item.igv_op)).toFixed(2) }}
+                      </td>
+                      <!-- <td style="background: #ffd6d6">
+                        {{ parseFloat(item.igv_op).toFixed(2) }}
+                      </td> -->
+                      <td data-label="Total Op" style="background: #ffd6d6">
+                        {{ parseFloat(String(item.total_op)).toFixed(2) }}
+                      </td>
+                      <td
+                        data-label="Monto Op Cuenta Banco"
+                        style="background: #d8ffde"
+                        v-if="mostrarColumnaMonedaDiferenteDolar(egresoProveedor)"
                       >
-                        Pagado
-                      </v-chip>
-                    </td>
-                    <td data-label="Acciones" class="cg-full" v-if="editable">
-                      <v-btn
-                        v-if="can('listControlGastos', 'MODIFICAR')"
-                        variant="text"
-                        icon
-                        color="orange"
-                        size="small"
-                        @click="_editEgreso(item)"
+                        {{
+                          parseFloat(String(item.montoopcuentabanco)).toFixed(2)
+                        }}
+                        {{ item.acronym }}
+                      </td>
+                      <td
+                        :data-label="`${enterprisesStore.impuesto.nombre_impuesto} Op Cuenta Banco`"
+                        style="background: #d8ffde"
+                        v-if="
+                          mostrarImpuesto &&
+                          mostrarColumnaMonedaDiferenteDolar(egresoProveedor)
+                        "
                       >
-                        <v-icon> mdi-pencil </v-icon>
-                      </v-btn>
-                      <v-btn
-                        variant="text"
-                        icon
-                        color="red"
-                        size="small"
-                        v-if="!item.statusadmin && item.pagado == 0"
-                        @click="_delEngreso(item, egresoProveedor)"
+                        {{ parseFloat(String(item.igvopcuentabanco)).toFixed(2) }}
+                        {{ item.acronym }}
+                      </td>
+                      <td
+                        data-label="Total Op Cuenta Banco"
+                        style="background: #d8ffde"
+                        v-if="mostrarColumnaMonedaDiferenteDolar(egresoProveedor)"
                       >
-                        <v-icon> mdi-delete </v-icon>
-                      </v-btn>
-                    </td>
-                  </tr>
+                        {{
+                          parseFloat(String(item.totalopcuentabanco)).toFixed(2)
+                        }}
+                        {{ item.acronym }}
+                      </td>
+                      <td
+                        data-label="Tipo Cambio Cuenta Banco"
+                        style="background: #d8ffde"
+                        v-if="mostrarColumnaMonedaDiferenteDolar(egresoProveedor)"
+                      >
+                        {{ item.tipocambio == 1 ? "No Aplica" : item.tipocambio }}
+                      </td>
+                      <td data-label="Enviado a Admin." class="text-center">
+                        <v-chip
+                          v-if="item.statusadmin == 1 && item.pagado == 1"
+                          size="small"
+                          class="mx-auto"
+                          color="green"
+                          variant="outlined"
+                        >
+                          SI
+                        </v-chip>
+                        <v-chip
+                          v-if="item.statusadmin == 1 && item.pagado == 0"
+                          size="small"
+                          class="mx-auto"
+                          color="orange"
+                          variant="outlined"
+                        >
+                          SI
+                        </v-chip>
+                      </td>
+                      <td data-label="Fecha Pago" class="text-center">
+                        {{ item.fecha_pago_letra }}
+                      </td>
+                      <td data-label="Status">
+                        <v-chip
+                          v-if="item.pagado == 1"
+                          size="small"
+                          class="ma-2 text-white"
+                          color="green"
+                          variant="flat"
+                        >
+                          Pagado
+                        </v-chip>
+                      </td>
+                      <td data-label="Acciones" class="cg-full" v-if="editable">
+                        <v-btn
+                          v-if="can('listControlGastos', 'MODIFICAR')"
+                          variant="text"
+                          icon
+                          color="orange"
+                          size="small"
+                          @click="_editEgreso(item)"
+                        >
+                          <v-icon> mdi-pencil </v-icon>
+                        </v-btn>
+                        <v-btn
+                          variant="text"
+                          icon
+                          color="red"
+                          size="small"
+                          v-if="!item.statusadmin && item.pagado == 0"
+                          @click="_delEngreso(item, egresoProveedor)"
+                        >
+                          <v-icon> mdi-delete </v-icon>
+                        </v-btn>
+                      </td>
+                    </tr>
+                    <ExpenseSummaryRow
+                      v-if="section.name"
+                      :label="`Subtotal ${section.name}`"
+                      :rows="section.rows"
+                      :tax-name="mostrarImpuesto ? enterprisesStore.impuesto.nombre_impuesto : undefined"
+                      :label-columns="2"
+                      :rest-columns="costSummaryRestColumns(egresoProveedor)"
+                    />
+                  </template>
+                  <ExpenseSummaryRow
+                    v-if="sectionsOf(grupo.items).some((section) => section.name)"
+                    label="Total"
+                    :rows="grupo.items"
+                    :tax-name="mostrarImpuesto ? enterprisesStore.impuesto.nombre_impuesto : undefined"
+                    :label-columns="2"
+                    :rest-columns="costSummaryRestColumns(egresoProveedor)"
+                  />
                 </template>
               </template>
             </tbody>

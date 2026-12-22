@@ -4,7 +4,28 @@ import type { ArchivosInstructivoSolicitud } from "@/composables/usePagoProveedo
 
 export type Monto = number | string;
 
-export interface EgresoDetalle {
+/** Side of Control de Gastos a row belongs to: the Pricing quote or the Aduanas quote. */
+export type ExpenseOrigin = "PRICING" | "ADUANA";
+
+export interface SectionedRow {
+  origin?: ExpenseOrigin;
+  section_name?: string | null;
+}
+
+export interface GoodsTax {
+  name: string;
+  amount: number;
+}
+
+/** The other half of a unified pair; without expediente when it was not sent to Operaciones yet. */
+export interface UnifiedWith {
+  quote: string;
+  here: boolean;
+  id_master: number | null;
+  code_master: string | null;
+}
+
+export interface EgresoDetalle extends SectionedRow {
   id?: number;
   id_proveedor?: number;
   id_master?: number;
@@ -171,7 +192,7 @@ export interface DatosInstructivoManual {
   [campo: string]: unknown;
 }
 
-export interface IngresoDetalle {
+export interface IngresoDetalle extends SectionedRow {
   id?: number;
   id_house?: number;
   id_orders?: number;
@@ -233,6 +254,10 @@ export interface HouseIngreso {
   totalpagadodolar?: Monto;
   isExpanded?: boolean;
   verFactura?: boolean;
+  origin?: ExpenseOrigin;
+  aduana_quote?: string | null;
+  unified_with?: UnifiedWith | null;
+  goods_taxes?: GoodsTax[];
   [campo: string]: unknown;
 }
 
