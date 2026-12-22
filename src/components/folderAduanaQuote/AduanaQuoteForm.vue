@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, shallowRef, useTemplateRef, watch, watchEffect } from "vue";
+import { computed, nextTick, onMounted, shallowRef, useTemplateRef, watch, watchEffect } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import moment from "moment";
 import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
@@ -21,6 +21,7 @@ import AduanaQuoteDataStep from "./AduanaQuoteDataStep.vue";
 import AduanaPricingPreviewFlow from "./AduanaPricingPreviewFlow.vue";
 import AduanaQuoteInstructivoStep from "./AduanaQuoteInstructivoStep.vue";
 import AduanaQuoteNotesStep from "./AduanaQuoteNotesStep.vue";
+import AduanaQuoteUnifyDialog from "./AduanaQuoteUnifyDialog.vue";
 import { bornFromPricing } from "./aduanaQuoteBornFromPricing";
 import { requestPricingAfterSave, showRequestOutcome, type SaveChoice } from "./aduanaQuoteFlow";
 import { dollars } from "./aduanaQuoteFormat";
@@ -55,13 +56,17 @@ const dataStep = useTemplateRef("dataStep");
 const actionDialog = useTemplateRef("actionDialog");
 const saveChoiceDialog = useTemplateRef("saveChoiceDialog");
 const pairPreview = useTemplateRef("pairPreview");
+const notesStep = useTemplateRef("notesStep");
 const saving = shallowRef(false);
 const notesOpened = shallowRef(false);
 const quotePair = shallowRef<QuotePair | null>(null);
+const unifying = shallowRef(false);
+const unifyDialogsClosed = shallowRef(0);
 const createdFromPricing = computed(() => bornFromPricing(store.saved, canOpen("lstQuote")));
 const hasOptions = computed(() => store.options.length > 0);
 const isShown = computed(() => !props.quoteId || store.saved !== null);
 const instructivoShown = computed(() => store.readonly && Boolean(store.saved?.is_complete));
+const canUnify = computed(() => canEdit && Boolean(store.saved) && !store.saved?.approved_at && !quotePair.value);
 const notesReachable = computed(() => store.readonly || notesOpened.value || Boolean(store.saved?.options.length));
 
 // Before the steps are created, since they start from the store's mode.
@@ -200,6 +205,30 @@ async function saveBeforeUnifying(isReady: boolean) {
 const edition = computed(() =>
   store.editing ? { hasSubtype: store.header.aduana_subtype_id !== null, save: saveBeforeUnifying } : undefined,
 );
+
+/** In the dialog, the field that keeps the quote from being saved is behind it. */
+const dialogEdition = computed(
+  () =>
+    edition.value && {
+      ...edition.value,
+      save: async (isReady: boolean) => {
+        const saved = await saveBeforeUnifying(isReady);
+        if (!saved) unifying.value = false;
+        return saved;
+      },
+    },
+);
+
+// The «Unificar Cotización» step has its own copy of the pair: it is read again after the dialog.
+watch(unifying, (opened) => {
+  if (!opened) unifyDialogsClosed.value++;
+});
+
+async function previewUnified() {
+  unifying.value = false;
+  await nextTick();
+  notesStep.value?.openPreview();
+}
 
 async function authorizeApprovedEdit() {
   const admin = await askAdminCredentials(
@@ -372,7 +401,12 @@ onMounted(async () => {
             />
           </v-stepper-window-item>
           <v-stepper-window-item :value="STEP.notes">
-            <AduanaQuoteNotesStep :pricing-quote-id="quotePair?.pricing_quote_id ?? null" />
+            <AduanaQuoteNotesStep
+              ref="notesStep"
+              :pricing-quote-id="quotePair?.pricing_quote_id ?? null"
+              :can-unify="canUnify"
+              @unify="unifying = true"
+            />
           </v-stepper-window-item>
           <v-stepper-window-item
             v-if="instructivoShown"
@@ -387,6 +421,7 @@ onMounted(async () => {
             eager
           >
             <QuoteConsolidationControl
+              :key="unifyDialogsClosed"
               side="aduana"
               :quote-id="store.saved.id"
               :sent="Boolean(store.saved.approved_at)"
@@ -405,6 +440,14 @@ onMounted(async () => {
       :can-request="canRequest"
     />
     <QuoteSaveChoiceDialog ref="saveChoiceDialog" />
+    <AduanaQuoteUnifyDialog
+      v-if="store.saved"
+      v-model="unifying"
+      :quote-id="store.saved.id"
+      :edition="dialogEdition"
+      @changed="(pair) => (quotePair = pair)"
+      @preview="previewUnified"
+    />
     <AduanaPricingPreviewFlow
       v-if="quotePair"
       ref="pairPreview"

@@ -5,7 +5,7 @@ import "@/styles/aduana-notice.css";
 /** Plain text, or pieces of it with `accent` and `pill` in between; people's own words are never read as markup. */
 type NoticeCopy = string | (string | HTMLElement)[];
 
-export type NoticeKind = "notice" | "question" | "success" | "failure" | "loss";
+export type NoticeKind = "notice" | "question" | "link" | "success" | "failure" | "loss";
 
 export interface AduanaNotice extends Pick<SweetAlertOptions, "allowEnterKey" | "allowEscapeKey" | "allowOutsideClick" | "showCloseButton" | "didOpen"> {
   title: NoticeCopy;
@@ -25,6 +25,7 @@ const icon = (name: string) => `<i class="mdi mdi-${name}"></i>`;
 const KINDS: Record<NoticeKind, { icon: SweetAlertIcon; iconHtml: string; danger?: boolean }> = {
   notice: { icon: "warning", iconHtml: BILL },
   question: { icon: "question", iconHtml: icon("help-circle-outline") },
+  link: { icon: "question", iconHtml: icon("link-variant") },
   success: { icon: "success", iconHtml: icon("check-circle-outline") },
   failure: { icon: "error", iconHtml: icon("alert-outline"), danger: true },
   loss: { icon: "warning", iconHtml: icon("alert-outline"), danger: true },
