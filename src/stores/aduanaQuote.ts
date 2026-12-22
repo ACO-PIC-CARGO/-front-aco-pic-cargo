@@ -14,14 +14,15 @@ import {
   optionTotals,
   reloadGoodsTaxes,
   sectionsOf,
-  toggleConcept,
+  sectionChecked,
+  toggleSection,
   withoutOption,
   type LineContext,
 } from "@/components/folderAduanaQuote/aduanaQuoteLines";
 import { defaultNotes } from "@/components/folderAduanaQuote/aduanaQuoteNotes";
 import { quotePayload } from "@/components/folderAduanaQuote/aduanaQuotePayload";
 import { stateFromSaved, withLiveAmounts } from "@/components/folderAduanaQuote/aduanaQuoteSaved";
-import { multiplierFor } from "@/components/folderAduanaQuote/aduanaQuoteQuantity";
+import { multiplierFor, toNumber } from "@/components/folderAduanaQuote/aduanaQuoteQuantity";
 import { routeKeyOf } from "@/components/folderAduanaQuote/aduanaQuoteRules";
 import type { ApiResponse } from "@/types/api";
 import type { Marketing, Modalidad, TipoContenedor } from "@/types/catalogos";
@@ -85,8 +86,8 @@ const emptyNotes = (): QuoteNotes => ({ MAIN: [], INCLUDES: [], EXCLUDES: [] });
 const today = () => moment().format("YYYY-MM-DD");
 const sameId = (a: Id | null, b: Id | null) => String(a) === String(b);
 
-/** What changed since the quote's catalog lines were loaded: the subtype brings concepts, the direction goods taxes. */
-export type RouteChange = "subtype" | "direction";
+/** Asks before another subtype replaces the quote's costs; `bringsPrices` is false when all of them would be zero. */
+type ConfirmSubtypeChange = (bringsPrices: boolean) => Promise<boolean>;
 
 /** A saved quote may use a catalog row that was deactivated later, so it stays listed with its saved name. */
 const withUsed = <Option extends object>(options: Option[], key: keyof Option & string, used: { [Field in keyof Option]?: unknown }) =>
@@ -108,6 +109,8 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   const header = ref<QuoteHeader>(emptyHeader());
   const cargo = ref<QuoteCargo>(emptyCargo());
   const candidates = ref<ConceptCandidate[]>([]);
+  /** Sections unchecked before Costos has an option; the first option leaves their concepts out. */
+  const excludedSections = ref<string[]>([]);
   const options = ref<QuoteOption[]>([]);
   const notes = ref<QuoteNotes>(emptyNotes());
   const notesTouched = ref(false);
@@ -178,6 +181,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     header.value = emptyHeader();
     cargo.value = emptyCargo();
     candidates.value = [];
+    excludedSections.value = [];
     options.value = [];
     notes.value = emptyNotes();
     notesTouched.value = false;
@@ -347,14 +351,13 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     return answer;
   }
 
-  async function loadPendingRoutes(confirmReload: (change: RouteChange) => Promise<boolean>) {
+  async function loadPendingRoutes(confirmSubtypeChange: ConfirmSubtypeChange) {
     // The subtype or direction can change again while concepts load, so this runs until the loaded ones are current.
     while (routeReady.value && routeKey.value !== loadedRoute.value) {
       const current = { aduana_subtype_id: header.value.aduana_subtype_id, modality_id: header.value.modality_id };
       const previous = loaded.value;
       if (previous && sameId(previous.aduana_subtype_id, current.aduana_subtype_id)) {
-        const hasTaxes = options.value.some((option) => option.goods_taxes.length > 0);
-        if (!hasTaxes || (await confirmReload("direction"))) options.value = reloadGoodsTaxes(options.value, goodsTaxes.value);
+        options.value = reloadGoodsTaxes(options.value, goodsTaxes.value);
         loaded.value = current;
         continue;
       }
@@ -362,11 +365,13 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
       if (hasFailed(answer)) return answer.mensaje;
       if (!sameId(header.value.aduana_subtype_id, current.aduana_subtype_id)) continue;
       const hasLines = options.value.some((option) => option.lines.length > 0);
-      if (hasLines && !(await confirmReload("subtype"))) {
+      const bringsPrices = rowsOf(answer).some((concept) => toNumber(concept.cost) > 0);
+      if (hasLines && !(await confirmSubtypeChange(bringsPrices))) {
         header.value.aduana_subtype_id = previous?.aduana_subtype_id ?? null;
         continue;
       }
       candidates.value = rowsOf(answer);
+      excludedSections.value = [];
       options.value = conceptLines(options.value, candidates.value);
       if (!previous || !sameId(previous.modality_id, current.modality_id)) {
         options.value = reloadGoodsTaxes(options.value, goodsTaxes.value);
@@ -377,11 +382,11 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   }
 
   /**
-   * Brings the quote to its current route; with costs in it, `confirmReload` decides whether the catalog ones are
-   * replaced. Calls made meanwhile join the running one. Answers the message of a failed load, or null.
+   * Brings the quote to its current route; with costs in it, `confirmSubtypeChange` decides whether they are replaced.
+   * Calls made meanwhile join the running one. Answers the message of a failed load, or null.
    */
-  function syncRoute(confirmReload: (change: RouteChange) => Promise<boolean>) {
-    pendingSync ??= loadPendingRoutes(confirmReload).finally(() => {
+  function syncRoute(confirmSubtypeChange: ConfirmSubtypeChange) {
+    pendingSync ??= loadPendingRoutes(confirmSubtypeChange).finally(() => {
       pendingSync = null;
     });
     return pendingSync;
@@ -389,11 +394,21 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
 
   function startCosts() {
     if (options.value.length) return;
-    options.value = [firstOption(candidates.value, goodsTaxes.value, today())];
+    const included = candidates.value.filter((candidate) => !excludedSections.value.includes(candidate.section));
+    options.value = [firstOption(included, goodsTaxes.value, today())];
   }
 
-  function setConceptIncluded(candidate: ConceptCandidate, included: boolean) {
-    options.value = toggleConcept(options.value, candidate, included);
+  function isSectionIncluded(section: string) {
+    return options.value.length ? sectionChecked(options.value, section) : !excludedSections.value.includes(section);
+  }
+
+  function setSectionIncluded(section: string, included: boolean) {
+    if (options.value.length) {
+      options.value = toggleSection(options.value, candidates.value, section, included);
+      return;
+    }
+    const others = excludedSections.value.filter((name) => name !== section);
+    excludedSections.value = included ? others : [...others, section];
   }
 
   function addOption(from: QuoteOption) {
@@ -523,7 +538,8 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     loadPorts,
     syncRoute,
     startCosts,
-    setConceptIncluded,
+    isSectionIncluded,
+    setSectionIncluded,
     addOption,
     removeOption,
     ensureNotes,

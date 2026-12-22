@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { storeToRefs } from "pinia";
-import Swal from "sweetalert2";
 import moment from "moment";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import type { QuoteLine } from "@/types/aduanaQuote";
+import { aduanaNotice } from "@/utils/aduanaNotice";
 import { currencyFormat } from "@/utils/cotizacion";
 import AduanaQuoteCostPanels from "./AduanaQuoteCostPanels.vue";
 import AduanaQuoteLineDialog from "./AduanaQuoteLineDialog.vue";
@@ -71,18 +71,12 @@ async function chooseNext() {
   if (!current) return;
   const single = options.value.length === 1;
   const nextNumber = Math.max(...options.value.map((item) => item.number)) + 1;
-  const choice = await Swal.fire({
-    icon: "question",
-    width: 1000,
-    html: "<h1>¿Quieres agregar una nueva opción de costos o ir a la venta al cliente final?</h1>",
+  const choice = await aduanaNotice("question", {
+    title: "¿Agregar otra opción de costos?",
+    text: single ? "Si ya terminaste, pasa a la venta del cliente final." : "Si ya terminaste, compara las opciones.",
+    confirm: `Agregar opción ${nextNumber}`,
+    deny: single ? "Ir a la venta" : "Ir a la comparativa",
     allowEnterKey: false,
-    allowOutsideClick: false,
-    confirmButtonColor: "green",
-    denyButtonColor: "#3363A2",
-    confirmButtonText: `<h1>Agregar Costos - Opción ${nextNumber}</h1>`,
-    denyButtonText: single ? "<h1>Ir a la venta del cliente final</h1>" : "<h1>Ir a la comparativa</h1>",
-    showDenyButton: true,
-    showCloseButton: true,
   });
   if (choice.isConfirmed) store.addOption(current);
   else if (choice.isDenied && single) selling.value = true;
@@ -112,13 +106,11 @@ function saveLine(line: QuoteLine) {
 }
 
 async function removeLine(line: QuoteLine) {
-  const { isConfirmed } = await Swal.fire({
-    icon: "warning",
-    titleText: `¿Quitar «${line.concept}»?`,
+  const { isConfirmed } = await aduanaNotice("loss", {
+    title: `¿Quitar «${line.concept}»?`,
     text: "Se quita de los costos y de las ventas de esta opción.",
-    showCancelButton: true,
-    confirmButtonText: "Quitar",
-    cancelButtonText: "Cancelar",
+    confirm: "Sí, quitar",
+    cancel: "Cancelar",
   });
   const current = option.value;
   if (isConfirmed && current) current.lines = current.lines.filter((item) => item.key !== line.key);

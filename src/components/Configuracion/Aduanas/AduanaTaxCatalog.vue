@@ -2,7 +2,6 @@
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef } from "vue";
 import { storeToRefs } from "pinia";
 import { useDisplay } from "vuetify";
-import Swal from "sweetalert2";
 import { baseLabel, computeTaxes, sumTaxes } from "@/components/Configuracion/Aduanas/aduanaTaxCalculator";
 import type { TaxOverride } from "@/components/Configuracion/Aduanas/aduanaTaxCalculator";
 import {
@@ -19,6 +18,7 @@ import { useAduanaCatalogStore } from "@/stores/aduanaCatalog";
 import { usePricingStore } from "@/stores/pricing";
 import { TAX_COMPONENTS } from "@/types/aduanaCatalog";
 import type { AduanaTax, AduanaTaxForm } from "@/types/aduanaCatalog";
+import { aduanaNotice } from "@/utils/aduanaNotice";
 import { hasFailed, notifySuccess } from "@/utils/request";
 
 const SCREEN = "aduanaTaxes";
@@ -103,7 +103,7 @@ async function load() {
   loading.value = true;
   const answer = await store.loadTaxes();
   loading.value = false;
-  if (hasFailed(answer)) Swal.fire({ icon: "error", text: answer.mensaje });
+  if (hasFailed(answer)) aduanaNotice("failure", { title: "No pudimos cargar los impuestos", text: answer.mensaje });
 }
 
 async function persist() {
@@ -125,23 +125,21 @@ async function openDialog(tax: AduanaTax | null) {
 async function toggleActive(tax: AduanaTax) {
   const answer = await store.saveTax({ ...taxFormFrom(tax), active: !tax.active });
   if (answer.estadoflag) notifySuccess(answer.mensaje);
-  else Swal.fire({ icon: "warning", text: answer.mensaje });
+  else aduanaNotice("failure", { title: `No se ${tax.active ? "desactivó" : "activó"} el impuesto`, text: answer.mensaje });
   await load();
 }
 
 async function remove(tax: AduanaTax) {
-  const { isConfirmed } = await Swal.fire({
-    icon: "warning",
-    titleText: `¿Eliminar el impuesto «${tax.name}»?`,
+  const { isConfirmed } = await aduanaNotice("loss", {
+    title: `¿Eliminar el impuesto «${tax.name}»?`,
     text: "Ya no se calculará en las cotizaciones nuevas.",
-    showCancelButton: true,
-    confirmButtonText: "Eliminar",
-    cancelButtonText: "Cancelar",
+    confirm: "Sí, eliminar",
+    cancel: "Cancelar",
   });
   if (!isConfirmed) return;
   const answer = await store.removeTax(tax.id);
   if (answer.estadoflag) notifySuccess(answer.mensaje);
-  else Swal.fire({ icon: "warning", text: answer.mensaje });
+  else aduanaNotice("failure", { title: "No se eliminó el impuesto", text: answer.mensaje });
   await load();
 }
 

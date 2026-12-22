@@ -1,20 +1,12 @@
 <script setup lang="ts">
 import { computed, shallowRef, useTemplateRef } from "vue";
 import { storeToRefs } from "pinia";
-import Swal from "sweetalert2";
 import { amountRule } from "@/components/Configuracion/Aduanas/aduanaTaxRules";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
-import type { ConceptCandidate } from "@/types/aduanaQuote";
 import AduanaPricingNoteField from "./AduanaPricingNoteField.vue";
 import { money } from "./aduanaQuoteFormat";
-import { cifOf, conceptChecked, conceptEdited } from "./aduanaQuoteLines";
-
-interface ConceptRow {
-  key: string;
-  name: string;
-  checked: boolean;
-  candidate: ConceptCandidate | null;
-}
+import { aduanaNotice } from "@/utils/aduanaNotice";
+import { cifOf, sectionChecked, sectionsOf } from "./aduanaQuoteLines";
 
 const store = useAduanaQuoteStore();
 const { readonly, cargo, header, candidates, options, routeReady, loadingCosts } = storeToRefs(store);
@@ -23,47 +15,28 @@ const form = useTemplateRef("form");
 const refusals = shallowRef(0);
 const optionalAmount = [amountRule(null)];
 
-/** Each section with its concepts: the subtype's catalog while quoting, the quote's own lines when only viewing. */
-const groups = computed(() => {
-  const found = new Map<string, ConceptRow[]>();
-  const add = (section: string, row: ConceptRow) => found.set(section, [...(found.get(section) ?? []), row]);
-  if (readonly.value) {
-    const seen = new Set<string>();
-    for (const line of options.value.flatMap((option) => option.lines)) {
-      const key = `${line.section_name}|${line.concept}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      add(line.section_name, { key, name: line.concept, checked: true, candidate: null });
-    }
-  } else {
-    for (const candidate of candidates.value) {
-      add(candidate.section, {
-        key: String(candidate.id),
-        name: candidate.concept,
-        checked: conceptChecked(options.value, candidate.id),
-        candidate,
-      });
-    }
-  }
-  return [...found.entries()].map(([section, concepts]) => ({ section, concepts }));
-});
+/** The subtype's sections while quoting, the quote's own ones when only viewing; their concepts load in Costos. */
+const sections = computed(() =>
+  sectionsOf(readonly.value ? [] : candidates.value, options.value).map(({ name }) => ({
+    name,
+    checked: store.isSectionIncluded(name),
+  })),
+);
 
-async function setIncluded(candidate: ConceptCandidate, included: boolean) {
-  if (!included && conceptEdited(options.value, candidate)) {
-    const { isConfirmed } = await Swal.fire({
-      icon: "warning",
-      titleText: `¿Quitar «${candidate.concept}»?`,
-      text: "Se borra de todas las opciones, con los cambios que le hiciste. Si lo vuelves a marcar, regresa con los valores del subtipo.",
-      showCancelButton: true,
-      confirmButtonText: "Quitar concepto",
-      cancelButtonText: "Cancelar",
+async function setIncluded(section: string, included: boolean) {
+  if (!included && sectionChecked(options.value, section)) {
+    const { isConfirmed } = await aduanaNotice("loss", {
+      title: `¿Quitar la sección «${section}»?`,
+      text: "Sus conceptos se quitan de Costos en todas las opciones, con los cambios que les hiciste. Si la vuelves a marcar, regresan con los valores del subtipo.",
+      confirm: "Sí, quitar",
+      cancel: "Cancelar",
     });
     if (!isConfirmed) {
       refusals.value += 1;
       return;
     }
   }
-  store.setConceptIncluded(candidate, included);
+  store.setSectionIncluded(section, included);
 }
 
 const validate = async () => (await form.value?.validate())?.valid ?? false;
@@ -74,13 +47,13 @@ defineExpose({ validate });
 <template>
   <v-card elevation="0">
     <v-card-title>
-      CONCEPTOS A COTIZAR:
+      SECCIONES A COTIZAR:
     </v-card-title>
     <v-card-subtitle
       v-if="!readonly"
       class="text-wrap font-weight-bold"
     >
-      Desmarca los conceptos que NO deseas cotizar.
+      Desmarca las secciones que NO deseas cotizar. Sus conceptos se cargan en Costos.
     </v-card-subtitle>
     <v-card-text>
       <v-row>
@@ -94,45 +67,37 @@ defineExpose({ validate });
             indeterminate
             color="primary"
           />
-          <p v-if="readonly && !groups.length">
-            Esta cotización no tiene conceptos de aduana.
+          <p v-if="readonly && !sections.length">
+            Esta cotización no tiene secciones de aduana.
           </p>
           <p v-else-if="!readonly && header.aduana_subtype_id === null">
-            Elige el subtipo de aduana en Datos principales para cargar sus conceptos.
+            Elige el subtipo de aduana en Datos principales para cargar sus secciones.
           </p>
           <p v-else-if="!readonly && !routeReady">
-            Elige el sentido para cargar los conceptos del subtipo.
+            Elige el sentido para cargar las secciones del subtipo.
           </p>
-          <p v-else-if="!readonly && !groups.length && !loadingCosts">
+          <p v-else-if="!readonly && !sections.length && !loadingCosts">
             Este subtipo no tiene conceptos activos. Agrégalos en Ficheros › Aduanas › Subtipos.
           </p>
-          <template
-            v-for="group in groups"
-            :key="group.section"
-          >
-            <h4 class="mb-2">
-              {{ group.section.toUpperCase() }}
-            </h4>
-            <v-row class="my-0">
-              <v-col
-                v-for="concept in group.concepts"
-                :key="concept.key"
-                cols="12"
-                sm="6"
-                lg="4"
-                class="py-0 mb-2"
-              >
-                <v-checkbox
-                  :key="refusals"
-                  :model-value="concept.checked"
-                  :label="concept.name"
-                  :disabled="readonly"
-                  density="compact"
-                  @update:model-value="concept.candidate && setIncluded(concept.candidate, Boolean($event))"
-                />
-              </v-col>
-            </v-row>
-          </template>
+          <v-row class="my-0">
+            <v-col
+              v-for="section in sections"
+              :key="section.name"
+              cols="12"
+              sm="6"
+              lg="4"
+              class="py-0 mb-2"
+            >
+              <v-checkbox
+                :key="refusals"
+                :model-value="section.checked"
+                :label="section.name"
+                :disabled="readonly"
+                density="compact"
+                @update:model-value="setIncluded(section.name, Boolean($event))"
+              />
+            </v-col>
+          </v-row>
         </v-col>
         <v-col
           cols="12"

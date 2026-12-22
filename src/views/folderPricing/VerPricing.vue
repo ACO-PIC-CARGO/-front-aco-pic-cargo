@@ -10,6 +10,7 @@ import { returnToQuoteList } from "@/utils/quoteScreen";
 import { usePermissions } from "@/composables/usePermissions";
 import QuoteConsolidationChip from "@/components/quoteConsolidation/QuoteConsolidationChip.vue";
 import QuoteConsolidationControl from "@/components/quoteConsolidation/QuoteConsolidationControl.vue";
+import type { QuotePair } from "@/components/quoteConsolidation/quoteConsolidationApi";
 
 const DatosPrincipales = defineAsyncComponent(
   () =>
@@ -75,6 +76,12 @@ let leftScreen = false;
 onBeforeUnmount(() => {
   leftScreen = true;
 });
+
+/** Unifying and undoing change the quote's services, so it is read again. */
+async function onPairChanged(pair: QuotePair | null) {
+  pricingStore.quotePair = pair;
+  await pricingStore.getQuote({ id: route.params.id as string });
+}
 
 onMounted(async () => {
   appStore.spiner = true;
@@ -307,7 +314,7 @@ onMounted(async () => {
               :quote-id="String(route.params.id)"
               :sent="Boolean(pricingStore.aprobadoflag)"
               :can-change="canConsolidate"
-              @changed="(pair) => (pricingStore.quotePair = pair)"
+              @changed="onPairChanged"
               @preview="notas?.abrirModalTipoReportePreview()"
             />
           </v-stepper-window-item>

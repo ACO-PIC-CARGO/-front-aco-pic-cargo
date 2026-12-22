@@ -87,7 +87,7 @@ import { downloadExcel, downloadPdf } from "@/utils/pdfDownload";
 import { requestQuoteReport } from "@/utils/quoteReportSocket";
 import { CONNECTION_ERROR_MESSAGE, hasFailed, notifySuccess, request, rowsOf } from "@/utils/request";
 import { getQuotePair, type QuotePair } from "@/components/quoteConsolidation/quoteConsolidationApi";
-import { blockForPdf, blockTotal } from "@/components/quoteConsolidation/quoteConsolidationBlock";
+import { blockForPdf, blockTotal, countedCosts } from "@/components/quoteConsolidation/quoteConsolidationBlock";
 import { APPROVE_FAILED_MESSAGE } from "@/utils/quoteApproval";
 import { COPY_FAILED_MESSAGE, QUOTE_NOT_FOUND_MESSAGE } from "@/utils/quoteScreen";
 import { createAduanaQuoteFromPricing, wantsAduanaQuote } from "@/components/folderAduanaQuote/aduanaQuoteFromPricing";
@@ -149,6 +149,10 @@ export const usePricingStore = defineStore("pricing", () => {
   const quoteKind = ref<InstructivoQuoteKind>("PRICING");
   const quotePair = ref<QuotePair | null>(null);
   const aduanaBlock = computed(() => quotePair.value?.block ?? null);
+  const countedOption = <Option extends OpcionCosto>(option: Option): Option => ({
+    ...option,
+    listCostos: countedCosts(option.listCostos, listServices.value, Boolean(quotePair.value)),
+  });
   const totalIngresos = ref(0);
   const totalCostos = ref(0);
   const totalIngresosAprobar = ref<unknown[]>([]);
@@ -1911,7 +1915,7 @@ export const usePricingStore = defineStore("pricing", () => {
   }: OpcionesReporte): Promise<void> {
     console.log("sssssssssssssssss");
     await loadQuotePair();
-    const opcion = opcionCostos.value.filter((v) => v.nro_propuesta == nro_propuesta)[0]!;
+    const opcion = countedOption(opcionCostos.value.filter((v) => v.nro_propuesta == nro_propuesta)[0]!);
 
     let totalFleteVentas = 0;
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -3604,6 +3608,7 @@ export const usePricingStore = defineStore("pricing", () => {
       });
       const opcionesCalculadas = opcionCostos.value
         .filter((v) => v.selected)
+        .map(countedOption)
         .map((opcionCosto) =>
           new Promise((done) => setTimeout(done, 10)).then(async () => {
             importante = [];
@@ -4964,7 +4969,7 @@ export const usePricingStore = defineStore("pricing", () => {
     const sentido = listInstructivo.value[0]!.sentido;
     vendedor.value = listEjecutivo.value.find((v) => v.id_entitie == datosPrincipales.value.id_pricing)?.name || "";
 
-    const opcionesSeleccionadas = opcionCostos.value.filter((v) => !!v.selected);
+    const opcionesSeleccionadas = opcionCostos.value.filter((v) => !!v.selected).map(countedOption);
 
     for (const opcion of opcionesSeleccionadas) {
       let igvIngresos = 0;
@@ -5695,6 +5700,7 @@ export const usePricingStore = defineStore("pricing", () => {
     const isImport = listModality.value.some((v) => v.id == datosPrincipales.value.idsentido && v.code == "I");
     opcionCostos.value
       .filter((v) => !!v.selected)
+      .map(countedOption)
       .forEach(async (opcion) => {
         let totalFleteVentas = 0;
         const isFlete = opcion.listCostos.some((v) => v.esfleteflag == 1 && v.status == true);
@@ -6996,6 +7002,7 @@ export const usePricingStore = defineStore("pricing", () => {
   async function GenerarCostosInstrictivo(tipo: string): Promise<void> {
     opcionCostos.value
       .filter((v) => !!v.selected)
+      .map(countedOption)
       .forEach(async (opcion) => {
         const dataCostos: LineaInstructivo[] = [];
         const totalFleteVentas = await calcularTotalFleteVentaPorOpcion(opcion.listCostos);

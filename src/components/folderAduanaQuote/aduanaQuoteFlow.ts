@@ -1,7 +1,7 @@
-import Swal from "sweetalert2";
 import type { QuoteNotice } from "@/components/folderPricing/QuoteNotifications/quoteNotificationApi";
 import type { Id } from "@/types/aduanaQuote";
 import { needsStatusChoice } from "@/components/folderPricing/QuoteReturn/needsStatusChoice";
+import { aduanaNotice } from "@/utils/aduanaNotice";
 import { requestAduanaPricing, type AduanaQuoteNotice, type AduanaReturnPayload, type AduanaReturnStatus } from "./aduanaQuoteFlowApi";
 
 export type SaveChoice = "save_only" | "save_and_request";
@@ -27,8 +27,7 @@ export async function requestPricingAfterSave(
 }
 
 export function showRequestOutcome(outcome: RequestOutcome) {
-  void Swal.fire({
-    icon: outcome.estadoflag ? "success" : "warning",
+  void aduanaNotice(outcome.estadoflag ? "success" : "failure", {
     title: outcome.estadoflag ? "Solicitud enviada" : "No se envió la solicitud a pricing",
     text: outcome.mensaje,
   });

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useDisplay } from "vuetify";
-import Swal from "sweetalert2";
 import { nonNegativeAmount } from "@/components/Configuracion/Pricing/amountRule";
 import { conceptFormFrom } from "@/components/Configuracion/Aduanas/aduanaSubtypeSections";
 import { useDialogSave } from "@/composables/useDialogSave";
@@ -13,6 +12,7 @@ import type {
   AduanaSubtypeSection,
 } from "@/types/aduanaCatalog";
 import type { Id } from "@/types/aduanaQuote";
+import { aduanaNotice } from "@/utils/aduanaNotice";
 import { hasFailed, notifySuccess } from "@/utils/request";
 
 const props = defineProps<{
@@ -65,7 +65,7 @@ watch(open, async (isOpen) => {
 onMounted(async () => {
   const answer = await store.loadSubtypeMultipliers();
   multipliers.value = answer.estadoflag ? answer.data : [];
-  if (hasFailed(answer)) Swal.fire({ icon: "error", text: answer.mensaje });
+  if (hasFailed(answer)) aduanaNotice("failure", { title: "No pudimos cargar los multiplicadores", text: answer.mensaje });
 });
 
 async function persist() {

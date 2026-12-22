@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, shallowRef } from "vue";
 import { storeToRefs } from "pinia";
-import Swal from "sweetalert2";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import type { QuoteOption } from "@/types/aduanaQuote";
+import { aduanaNotice, pill } from "@/utils/aduanaNotice";
 import { currencyFormat } from "@/utils/cotizacion";
 import { optionProviders, optionTotals, sectionTotals } from "./aduanaQuoteLines";
 import { filled } from "./aduanaQuoteQuantity";
@@ -27,20 +27,18 @@ const refusals = shallowRef(0);
 function setUsed(option: QuoteOption, used: boolean) {
   if (!used && option.selected && usedOptions.value.length === 1) {
     refusals.value += 1;
-    Swal.fire({ icon: "warning", text: "Deja al menos una opción marcada con Usar." });
+    aduanaNotice("notice", { title: "La cotización necesita una opción", text: ["Deja al menos una opción marcada con ", pill("Usar.")] });
     return;
   }
   option.selected = used;
 }
 
 async function removeOption(option: QuoteOption) {
-  const { isConfirmed } = await Swal.fire({
-    icon: "warning",
-    titleText: `¿Quitar la opción ${option.number}?`,
+  const { isConfirmed } = await aduanaNotice("loss", {
+    title: `¿Quitar la opción ${option.number}?`,
     text: "Se pierden sus costos e impuestos.",
-    showCancelButton: true,
-    confirmButtonText: "Quitar opción",
-    cancelButtonText: "Cancelar",
+    confirm: "Sí, quitar opción",
+    cancel: "Cancelar",
   });
   if (!isConfirmed) return;
   store.removeOption(option.number);
@@ -48,19 +46,13 @@ async function removeOption(option: QuoteOption) {
 }
 
 async function sell() {
-  const { isConfirmed } = await Swal.fire({
-    icon: "question",
-    width: 1000,
-    html: "<h1>¿Quieres pasar a la venta del cliente final con las opciones marcadas en «Usar»?</h1>",
-    confirmButtonColor: "green",
-    showCancelButton: true,
-    cancelButtonColor: "#4A85D2",
-    confirmButtonText: "<h1>Sí, ir a la venta del cliente final</h1>",
-    cancelButtonText: "<h1>Quedarme en la comparativa</h1>",
-    showCloseButton: true,
+  const { isConfirmed } = await aduanaNotice("question", {
+    title: "¿Pasar a la venta del cliente final?",
+    text: ["Se usarán las opciones marcadas con ", pill("Usar.")],
+    confirm: "Sí, ir a la venta",
+    cancel: "Seguir comparando",
     allowEnterKey: false,
     allowEscapeKey: false,
-    allowOutsideClick: false,
   });
   if (isConfirmed) emit("sell");
 }

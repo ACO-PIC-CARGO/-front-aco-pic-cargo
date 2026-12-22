@@ -2,12 +2,12 @@
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef } from "vue";
 import { storeToRefs } from "pinia";
 import { useDisplay } from "vuetify";
-import Swal from "sweetalert2";
 import { optionalWholeFrom } from "@/components/folderAduanaQuote/aduanaQuoteFieldRules";
 import { useDialogSave } from "@/composables/useDialogSave";
 import { usePermissions } from "@/composables/usePermissions";
 import { useAduanaCatalogStore } from "@/stores/aduanaCatalog";
 import { NOTE_KINDS, type AduanaNote, type AduanaNoteForm, type NoteKind } from "@/types/aduanaQuote";
+import { aduanaNotice } from "@/utils/aduanaNotice";
 import { hasFailed, notifySuccess } from "@/utils/request";
 
 const SCREEN = "aduanaNotes";
@@ -47,7 +47,7 @@ async function load() {
   loading.value = true;
   const answer = await store.loadNotes();
   loading.value = false;
-  if (hasFailed(answer)) Swal.fire({ icon: "error", text: answer.mensaje });
+  if (hasFailed(answer)) aduanaNotice("failure", { title: "No pudimos cargar las notas", text: answer.mensaje });
 }
 
 async function persist() {
@@ -70,18 +70,16 @@ async function openDialog(note: AduanaNote | null) {
 }
 
 async function remove(note: AduanaNote) {
-  const { isConfirmed } = await Swal.fire({
-    icon: "warning",
-    titleText: "¿Eliminar esta nota?",
+  const { isConfirmed } = await aduanaNotice("loss", {
+    title: "¿Eliminar esta nota?",
     text: "Las cotizaciones nuevas ya no la cargarán. Las cotizaciones guardadas conservan su copia.",
-    showCancelButton: true,
-    confirmButtonText: "Eliminar",
-    cancelButtonText: "Cancelar",
+    confirm: "Sí, eliminar",
+    cancel: "Cancelar",
   });
   if (!isConfirmed) return;
   const answer = await store.removeNote(note.id);
   if (answer.estadoflag) notifySuccess(answer.mensaje);
-  else Swal.fire({ icon: "warning", text: answer.mensaje });
+  else aduanaNotice("failure", { title: "No se eliminó la nota", text: answer.mensaje });
   await load();
 }
 

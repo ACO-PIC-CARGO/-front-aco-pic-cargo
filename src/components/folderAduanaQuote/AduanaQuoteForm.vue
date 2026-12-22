@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, shallowRef, useTemplateRef, watch, watchEffect } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import Swal from "sweetalert2";
 import moment from "moment";
 import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { usePermissions } from "@/composables/usePermissions";
-import { type RouteChange, useAduanaQuoteStore } from "@/stores/aduanaQuote";
+import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import { useAppStore } from "@/stores/app";
 import { askAdminCredentials } from "@/utils/adminCredentials";
-import { returnToQuoteList } from "@/utils/quoteScreen";
+import { accent, aduanaNotice } from "@/utils/aduanaNotice";
 import { hasFailed, notifySuccess, rowsOf } from "@/utils/request";
 import QuoteSaveChoiceDialog from "@/components/folderPricing/PricingRequest/QuoteSaveChoiceDialog.vue";
 import QuoteConsolidationChip from "@/components/quoteConsolidation/QuoteConsolidationChip.vue";
@@ -22,6 +21,7 @@ import AduanaQuoteDataStep from "./AduanaQuoteDataStep.vue";
 import AduanaPricingPreviewFlow from "./AduanaPricingPreviewFlow.vue";
 import AduanaQuoteInstructivoStep from "./AduanaQuoteInstructivoStep.vue";
 import AduanaQuoteNotesStep from "./AduanaQuoteNotesStep.vue";
+import { bornFromPricing } from "./aduanaQuoteBornFromPricing";
 import { requestPricingAfterSave, showRequestOutcome, type SaveChoice } from "./aduanaQuoteFlow";
 import { dollars } from "./aduanaQuoteFormat";
 import { completeProblem, valuesProblem } from "./aduanaQuoteRules";
@@ -45,7 +45,7 @@ const store = useAduanaQuoteStore();
 const appStore = useAppStore();
 const router = useRouter();
 const route = useRoute();
-const { can } = usePermissions();
+const { can, canOpen } = usePermissions();
 const canEdit = can("aduanaQuoteList", "MODIFICAR");
 const canSave = props.quoteId ? canEdit : can("aduanaQuoteNew", "NUEVO");
 const canRequest = canSave && canEdit;
@@ -58,6 +58,7 @@ const pairPreview = useTemplateRef("pairPreview");
 const saving = shallowRef(false);
 const notesOpened = shallowRef(false);
 const quotePair = shallowRef<QuotePair | null>(null);
+const createdFromPricing = computed(() => bornFromPricing(store.saved, canOpen("lstQuote")));
 const hasOptions = computed(() => store.options.length > 0);
 const isShown = computed(() => !props.quoteId || store.saved !== null);
 const instructivoShown = computed(() => store.readonly && Boolean(store.saved?.is_complete));
@@ -72,31 +73,21 @@ watchEffect(() => {
     : "Nueva Cotización de Aduana";
 });
 
-const warn = (text: string) => Swal.fire({ icon: "warning", text });
-
-async function confirmReload(change: RouteChange) {
-  const subtype = store.setup.subtypes.find((item) => String(item.id) === String(store.header.aduana_subtype_id));
-  const question =
-    change === "subtype"
-      ? {
-          titleText: "Cambiaste el subtipo",
-          text: `Cambiar el subtipo reemplaza los costos de la cotización por los conceptos de «${subtype?.name ?? "el subtipo elegido"}», en todas las opciones. Lo que editaste o agregaste a mano se pierde. ¿Continuar?`,
-          confirmButtonText: "Reemplazar costos",
-          cancelButtonText: "Mantener el subtipo anterior",
-        }
-      : {
-          titleText: "Cambiaste el sentido",
-          text: "¿Recargamos los impuestos de la mercancía del nuevo sentido en todas las opciones? Lo que editaste en ellos se pierde.",
-          confirmButtonText: "Recargar impuestos",
-          cancelButtonText: "Mantener los impuestos actuales",
-        };
-  const { isConfirmed } = await Swal.fire({ icon: "question", showCancelButton: true, ...question });
+async function confirmSubtypeChange(bringsPrices: boolean) {
+  const { isConfirmed } = await aduanaNotice("loss", {
+    title: ["Los costos y las ventas ", ...(bringsPrices ? [accent("se reemplazarán")] : ["quedarán ", accent("en cero")])],
+    text: bringsPrices
+      ? "Se cargarán los precios del nuevo subtipo en todas las opciones.\n¿Quieres cambiar el subtipo de aduana?"
+      : "¿Quieres cambiar el subtipo de aduana?",
+    confirm: bringsPrices ? "Sí, cambiar y reemplazar" : "Sí, cambiar y poner en cero",
+    cancel: "Cancelar",
+  });
   return isConfirmed;
 }
 
 async function syncRoute() {
-  const failure = await store.syncRoute(confirmReload);
-  if (failure) Swal.fire({ icon: "error", text: failure });
+  const failure = await store.syncRoute(confirmSubtypeChange);
+  if (failure) aduanaNotice("failure", { title: "No pudimos cargar los costos del subtipo", text: failure });
   return !failure;
 }
 
@@ -146,21 +137,21 @@ async function checkAndSave(isComplete: boolean, choice?: SaveChoice) {
   const dataProblem = isComplete ? await dataStep.value?.findProblem() : null;
   if (dataProblem) {
     step.value = STEP.data;
-    warn(dataProblem);
+    aduanaNotice("notice", dataProblem);
     return;
   }
   const problem =
     valuesProblem(store.options, store.cargo) ??
     (isComplete ? completeProblem(store.options, store.cargo, moment().format("YYYY-MM-DD")) : null);
   if (problem) {
-    warn(problem);
+    aduanaNotice("notice", { title: "Revisa la cotización antes de guardarla", text: problem });
     return;
   }
   const saveChoice = choice ?? (canRequest ? await saveChoiceDialog.value?.ask() : "save_only");
   if (!saveChoice) return;
   const answer = await store.save(isComplete);
   if (!answer.estadoflag) {
-    warn(answer.mensaje);
+    aduanaNotice("failure", { title: "No se guardó la cotización", text: answer.mensaje });
     return;
   }
   notifySuccess(answer.mensaje);
@@ -188,7 +179,8 @@ async function openSaved(quoteId: string) {
   const failure = await store.openSaved(quoteId, { readonly: isReadonly });
   appStore.spiner = false;
   if (failure) {
-    await returnToQuoteList(failure, "aduanaQuoteList");
+    await aduanaNotice("failure", { title: "No pudimos abrir la cotización", text: failure, confirm: "Volver al listado", allowOutsideClick: false });
+    await router.push({ name: "aduanaQuoteList" });
     return;
   }
   if (!isReadonly && store.saved?.approved_at) await authorizeApprovedEdit();
@@ -198,7 +190,7 @@ async function openSaved(quoteId: string) {
 onMounted(async () => {
   if (props.quoteId) return openSaved(props.quoteId);
   const answer = await store.loadCatalogs();
-  if (hasFailed(answer)) Swal.fire({ icon: "error", text: answer.mensaje });
+  if (hasFailed(answer)) aduanaNotice("failure", { title: "No pudimos cargar los datos para cotizar", text: answer.mensaje });
 });
 </script>
 
@@ -246,6 +238,21 @@ onMounted(async () => {
         </v-btn>
       </template>
     </Teleport>
+    <div
+      v-if="createdFromPricing"
+      class="px-4 pt-2"
+    >
+      <v-chip
+        size="small"
+        color="indigo"
+        variant="tonal"
+        prepend-icon="mdi-open-in-new"
+        :to="createdFromPricing.to"
+        :target="createdFromPricing.to ? '_blank' : undefined"
+      >
+        {{ createdFromPricing.label }}
+      </v-chip>
+    </div>
     <v-stepper
       v-if="isShown"
       v-model="step"

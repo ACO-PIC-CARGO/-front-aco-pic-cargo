@@ -16,6 +16,17 @@ export interface PdfAduanaBlock {
 
 export const blockTotal = (block: AduanaBlock | null): number => block?.total ?? 0;
 
+/** While unified, costs of unchecked services don't count; matched by service code, since groups can differ. */
+export const countedCosts = <Cost extends { code_service?: unknown }>(
+  costs: Cost[],
+  services: { code_service?: unknown; status?: unknown }[],
+  unified: boolean,
+): Cost[] => {
+  if (!unified) return costs;
+  const unchecked = new Set(services.filter((service) => Number(service.status) !== 1).map((service) => String(service.code_service)));
+  return costs.filter((cost) => cost.code_service == null || !unchecked.has(String(cost.code_service)));
+};
+
 export const blockLineDetail = (line: AduanaBlockLine, format: Format): string =>
   isPercentCharge(line) ? `${line.unit_sale}%` : `${line.quantity} × ${format(line.unit_sale)}`;
 

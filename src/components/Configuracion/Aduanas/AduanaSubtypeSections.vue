@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef } from "vue";
 import { useDisplay } from "vuetify";
-import Swal from "sweetalert2";
 import AduanaSubtypeConceptDialog from "@/components/Configuracion/Aduanas/AduanaSubtypeConceptDialog.vue";
 import {
   amountOf,
@@ -15,6 +14,7 @@ import { usePermissions } from "@/composables/usePermissions";
 import { useAduanaCatalogStore } from "@/stores/aduanaCatalog";
 import type { AduanaSubtype, AduanaSubtypeConcept, AduanaSubtypeSection, AduanaSubtypeSectionForm } from "@/types/aduanaCatalog";
 import type { Id } from "@/types/aduanaQuote";
+import { aduanaNotice } from "@/utils/aduanaNotice";
 import { hasFailed, notifySuccess } from "@/utils/request";
 
 const props = defineProps<{ subtype: AduanaSubtype }>();
@@ -90,7 +90,7 @@ async function load() {
   sections.value = sectionAnswer.estadoflag ? sectionAnswer.data : [];
   concepts.value = conceptAnswer.estadoflag ? conceptAnswer.data : [];
   const failed = [sectionAnswer, conceptAnswer].find(hasFailed);
-  if (failed) Swal.fire({ icon: "error", text: failed.mensaje });
+  if (failed) aduanaNotice("failure", { title: "No pudimos cargar las secciones", text: failed.mensaje });
   selection.value = pruneSelection(selection.value, concepts.value);
 }
 
@@ -132,23 +132,21 @@ async function toggleSection(section: AduanaSubtypeSection) {
     active: !section.active,
   });
   if (answer.estadoflag) notifySuccess(`${section.active ? "Desactivamos" : "Activamos"} la sección ${section.name}.`);
-  else Swal.fire({ icon: "warning", text: answer.mensaje });
+  else aduanaNotice("failure", { title: `No se ${section.active ? "desactivó" : "activó"} la sección`, text: answer.mensaje });
   await load();
 }
 
 async function removeSection(section: AduanaSubtypeSection) {
-  const { isConfirmed } = await Swal.fire({
-    icon: "warning",
-    titleText: `¿Eliminar la sección «${section.name}»?`,
+  const { isConfirmed } = await aduanaNotice("loss", {
+    title: `¿Eliminar la sección «${section.name}»?`,
     text: sectionDeleteWarning(section),
-    showCancelButton: true,
-    confirmButtonText: "Eliminar",
-    cancelButtonText: "Cancelar",
+    confirm: "Sí, eliminar",
+    cancel: "Cancelar",
   });
   if (!isConfirmed) return;
   const answer = await store.removeSubtypeSection(section.id);
   if (answer.estadoflag) notifySuccess(answer.mensaje);
-  else Swal.fire({ icon: "warning", text: answer.mensaje });
+  else aduanaNotice("failure", { title: "No se eliminó la sección", text: answer.mensaje });
   await refresh();
 }
 
@@ -161,23 +159,21 @@ function openConceptDialog(concept: AduanaSubtypeConcept | null, sectionId: Id |
 async function toggleConcept(concept: AduanaSubtypeConcept) {
   const answer = await store.saveSubtypeConcept({ ...conceptFormFrom(concept), active: !concept.active });
   if (answer.estadoflag) notifySuccess(`${concept.active ? "Desactivamos" : "Activamos"} el concepto ${concept.concept}.`);
-  else Swal.fire({ icon: "warning", text: answer.mensaje });
+  else aduanaNotice("failure", { title: `No se ${concept.active ? "desactivó" : "activó"} el concepto`, text: answer.mensaje });
   await load();
 }
 
 async function removeConcept(concept: AduanaSubtypeConcept) {
-  const { isConfirmed } = await Swal.fire({
-    icon: "warning",
-    titleText: `¿Eliminar el concepto «${concept.concept}»?`,
+  const { isConfirmed } = await aduanaNotice("loss", {
+    title: `¿Eliminar el concepto «${concept.concept}»?`,
     text: "Si solo quieres dejar de usarlo por un tiempo, desactívalo.",
-    showCancelButton: true,
-    confirmButtonText: "Eliminar",
-    cancelButtonText: "Cancelar",
+    confirm: "Sí, eliminar",
+    cancel: "Cancelar",
   });
   if (!isConfirmed) return;
   const answer = await store.removeSubtypeConcept(concept.id);
   if (answer.estadoflag) notifySuccess(answer.mensaje);
-  else Swal.fire({ icon: "warning", text: answer.mensaje });
+  else aduanaNotice("failure", { title: "No se eliminó el concepto", text: answer.mensaje });
   await refresh();
 }
 
@@ -189,7 +185,7 @@ async function moveSelected(section: AduanaSubtypeSection) {
     notifySuccess(answer.mensaje);
     selection.value = {};
   } else {
-    Swal.fire({ icon: "warning", text: answer.mensaje });
+    aduanaNotice("failure", { title: "No se movieron los conceptos", text: answer.mensaje });
   }
   await load();
 }

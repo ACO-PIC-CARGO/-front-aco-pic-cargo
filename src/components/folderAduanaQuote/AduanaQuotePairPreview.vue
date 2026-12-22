@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, shallowRef, watch } from "vue";
-import Swal from "sweetalert2";
 import { usePricingPairPreview } from "@/components/quoteConsolidation/usePricingPairPreview";
 import { useAppStore } from "@/stores/app";
 import type { Id } from "@/types/aduanaQuote";
 import type { DatosPrevisualizacion } from "@/types/cotizacion";
+import { aduanaNotice } from "@/utils/aduanaNotice";
 import type { ReportType } from "./aduanaQuotePreview";
 import AduanaQuoteReportTypeDialog from "./AduanaQuoteReportTypeDialog.vue";
 
@@ -36,7 +36,7 @@ async function showPreview(reportType: ReportType) {
   appStore.spiner = false;
   if ("problem" in result) {
     close();
-    Swal.fire({ icon: "error", title: "No pudimos mostrar la previsualización", text: result.problem });
+    aduanaNotice("failure", { title: "No pudimos mostrar la previsualización", text: result.problem });
     return;
   }
   preview.value = result.preview;

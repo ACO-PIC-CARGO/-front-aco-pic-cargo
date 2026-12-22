@@ -1,7 +1,5 @@
 import { describe, expect, test } from "vitest";
 import {
-  conceptChecked,
-  conceptEdited,
   conceptLines,
   copyOption,
   firstOption,
@@ -15,10 +13,11 @@ import {
   optionTotals,
   quoteTaxFrom,
   reloadGoodsTaxes,
+  sectionChecked,
   sectionsOf,
   sideTotal,
   taxResults,
-  toggleConcept,
+  toggleSection,
   withoutOption,
   type LineContext,
 } from "@/components/folderAduanaQuote/aduanaQuoteLines";
@@ -108,17 +107,27 @@ describe("concepts in the options", () => {
     expect(copy.lines[0]!.key).not.toBe(original.lines[0]!.key);
   });
 
-  test("unchecking a concept removes it from every option; checking it adds it only where it is missing", () => {
+  test("unchecking a section removes all its lines from every option, typed ones too, and leaves the other sections", () => {
+    const two = [
+      optionWith([lineFromConcept(aduana), typedLine("Aduana"), lineFromConcept(almacen)]),
+      { ...newOption(2, TODAY), lines: [lineFromConcept(aduana)] },
+    ];
+
+    const off = toggleSection(two, [aduana, almacen], "Aduana", false);
+
+    expect(off.map(concepts)).toEqual([["Custodia"], []]);
+    expect(off.map((option) => sectionChecked([option], "Aduana"))).toEqual([false, false]);
+  });
+
+  test("checking a section adds its missing concepts to every option and keeps the ones already there as they are", () => {
+    const tramite = candidate({ id: "12", concept: "Trámite" });
     const edited = { ...lineFromConcept(aduana), unit_sale: "999" };
-    const two = [optionWith([edited, lineFromConcept(almacen)]), { ...newOption(2, TODAY), lines: [lineFromConcept(almacen)] }];
+    const two = [optionWith([edited, lineFromConcept(almacen)]), { ...newOption(2, TODAY), lines: [] }];
 
-    const off = toggleConcept(two, aduana, false);
-    expect(off.map((option) => conceptChecked([option], aduana.id))).toEqual([false, false]);
+    const on = toggleSection(two, [aduana, tramite, almacen], "Aduana", true);
 
-    const on = toggleConcept(two, aduana, true);
-    expect(on.map((option) => conceptChecked([option], aduana.id))).toEqual([true, true]);
+    expect(on.map(concepts)).toEqual([["Honorarios", "Custodia", "Trámite"], ["Honorarios", "Trámite"]]);
     expect(on[0]!.lines.find((line) => line.concept_id === aduana.id)!.unit_sale).toBe("999");
-    expect(on[0]!.lines.filter((line) => line.concept_id === aduana.id)).toHaveLength(1);
   });
 
   test("loading another subtype replaces every line, typed by hand ones too, and keeps the goods taxes it is given", () => {
@@ -223,26 +232,5 @@ describe("lineFromForm", () => {
     const form = { ...lineFormFrom(lineFromConcept(candidate())), section_id: "2", section_name: "Almacen", multiplier_code: "2" };
 
     expect(lineFromForm(form, null, null)).toMatchObject({ concept_id: null, section_id: "2", section_name: "Almacen", multiplier_code: "2" });
-  });
-});
-
-describe("conceptEdited", () => {
-  const concept = candidate({ id: "11", cost: "1000.00" });
-
-  test("a line as the catalog gives it is not edited, even when an amount is typed the same in another format", () => {
-    expect(conceptEdited([optionWith([lineFromConcept(concept)])], concept)).toBe(false);
-    expect(conceptEdited([optionWith([{ ...lineFromConcept(concept), unit_sale: 1000 }])], concept)).toBe(false);
-  });
-
-  test.each([
-    ["its sale", { unit_sale: "1200" }],
-    ["its cost", { unit_cost: 900 }],
-    ["its provider", { provider_id: 5 }],
-    ["its multiplier", { multiplier_code: "2" }],
-    ["its minimum", { use_minimum: true, minimum: 50 }],
-  ])("a line with %s changed in any option is edited", (_name, change) => {
-    const options = [optionWith([lineFromConcept(concept)]), optionWith([{ ...lineFromConcept(concept), ...change }])];
-
-    expect(conceptEdited(options, concept)).toBe(true);
   });
 });

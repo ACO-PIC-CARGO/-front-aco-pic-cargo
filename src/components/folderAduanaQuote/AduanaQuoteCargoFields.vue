@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, useTemplateRef } from "vue";
 import { storeToRefs } from "pinia";
-import Swal from "sweetalert2";
 import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import type { Amount, Id } from "@/types/aduanaQuote";
+import { aduanaNotice } from "@/utils/aduanaNotice";
 import { serverSearchText } from "@/utils/serverSearch";
 import AduanaDangerousGoodsField from "./AduanaDangerousGoodsField.vue";
 import AduanaQuoteContainerDialog from "./AduanaQuoteContainerDialog.vue";
@@ -76,7 +76,7 @@ async function next() {
   if (!(await validate())) return;
   const problem = cargoProblem(cargo.value, fcl.value);
   if (problem) {
-    Swal.fire({ icon: "warning", title: fcl.value ? "Falta el contenedor" : "Faltan los datos de la carga", text: problem });
+    aduanaNotice("notice", problem);
     return;
   }
   emit("continue");

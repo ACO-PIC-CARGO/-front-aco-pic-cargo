@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, shallowRef } from "vue";
-import Swal from "sweetalert2";
 import { useEntitiesStore } from "@/stores/entities";
 import { useProveedorStore } from "@/stores/proveedor";
+import { aduanaNotice } from "@/utils/aduanaNotice";
 
 const NuevoProveedorComponent = defineAsyncComponent(
   () => import("@/components/folderEntities/Proveedor/NuevoProveedorComponent.vue"),
@@ -33,7 +33,7 @@ async function save() {
     const answer = await entitiesStore.guardarProveedor();
     const id = answer.estadoflag ? answer.data?.[0]?.id_entitie : null;
     if (id) await select(Number(id));
-    else Swal.fire({ icon: "warning", text: answer.mensaje || "No pudimos guardar el proveedor. Revisa sus datos e intenta de nuevo." });
+    else aduanaNotice("failure", { title: "No se guardó el proveedor", text: answer.mensaje || "Revisa sus datos e intenta de nuevo." });
   } finally {
     saving.value = false;
   }

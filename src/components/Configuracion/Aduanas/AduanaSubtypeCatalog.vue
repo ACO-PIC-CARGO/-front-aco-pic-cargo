@@ -2,13 +2,13 @@
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef } from "vue";
 import { storeToRefs } from "pinia";
 import { useDisplay } from "vuetify";
-import Swal from "sweetalert2";
 import AduanaSubtypeSections from "@/components/Configuracion/Aduanas/AduanaSubtypeSections.vue";
 import { cascadeDetail } from "@/components/Configuracion/Aduanas/aduanaSubtypeSections";
 import { useDialogSave } from "@/composables/useDialogSave";
 import { usePermissions } from "@/composables/usePermissions";
 import { useAduanaCatalogStore } from "@/stores/aduanaCatalog";
 import type { AduanaSubtype, AduanaSubtypeForm } from "@/types/aduanaCatalog";
+import { aduanaNotice } from "@/utils/aduanaNotice";
 import { hasFailed, notifySuccess } from "@/utils/request";
 
 const SCREEN = "aduanaSubtypes";
@@ -49,7 +49,7 @@ async function load() {
   const answer = await store.loadSubtypes();
   loading.value = false;
   if (hasFailed(answer)) {
-    Swal.fire({ icon: "error", text: answer.mensaje });
+    aduanaNotice("failure", { title: "No pudimos cargar los subtipos", text: answer.mensaje });
     return;
   }
   if (!selected.value) selectedId.value = subtypes.value[0]?.id ?? null;
@@ -75,23 +75,21 @@ async function openDialog(subtype: AduanaSubtype | null) {
 async function toggleActive(subtype: AduanaSubtype) {
   const answer = await store.saveSubtype({ id: subtype.id, name: subtype.name, active: !subtype.active });
   if (answer.estadoflag) notifySuccess(`${subtype.active ? "Desactivamos" : "Activamos"} el subtipo ${subtype.name}.`);
-  else Swal.fire({ icon: "warning", text: answer.mensaje });
+  else aduanaNotice("failure", { title: `No se ${subtype.active ? "desactivó" : "activó"} el subtipo`, text: answer.mensaje });
   await load();
 }
 
 async function remove(subtype: AduanaSubtype) {
-  const { isConfirmed } = await Swal.fire({
-    icon: "warning",
-    titleText: `¿Eliminar el subtipo «${subtype.name}»?`,
+  const { isConfirmed } = await aduanaNotice("loss", {
+    title: `¿Eliminar el subtipo «${subtype.name}»?`,
     text: deleteWarning(subtype),
-    showCancelButton: true,
-    confirmButtonText: "Eliminar",
-    cancelButtonText: "Cancelar",
+    confirm: "Sí, eliminar",
+    cancel: "Cancelar",
   });
   if (!isConfirmed) return;
   const answer = await store.removeSubtype(subtype.id);
   if (answer.estadoflag) notifySuccess(answer.mensaje);
-  else Swal.fire({ icon: "warning", text: answer.mensaje });
+  else aduanaNotice("failure", { title: "No se eliminó el subtipo", text: answer.mensaje });
   await load();
 }
 

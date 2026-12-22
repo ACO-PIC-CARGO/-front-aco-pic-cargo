@@ -59,25 +59,21 @@ describe("a cost without a concept", () => {
 });
 
 describe("cargoProblem", () => {
-  const PIECES = "Ingresa bultos, peso y volumen y pulsa AGREGAR antes de continuar.";
-
   test.each([
-    [{}, null],
-    [{ packages: "12", weight_kg: "850", volume_m3: "4.2" }, null],
-    [{ packages: null, weight_kg: null, volume_m3: null }, PIECES],
-    [{ packages: 1.5 }, PIECES],
-    [{ weight_kg: 0 }, PIECES],
-    [{ volume_m3: -1 }, PIECES],
-  ])("%#: loose cargo needs whole packages, weight and volume", (fields, expected) => {
-    expect(cargoProblem(cargo(fields), false)).toBe(expected);
+    [{}, true],
+    [{ packages: "12", weight_kg: "850", volume_m3: "4.2" }, true],
+    [{ packages: null, weight_kg: null, volume_m3: null }, false],
+    [{ packages: 1.5 }, false],
+    [{ weight_kg: 0 }, false],
+    [{ volume_m3: -1 }, false],
+  ])("%#: loose cargo needs whole packages, weight and volume", (fields, canContinue) => {
+    expect(cargoProblem(cargo(fields), false) === null).toBe(canContinue);
   });
 
   test("FCL needs a container and ignores packages", () => {
     const empty = { packages: null, weight_kg: null, volume_m3: null };
 
-    expect(cargoProblem(cargo(empty), true)).toBe(
-      "Agrega al menos un contenedor con el botón Agregar Contenedor antes de continuar.",
-    );
+    expect(cargoProblem(cargo(empty), true)).not.toBeNull();
     expect(cargoProblem(cargo({ ...empty, containers: [{ container_id: 1, quantity: 2 }] }), true)).toBeNull();
   });
 });

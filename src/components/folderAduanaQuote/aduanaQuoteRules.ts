@@ -1,4 +1,5 @@
 import type { Amount, QuoteCargo, QuoteHeader, QuoteOption, QuoteTax } from "@/types/aduanaQuote";
+import { accent, pill, type AduanaNotice } from "@/utils/aduanaNotice";
 import { PERCENT_CODES, filled, isWhole, toNumber } from "./aduanaQuoteQuantity";
 
 const GOODS_COMPONENTS = ["FOB", "FREIGHT", "INSURANCE"];
@@ -32,12 +33,20 @@ export const needsCif = (options: QuoteOption[]): string | null => {
 const taxNegative = (tax: QuoteTax) => negative(tax.rate) || negative(tax.quantity) || negative(tax.manual_amount);
 
 /** What keeps step 1 from continuing once its fields are valid. */
-export const cargoProblem = (cargo: QuoteCargo, fcl: boolean): string | null => {
+export const cargoProblem = (cargo: QuoteCargo, fcl: boolean): AduanaNotice | null => {
   if (fcl) {
-    return cargo.containers.length ? null : "Agrega al menos un contenedor con el botón Agregar Contenedor antes de continuar.";
+    if (cargo.containers.length) return null;
+    return {
+      title: "Falta el contenedor",
+      steps: [["Pulsa ", pill("Agregar contenedor.")], ["Elige el ", accent("contenedor"), " y su cantidad."]],
+    };
   }
   const captured = isWhole(cargo.packages) && [cargo.packages, cargo.weight_kg, cargo.volume_m3].every((value) => toNumber(value) > 0);
-  return captured ? null : "Ingresa bultos, peso y volumen y pulsa AGREGAR antes de continuar.";
+  if (captured) return null;
+  return {
+    title: "Faltan los datos de la carga",
+    steps: [["Ingresa ", accent("bultos, peso y volumen"), "."], ["Pulsa ", pill("Agregar.")]],
+  };
 };
 
 /** What blocks any save, draft or complete: negative values, or an option with decimal transit days, no validity or a blank concept. */

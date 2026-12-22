@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, shallowRef, useTemplateRef } from "vue";
-import Swal from "sweetalert2";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
+import { aduanaNotice, type AduanaNotice } from "@/utils/aduanaNotice";
 import AduanaQuoteCargoFields from "./AduanaQuoteCargoFields.vue";
 import AduanaQuoteMainFields from "./AduanaQuoteMainFields.vue";
 import AduanaQuoteConcepts from "./AduanaQuoteConcepts.vue";
@@ -17,7 +17,7 @@ const showsCargo = shallowRef(store.saved !== null);
 const showsServices = shallowRef(store.saved !== null);
 
 /** What keeps this step from being complete, or null; it opens every section so the marked fields can be seen. */
-async function findProblem(): Promise<string | null> {
+async function findProblem(): Promise<AduanaNotice | null> {
   showsCargo.value = true;
   showsServices.value = true;
   await nextTick();
@@ -26,13 +26,15 @@ async function findProblem(): Promise<string | null> {
     cargoFields.value?.validate(),
     servicesFields.value?.validate(),
   ]);
-  if (!answers.every(Boolean)) return "Revisa los datos de la carga: hay campos sin completar o con un valor que no es válido.";
+  if (!answers.every(Boolean)) {
+    return { title: "Revisa los datos de la carga", text: "Hay campos sin completar o con un valor que no es válido." };
+  }
   return cargoProblem(store.cargo, store.fcl);
 }
 
 async function next() {
   const problem = await findProblem();
-  if (problem) Swal.fire({ icon: "warning", text: problem });
+  if (problem) aduanaNotice("notice", problem);
   else emit("continue");
 }
 

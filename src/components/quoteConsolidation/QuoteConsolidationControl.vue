@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from "vue";
-import Swal from "sweetalert2";
 import { usePermissions } from "@/composables/usePermissions";
 import type { Id } from "@/types/aduanaQuote";
+import { accent, aduanaNotice, pill, strong } from "@/utils/aduanaNotice";
 import { hasFailed, notifySuccess, rowsOf } from "@/utils/request";
 import { listConsolidationCandidates, type ConsolidationCandidate, type QuotePair, type QuoteSide } from "./quoteConsolidationApi";
 import { consolidationActions, isDraftCandidate, otherQuoteOf, useQuoteConsolidation } from "./useQuoteConsolidation";
@@ -32,7 +32,14 @@ const whyNot = computed(() => {
     : `Esta cotización no está unificada con ninguna de ${OTHER_TEAM[props.side]}.`;
 });
 const candidateProps = (candidate: ConsolidationCandidate) => ({
-  subtitle: [candidate.created_on, candidate.status, isDraftCandidate(candidate) ? "Borrador" : ""].filter(Boolean).join(" · "),
+  subtitle: [
+    candidate.created_on,
+    candidate.status,
+    isDraftCandidate(candidate) ? "Borrador" : "",
+    props.side === "pricing" && candidate.aduana_ready === false ? "Sin costos" : "",
+  ]
+    .filter(Boolean)
+    .join(" · "),
 });
 
 async function loadCandidates() {
@@ -44,8 +51,21 @@ async function loadCandidates() {
   notice.value = candidates.value.length ? null : { type: hasFailed(answer) ? "error" : "info", text: answer.mensaje };
 }
 
+/** An Aduanas quote without costs is not unified: the notice lists what it still needs. */
+async function explainNotReady(candidate: ConsolidationCandidate) {
+  const missing = candidate.aduana_has_subtype
+    ? [["Carga los ", accent("costos"), " y marca una opción con ", pill("Usar.")], ["Guarda la ", strong("cotización completa.")]]
+    : [["Ve a ", accent("Datos"), " y agrega el ", pill("Subtipo de aduana.")], ["Revisa los ", strong("costos cargados.")]];
+  const open = ["Abre la cotización de Aduanas ", accent(candidate.code), "."];
+  // From Pricing that quote is completed in another tab, so the list is read again on the way back.
+  if (props.side === "pricing") window.addEventListener("focus", loadCandidates, { once: true });
+  await aduanaNotice("notice", { title: "No se puede unificar", steps: props.side === "pricing" ? [open, ...missing] : missing });
+}
+
 async function consolidateChosen() {
   if (chosenId.value === null) return;
+  const chosen = candidates.value.find((candidate) => String(candidate.id) === String(chosenId.value));
+  if (chosen?.aduana_ready === false) return explainNotReady(chosen);
   consolidating.value = true;
   const outcome = await consolidate(chosenId.value);
   consolidating.value = false;
@@ -57,26 +77,22 @@ async function consolidateChosen() {
 }
 
 async function offerPreview(unified: string) {
-  const { isConfirmed } = await Swal.fire({
-    icon: "success",
-    titleText: unified,
+  const { isConfirmed } = await aduanaNotice("success", {
+    title: unified,
     text: "¿Quieres ver la preview de la cotización unificada?",
-    showCancelButton: true,
-    confirmButtonText: "Ver preview",
-    cancelButtonText: "Ahora no",
+    confirm: "Ver preview",
+    cancel: "Ahora no",
   });
   if (isConfirmed) emit("preview");
 }
 
 async function confirmUndo() {
   if (!pair.value) return;
-  const { isConfirmed } = await Swal.fire({
-    icon: "question",
-    titleText: "¿Deshacer la unificación?",
+  const { isConfirmed } = await aduanaNotice("loss", {
+    title: "¿Deshacer la unificación?",
     text: "La cotización de Pricing volverá a mostrar sus propios costos e impuestos de aduana.",
-    showCancelButton: true,
-    confirmButtonText: "Deshacer unificación",
-    cancelButtonText: "Cancelar",
+    confirm: "Sí, deshacer",
+    cancel: "Cancelar",
   });
   if (!isConfirmed) return;
   const outcome = await undo();
@@ -84,7 +100,7 @@ async function confirmUndo() {
     notifySuccess(outcome.message);
     return;
   }
-  Swal.fire({ icon: "warning", text: outcome.message });
+  aduanaNotice("failure", { title: "No pudimos deshacer la unificación", text: outcome.message });
   void load();
 }
 
