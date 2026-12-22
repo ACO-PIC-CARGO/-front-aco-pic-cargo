@@ -21,6 +21,7 @@ import { chosenOptionTitle, withChosenOption } from "@/utils/selectOptions";
 import { useShipmentSubtypeStore } from "@/stores/shipmentSubtype";
 import QuotePriorityField from "@/components/folderPricing/QuotePriorityField.vue";
 import ClientPickerDialog from "@/components/comun/ClientPickerDialog.vue";
+import { explainClientLocked } from "@/components/quoteConsolidation/explainClientLocked";
 
 withDefaults(
   defineProps<{ mostrarBtn?: boolean; editableFlag?: boolean; recargarFlag?: boolean }>(),
@@ -163,6 +164,10 @@ function abrirNuevaCotizacion() {
 }
 // Buscar Cliente: búsqueda paginada en el servidor (ClientPickerDialog); el cliente recién creado se elige solo.
 function abrirModalCliente() {
+  if (pricingStore.quotePair) {
+    explainClientLocked("pricing");
+    return;
+  }
   buscarClienteDialog.value = true;
 }
 function guardarCliente(item: ClienteListado) {

@@ -2,6 +2,7 @@
 import { computed, onMounted, shallowRef, useTemplateRef, watch } from "vue";
 import { storeToRefs } from "pinia";
 import ClientPickerDialog from "@/components/comun/ClientPickerDialog.vue";
+import { explainClientLocked } from "@/components/quoteConsolidation/explainClientLocked";
 import { usePermissions } from "@/composables/usePermissions";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import { useShipmentSubtypeStore } from "@/stores/shipmentSubtype";
@@ -11,7 +12,7 @@ import { withChosenOption } from "@/utils/selectOptions";
 import { required } from "./aduanaQuoteFieldRules";
 import { incotermTitle } from "./aduanaQuoteFormat";
 
-defineProps<{ done: boolean }>();
+const { unified } = defineProps<{ done: boolean; unified: boolean }>();
 const emit = defineEmits<{ continue: [] }>();
 
 const store = useAduanaQuoteStore();
@@ -38,7 +39,9 @@ async function next() {
 }
 
 function pickClient() {
-  pickingClient.value = !readonly.value;
+  if (readonly.value) return;
+  if (unified) explainClientLocked("aduana");
+  else pickingClient.value = true;
 }
 
 function chooseClient(client: ClienteListado) {

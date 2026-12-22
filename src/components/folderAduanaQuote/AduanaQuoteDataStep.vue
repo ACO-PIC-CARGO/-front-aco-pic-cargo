@@ -7,6 +7,7 @@ import AduanaQuoteMainFields from "./AduanaQuoteMainFields.vue";
 import AduanaQuoteConcepts from "./AduanaQuoteConcepts.vue";
 import { cargoProblem } from "./aduanaQuoteRules";
 
+defineProps<{ unified: boolean }>();
 const emit = defineEmits<{ continue: [] }>();
 
 const store = useAduanaQuoteStore();
@@ -51,6 +52,7 @@ defineExpose({ findProblem });
       <AduanaQuoteMainFields
         ref="mainFields"
         :done="showsCargo"
+        :unified="unified"
         @continue="showsCargo = true"
       />
     </v-col>

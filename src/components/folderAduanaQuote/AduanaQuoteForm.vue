@@ -346,6 +346,7 @@ onMounted(async () => {
           >
             <AduanaQuoteDataStep
               ref="dataStep"
+              :unified="Boolean(quotePair)"
               @continue="afterData"
             />
           </v-stepper-window-item>

@@ -6,6 +6,7 @@ import { createVuetify } from "vuetify";
 import * as components from "vuetify/components";
 import * as directives from "vuetify/directives";
 import http from "@/api/http";
+import ClientPickerDialog from "@/components/comun/ClientPickerDialog.vue";
 import AduanaQuoteForm from "@/components/folderAduanaQuote/AduanaQuoteForm.vue";
 import QuoteConsolidationControl from "@/components/quoteConsolidation/QuoteConsolidationControl.vue";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
@@ -378,6 +379,23 @@ describe("editing", () => {
 
       expect(updates().map(({ data }) => (data as { updated_at: string }).updated_at)).toEqual(["2026-12-22T10:00:00", "2026-12-22T11:00:00"]);
     });
+  });
+
+  test.each([
+    ["a unified quote keeps its client: the notice says to undo the unification first", true],
+    ["a quote on its own can change its client", false],
+  ])("%s", async (_, unified) => {
+    pairOfQuote = unified ? [{ pricing_quote_id: 77, pricing_code: "14779", aduana_quote_id: "50", aduana_code: "12-A", sent: false }] : [];
+    await open(editable());
+
+    every<HTMLElement>(".v-text-field").find((field) => field.querySelector("label")?.textContent === "Nombre del cliente")!
+      .querySelector("input")!.click();
+    await flushPromises();
+
+    expect(wrapper!.findComponent(ClientPickerDialog).props("modelValue")).toBe(!unified);
+    expect(vi.mocked(Swal.fire).mock.calls.map(([options]) => (options as unknown as { titleText?: string }).titleText)).toEqual(
+      unified ? ["No se puede cambiar el cliente"] : [],
+    );
   });
 
   test("without permission to edit, the edit address only shows the quote", async () => {

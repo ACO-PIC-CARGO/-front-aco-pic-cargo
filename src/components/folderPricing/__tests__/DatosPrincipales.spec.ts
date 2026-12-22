@@ -8,6 +8,7 @@ import type { SweetAlertOptions } from "sweetalert2";
 import { createVuetify } from "vuetify";
 import * as components from "vuetify/components";
 import * as directives from "vuetify/directives";
+import ClientPickerDialog from "@/components/comun/ClientPickerDialog.vue";
 import DatosPrincipales from "@/components/folderPricing/DatosPrincipales.vue";
 import { FOLDER_NOT_CREATED } from "@/components/folderPricing/quoteRules";
 import { usePricingStore } from "@/stores/pricing";
@@ -140,4 +141,24 @@ test("Ejecutivo and Pricing show no raw id before the executives load, then show
   await flushPromises();
 
   expect([fieldText("Ejecutivo"), fieldText("Pricing")]).toEqual(["ZURITA RAMIREZ CESAR", "ZURITA RAMIREZ CESAR"]);
+});
+
+test("the client of a unified quote cannot be picked again until the unification is undone", async () => {
+  const pricing = await openQuoteInEdit();
+  const clickClient = async () => {
+    document.querySelector<HTMLInputElement>("#nombre")!.click();
+    await flushPromises();
+  };
+  const picking = () => wrapper!.findComponent(ClientPickerDialog).props("modelValue");
+  pricing.quotePair = { pricing_quote_id: 1, pricing_code: "14962", aduana_quote_id: "50", aduana_code: "12-A" };
+
+  await clickClient();
+
+  expect(picking()).toBe(false);
+  expect(swalCalls().map(({ titleText }) => titleText)).toEqual(["No se puede cambiar el cliente"]);
+
+  pricing.quotePair = null;
+  await clickClient();
+
+  expect(picking()).toBe(true);
 });
