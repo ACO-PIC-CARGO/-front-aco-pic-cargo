@@ -102,7 +102,7 @@ async function confirmUndo() {
   if (!pair.value) return;
   const { isConfirmed } = await aduanaNotice("loss", {
     title: "¿Deshacer la unificación?",
-    text: "La cotización de Pricing volverá a mostrar sus propios costos e impuestos de aduana.",
+    text: "La cotización de Pricing recupera los servicios y los costos que tenía antes de unificarse.",
     confirm: "Sí, deshacer",
     cancel: "Cancelar",
   });
