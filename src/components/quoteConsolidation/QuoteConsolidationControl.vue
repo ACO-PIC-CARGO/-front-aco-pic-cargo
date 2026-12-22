@@ -7,7 +7,13 @@ import { hasFailed, notifySuccess, rowsOf } from "@/utils/request";
 import { listConsolidationCandidates, type ConsolidationCandidate, type QuotePair, type QuoteSide } from "./quoteConsolidationApi";
 import { consolidationActions, isDraftCandidate, otherQuoteOf, useQuoteConsolidation } from "./useQuoteConsolidation";
 
-const props = defineProps<{ side: QuoteSide; quoteId: Id; sent: boolean; canChange: boolean }>();
+/** The quote while it is edited: `save` keeps what is on screen before unifying and answers whether to go on. */
+interface QuoteEdition {
+  hasSubtype: boolean;
+  save: (isReady: boolean) => Promise<boolean>;
+}
+
+const props = defineProps<{ side: QuoteSide; quoteId: Id; sent: boolean; canChange: boolean; edition?: QuoteEdition }>();
 /** `preview` asks the screen to open Pricing's preview flow of the unified quote. */
 const emit = defineEmits<{ changed: [pair: QuotePair | null]; preview: [] }>();
 
@@ -63,11 +69,17 @@ async function explainNotReady(candidate: ConsolidationCandidate) {
 }
 
 async function consolidateChosen() {
-  if (chosenId.value === null) return;
-  const chosen = candidates.value.find((candidate) => String(candidate.id) === String(chosenId.value));
-  if (chosen?.aduana_ready === false) return explainNotReady(chosen);
+  const otherId = chosenId.value;
+  if (otherId === null) return;
+  const chosen = candidates.value.find((candidate) => String(candidate.id) === String(otherId));
+  const isReady = chosen?.aduana_ready !== false;
+  if (chosen && !isReady && !props.edition?.hasSubtype) return explainNotReady(chosen);
   consolidating.value = true;
-  const outcome = await consolidate(chosenId.value);
+  if (props.edition && !(await props.edition.save(isReady))) {
+    consolidating.value = false;
+    return;
+  }
+  const outcome = await consolidate(otherId);
   consolidating.value = false;
   if (outcome.ok) {
     await offerPreview(outcome.message);

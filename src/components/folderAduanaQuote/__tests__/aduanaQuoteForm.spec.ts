@@ -7,6 +7,7 @@ import * as components from "vuetify/components";
 import * as directives from "vuetify/directives";
 import http from "@/api/http";
 import AduanaQuoteForm from "@/components/folderAduanaQuote/AduanaQuoteForm.vue";
+import QuoteConsolidationControl from "@/components/quoteConsolidation/QuoteConsolidationControl.vue";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import type { SavedQuote } from "@/types/aduanaQuote";
 import { savedQuote } from "./savedQuoteFixture";
@@ -22,20 +23,24 @@ vi.mock("vue-router", async (original) => ({ ...(await original<object>()), useR
 vi.mock("@/composables/usePermissions", () => ({ usePermissions: () => ({ can, canOpen: (route: string) => can(route, "VER") }) }));
 vi.mock("@/utils/adminCredentials", async (original) => ({ ...(await original<object>()), askAdminCredentials }));
 
-const httpMock = vi.mocked(http as unknown as (config: { url: string; method?: string }) => Promise<{ data: unknown }>);
+const httpMock = vi.mocked(http as unknown as (config: { url: string; method?: string; data?: unknown }) => Promise<{ data: unknown }>);
 const answered = (data: unknown[]) => ({ data: { estadoflag: true, mensaje: "", tipomensaje: "", data } });
 
 let wrapper: VueWrapper | undefined;
 let pairOfQuote: unknown[] = [];
+let candidatesOfQuote: unknown[] = [];
+let conceptsOfSubtype: unknown[] = [];
 
 const open = async (quote: SavedQuote | null, props: { readonly?: boolean } = {}) => {
   httpMock.mockImplementation(async ({ url }) => {
     if (url.includes("aduana_quotes/")) {
       return quote
-        ? answered([{ quote }])
+        ? answered([{ quote: structuredClone(quote) }])
         : { data: { estadoflag: false, mensaje: "No encontramos esta cotización.", tipomensaje: "TMSGINF", data: [] } };
     }
+    if (url.includes("/candidates")) return answered(candidatesOfQuote);
     if (url.includes("quote_consolidation/aduana/")) return answered(pairOfQuote);
+    if (url.includes("aduana_quote_subtype_concepts")) return answered(conceptsOfSubtype);
     return answered([]);
   });
   wrapper = mount(AduanaQuoteForm, {
@@ -81,6 +86,8 @@ beforeEach(() => {
   setActivePinia(createPinia());
   vi.resetAllMocks();
   pairOfQuote = [];
+  candidatesOfQuote = [];
+  conceptsOfSubtype = [];
   can.mockReturnValue(true);
   vi.mocked(Swal.fire).mockResolvedValue({ isConfirmed: true } as never);
   // jsdom takes over 40 seconds to style each auto-grow textarea against Vuetify's CSS.
@@ -264,6 +271,113 @@ describe("editing", () => {
     await open(editable({ approved_at: "2026-12-07T10:00:00" }));
 
     expect(askAdminCredentials).toHaveBeenCalledTimes(1);
+  });
+
+  describe("unifying", () => {
+    const PRICING = { id: "77", code: "14962", created_on: "21/12/2026", status: "COTIZADO", is_complete: null };
+    const CONCEPT = {
+      id: "100", section_id: "1", section: "Despacho", concept: "Honorario", multiplier_code: "1", cost: "0", minimum: "0", use_minimum: false,
+    };
+    const openToUnify = async (quote: SavedQuote, state: { aduana_ready: boolean; aduana_has_subtype: boolean }) => {
+      candidatesOfQuote = [{ ...PRICING, ...state }];
+      await open(quote);
+      httpMock.mockClear();
+    };
+    const unify = async () => {
+      await flushPromises();
+      const control = wrapper!.findComponent(QuoteConsolidationControl).vm as unknown as { chosenId: string; consolidateChosen(): Promise<void> };
+      control.chosenId = PRICING.id;
+      await control.consolidateChosen();
+      await flushPromises();
+    };
+    const changes = () =>
+      httpMock.mock.calls
+        .map(([config]) => config)
+        .filter(({ method, url }) => (method === "put" || method === "post") && /aduana_quotes|quote_consolidation/.test(url))
+        .map(({ method, url }) => `${method} ${url.slice(url.search(/aduana_quotes|quote_consolidation/))}`);
+    const READY = { aduana_ready: true, aduana_has_subtype: true };
+
+    test("what is on screen is saved first, then the quotes are unified and the person stays on the form", async () => {
+      await openToUnify(editable(), READY);
+      useAduanaQuoteStore().header.goods_description = "Repuestos nuevos";
+
+      await unify();
+
+      expect(changes()).toEqual(["put aduana_quotes/50", "post quote_consolidation"]);
+      expect(updates()).toMatchObject([{ data: { is_complete: true, goods_description: "Repuestos nuevos" } }]);
+      expect(push).not.toHaveBeenCalled();
+    });
+
+    test("with nothing changed there is nothing to save, so a pending request to Pricing stays open", async () => {
+      await openToUnify(editable(), READY);
+
+      await unify();
+
+      expect(changes()).toEqual(["post quote_consolidation"]);
+    });
+
+    test("a subtype chosen but not saved yet brings its costs, and is saved with them before unifying", async () => {
+      conceptsOfSubtype = [CONCEPT];
+      await openToUnify(editable({ is_complete: false, aduana_subtype_id: null, aduana_subtype: null, options: [] }), {
+        aduana_ready: false,
+        aduana_has_subtype: false,
+      });
+      useAduanaQuoteStore().header.aduana_subtype_id = 7;
+
+      await unify();
+
+      expect(changes()).toEqual(["put aduana_quotes/50", "post quote_consolidation"]);
+      expect(updates()).toMatchObject([
+        { data: { is_complete: true, aduana_subtype_id: 7, options: [{ selected: true, lines: [{ concept: "Honorario" }] }] } },
+      ]);
+    });
+
+    test("something missing on screen stops it before saving", async () => {
+      await openToUnify(editable(), READY);
+      useAduanaQuoteStore().options.forEach((option) => (option.valid_until = "2020-01-01"));
+
+      await unify();
+
+      expect(changes()).toEqual([]);
+      expect(Swal.fire).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining("vigencia") }));
+    });
+
+    test("a refused save does not unify", async () => {
+      await openToUnify(editable(), READY);
+      useAduanaQuoteStore().header.goods_description = "Repuestos nuevos";
+      httpMock.mockResolvedValue({ data: { estadoflag: false, mensaje: "Esta cotización cambió desde que la abriste.", tipomensaje: "TMSGADV", data: [] } });
+
+      await unify();
+
+      expect(changes()).toEqual(["put aduana_quotes/50"]);
+      expect(Swal.fire).toHaveBeenCalledWith(expect.objectContaining({ text: "Esta cotización cambió desde que la abriste." }));
+    });
+
+    test("without a subtype on screen either, it only says what is missing", async () => {
+      await openToUnify(editable({ is_complete: false, aduana_subtype_id: null, aduana_subtype: null, options: [] }), {
+        aduana_ready: false,
+        aduana_has_subtype: false,
+      });
+
+      await unify();
+
+      expect(changes()).toEqual([]);
+      expect(Swal.fire).toHaveBeenCalledWith(expect.objectContaining({ titleText: "No se puede unificar" }));
+    });
+
+    test("saving again after unifying starts from the last saved version, so it is not refused as outdated", async () => {
+      const quote = editable({ updated_at: "2026-12-22T10:00:00" });
+      await openToUnify(quote, READY);
+      useAduanaQuoteStore().header.goods_description = "Repuestos nuevos";
+      quote.updated_at = "2026-12-22T11:00:00";
+      quote.goods_description = "Repuestos nuevos";
+
+      await unify();
+      await press("GUARDAR");
+      await press("SOLO GUARDAR");
+
+      expect(updates().map(({ data }) => (data as { updated_at: string }).updated_at)).toEqual(["2026-12-22T10:00:00", "2026-12-22T11:00:00"]);
+    });
   });
 
   test("without permission to edit, the edit address only shows the quote", async () => {

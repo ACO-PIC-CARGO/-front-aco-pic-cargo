@@ -128,6 +128,8 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   const saved = ref<SavedQuote | null>(null);
   const readonly = ref(false);
   const editing = computed(() => saved.value !== null && !readonly.value);
+  /** What the server holds of the quote being edited, to tell whether the screen has something left to save. */
+  let savedPayload = "";
   let pendingSync: Promise<string | null> | null = null;
   let pendingSave: Promise<ApiResponse<{ id: Id; number: number }[]>> | null = null;
 
@@ -305,13 +307,14 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     }
     saved.value = quote;
     if (!mode.readonly) {
+      savedPayload = JSON.stringify(payloadOf(true));
       loadPorts("origin", null);
       loadPorts("destination", null);
     }
     return null;
   }
 
-  /** Reads the viewed quote again without closing it: its approval and status change when it is sent. */
+  /** Reads the open quote again without closing it: after it is sent, or after a save that stays on the form. */
   async function refreshSaved() {
     if (!saved.value) return;
     const answer = await request<{ quote: SavedQuote }>({ method: "get", url: url(`aduana_quotes/${saved.value.id}`), headers: JSON_HEADERS });
@@ -319,7 +322,10 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     if (!quote) return;
     header.value = stateFromSaved(quote).header;
     saved.value = quote;
+    savedPayload = JSON.stringify(payloadOf(true));
   }
+
+  const hasChanges = () => JSON.stringify(payloadOf(true)) !== savedPayload;
 
   async function loadPorts(kind: "origin" | "destination", search: string | null) {
     const isLatest = (kind === "origin" ? startPortOrigin : startPortDestination)();
@@ -435,10 +441,8 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     ensureNotes();
   }
 
-  function save(isComplete: boolean) {
-    if (pendingSave) return pendingSave;
-    ensureNotes();
-    const payload = quotePayload(
+  const payloadOf = (isComplete: boolean) =>
+    quotePayload(
       {
         header: header.value,
         cargo: cargo.value,
@@ -449,6 +453,11 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
       context.value,
       { isComplete, isFcl: fcl.value },
     );
+
+  function save(isComplete: boolean) {
+    if (pendingSave) return pendingSave;
+    ensureNotes();
+    const payload = payloadOf(isComplete);
     pendingSave = request<{ id: Id; number: number }>({
       ...(saved.value
         ? { method: "put", url: url(`aduana_quotes/${saved.value.id}`), data: { ...payload, updated_at: saved.value.updated_at, ...withAuthorization(approvedEditAdmin.value) } }
@@ -535,6 +544,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     loadCatalogs,
     openSaved,
     refreshSaved,
+    hasChanges,
     loadPorts,
     syncRoute,
     startCosts,

@@ -132,35 +132,68 @@ async function save(isComplete: boolean, choice?: SaveChoice) {
   }
 }
 
-async function checkAndSave(isComplete: boolean, choice?: SaveChoice) {
-  if (!(await syncRoute())) return;
+/** Explains what keeps the quote from being saved, or answers true. */
+async function passesChecks(isComplete: boolean) {
+  if (!(await syncRoute())) return false;
   const dataProblem = isComplete ? await dataStep.value?.findProblem() : null;
   if (dataProblem) {
     step.value = STEP.data;
     aduanaNotice("notice", dataProblem);
-    return;
+    return false;
   }
   const problem =
     valuesProblem(store.options, store.cargo) ??
     (isComplete ? completeProblem(store.options, store.cargo, moment().format("YYYY-MM-DD")) : null);
   if (problem) {
     aduanaNotice("notice", { title: "Revisa la cotización antes de guardarla", text: problem });
-    return;
+    return false;
   }
-  const saveChoice = choice ?? (canRequest ? await saveChoiceDialog.value?.ask() : "save_only");
-  if (!saveChoice) return;
+  return true;
+}
+
+/** Answers the server's answer once saved, or null after explaining why it was not. */
+async function persist(isComplete: boolean) {
   const answer = await store.save(isComplete);
   if (!answer.estadoflag) {
     aduanaNotice("failure", { title: "No se guardó la cotización", text: answer.mensaje });
-    return;
+    return null;
   }
   notifySuccess(answer.mensaje);
+  return answer;
+}
+
+async function checkAndSave(isComplete: boolean, choice?: SaveChoice) {
+  if (!(await passesChecks(isComplete))) return;
+  const saveChoice = choice ?? (canRequest ? await saveChoiceDialog.value?.ask() : "save_only");
+  if (!saveChoice) return;
+  const answer = await persist(isComplete);
+  if (!answer) return;
   const outcome = await requestPricingAfterSave(saveChoice, { saved: true, quoteId: store.saved?.id ?? rowsOf(answer)[0]?.id });
   await router.push(
     store.saved ? { name: "aduanaQuoteView", params: { quoteId: store.saved.id } } : { name: "aduanaQuoteList" },
   );
   if (outcome) showRequestOutcome(outcome);
 }
+
+/** Unifying works on the saved quote, so what is on screen is saved first, with the subtype's costs when it has none yet. */
+async function saveBeforeUnifying(isReady: boolean) {
+  if (saving.value) return false;
+  if (isReady && !store.hasChanges()) return true;
+  saving.value = true;
+  try {
+    if (!(await syncRoute())) return false;
+    store.startCosts();
+    if (!(await passesChecks(true)) || !(await persist(true))) return false;
+    await store.refreshSaved();
+    return true;
+  } finally {
+    saving.value = false;
+  }
+}
+
+const edition = computed(() =>
+  store.editing ? { hasSubtype: store.header.aduana_subtype_id !== null, save: saveBeforeUnifying } : undefined,
+);
 
 async function authorizeApprovedEdit() {
   const admin = await askAdminCredentials(
@@ -351,6 +384,7 @@ onMounted(async () => {
               :quote-id="store.saved.id"
               :sent="Boolean(store.saved.approved_at)"
               :can-change="canEdit"
+              :edition="edition"
               @changed="(pair) => (quotePair = pair)"
               @preview="pairPreview?.open()"
             />
