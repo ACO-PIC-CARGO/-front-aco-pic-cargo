@@ -7,6 +7,7 @@ import CustomAutocomplete from "../CustomAutocomplete.vue";
 import { useEntitiesStore } from "@/stores/entities";
 import { useMasterusuariosStore } from "@/stores/masterusuarios";
 import type { RolProveedor } from "@/types/entidades";
+import { esShipper } from "./tipoProveedor";
 import { useFilesStore } from "@/stores/files";
 import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { entityEditAllowed } from "@/components/folderEntities/entityEditAllowed";
@@ -66,16 +67,9 @@ watch(
   { immediate: true },
 );
 
+// Shipper por su código (9006), no por el nombre
 function isShipper() {
-  const val = (appStore.itemsDataRoleList as RolProveedor[]).some((v) => {
-    const item = (v.name.split("-")[1] || "").trim().toUpperCase();
-    return (
-      v.id == entitiesStore.proveedor.id_tipoproveedor &&
-      item == "SHIPPER"
-    );
-  });
-
-  return val;
+  return esShipper(appStore.itemsDataRoleList as RolProveedor[], entitiesStore.proveedor.id_tipoproveedor);
 }
 function isNaviera() {
   const val = (appStore.itemsDataRoleList as RolProveedor[]).some((v) => {

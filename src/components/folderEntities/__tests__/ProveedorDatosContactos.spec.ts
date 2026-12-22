@@ -38,9 +38,10 @@ function mountTab(readonly: boolean, { nuevo = false, tipo = 4 } = {}) {
   app.itemsDocumentsPais = [{ id: 1, name: "RUC", description: "Registro Único de Contribuyente" }];
   app.itemsState = [{ id: 15, name: "Shandong" }] as never;
   app.itemsDataRoleList = [
-    { id: 4, name: "01 - PROVEEDOR" },
-    { id: 5, name: "02 - SHIPPER" },
-    { id: 6, name: "03 - NAVIERA" },
+    { id: 4, code: 9023, name: "01 - PROVEEDOR" },
+    // Shipper se reconoce por su código 9006, no por el nombre
+    { id: 5, code: 9006, name: "00 - Shipper" },
+    { id: 6, code: 9002, name: "03 - NAVIERA" },
   ] as never;
   master.lstTipoTransaccion = [{ id: 57, descripcion: "Extranjero", codigo: "02" }] as never;
   master.lstTipoTelefono = [
@@ -126,7 +127,15 @@ test("a shipper must say which product it sells", async () => {
 
   const { valid } = await (wrapper!.vm as unknown as { validarPaso: () => Promise<boolean> }).validarPaso().then((ok) => ({ valid: ok }));
   expect(valid).toBe(false);
-  expect(wrapper!.text()).toContain("Dato Requerido");
+  expect(wrapper!.text()).toContain("Indica los productos que vende (obligatorio para Shipper)");
+});
+
+test("the product is only required for the Shipper code: a renamed type with another code does not ask for it", async () => {
+  mountTab(false, { tipo: 4 });
+  await flushPromises();
+  useEntitiesStore().proveedor.producto = "";
+  await flushPromises();
+  expect(wrapper!.text()).not.toContain("obligatorio para Shipper");
 });
 
 test("a naviera shows its free demurrage days under the service conditions", async () => {

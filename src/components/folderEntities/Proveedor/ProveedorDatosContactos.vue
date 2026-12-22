@@ -489,6 +489,7 @@ watch(
                   <TelefonoVista
                     :telefono="telefono.telefono"
                     :pais-entidad="entitiesStore.proveedor.id_pais"
+                    copiable
                   />
                 </td>
                 <td
@@ -686,6 +687,7 @@ watch(
               <TelefonoVista
                 :telefono="contacto.telefono"
                 :pais-entidad="entitiesStore.proveedor.id_pais"
+                copiable
               />
             </td>
             <td

@@ -515,6 +515,12 @@ const routes = [
         component: () => import("../views/folderPricing/ListPricing.vue"),
       },
       {
+        // PRICING > COTIZACIÓN > COMUNICACIÓN CON PROVEEDORES: llamadas y mensajes con los proveedores
+        path: "folderPricing/comunicacion-proveedores",
+        name: "comunicacionProveedor",
+        component: () => import("../views/folderPricing/ComunicacionProveedor.vue"),
+      },
+      {
         path: "folderPricing/newQuote",
         name: "newQuote",
         component: () => import("../views/folderPricing/NewQuote.vue"),

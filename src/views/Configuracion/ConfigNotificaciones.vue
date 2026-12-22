@@ -48,7 +48,7 @@ const MODULOS: { codigo: Notificacion["modulo"]; titulo: string; icono: string }
 const esPermiso = (n: Notificacion) => n.modulo === "TAREA";
 // cada lista con su gente: códigos de perfil (table_position) que se ofrecen en cada área
 const PERFILES_AREA: Record<Area, string[] | null> = { ADM: ["04", "01"], OPE: ["03", "E43", "01"], USR: null };
-// todas las alertas: por rol (izquierda) y por usuario en árbol Rol → Usuario (derecha)
+// todas las alertas: por usuario, en árbol Rol → Usuario
 const areasDe = (): Area[] => ["USR"];
 
 const appStore = useAppStore();
@@ -140,20 +140,7 @@ const hayCambios = (codigo: string) =>
   (["ADM", "OPE", "USR"] as Area[]).some((area) =>
     ordenados(seleccion.value[codigo]?.[area] ?? []) !== ordenados(guardada.value[codigo]?.[area] ?? []))
   || cambiaronRoles(codigo);
-// roles: nombre con cuántos usuarios de la sucursal lo tienen; también los ya elegidos que no estén en la lista
-const opcionesRoles = (codigo: string): Opcion[] => {
-  const lista: Opcion[] = roles.value.map((r) => ({
-    value: r.id_position,
-    title: r.nombre,
-    subtitle: r.usuarios === 1 ? "1 usuario" : `${r.usuarios} usuarios`,
-  }));
-  const ids = new Set(lista.map((o) => o.value));
-  for (const r of notificaciones.value.find((x) => x.codigo === codigo)?.roles ?? []) {
-    if (!ids.has(r.id_position)) lista.push({ value: r.id_position, title: r.nombre, subtitle: "rol inactivo" });
-  }
-  return lista;
-};
-const rolesGrupo = (codigo: string): GrupoLista[] => [{ key: "roles", title: "", items: opcionesRoles(codigo) }];
+// roles guardados antes de que se configurara solo por usuario (se muestran en un aviso para poder quitarlos)
 const nombreRol = (id: number) =>
   roles.value.find((r) => r.id_position === id)?.nombre
   ?? notificaciones.value.flatMap((n) => n.roles ?? []).find((r) => r.id_position === id)?.nombre
@@ -289,8 +276,8 @@ onMounted(() => {
     <div class="cfgn__banner">
       <span class="cfgn__banner-icon"><v-icon size="26">mdi-bell-ring-outline</v-icon></span>
       <p class="cfgn__banner-text">
-        Elige quién recibe cada alerta: <b>por rol</b> (todos los usuarios de la sucursal con ese rol) o
-        <b>por usuario</b> (abre el árbol Rol › Usuario y marca un rol completo o a cada persona). Les llega como aviso
+        Elige qué <b>usuarios</b> reciben cada alerta: abre la lista, marca un rol completo o pulsa
+        <b>"Ver usuarios"</b> para elegir a cada persona. Les llega como aviso
         en ACO (en vivo o al entrar) y, cuando la alerta trae soporte, con <b>"Ver Soporte"</b> y <b>"Descargar"</b>.
       </p>
     </div>
@@ -380,47 +367,14 @@ onMounted(() => {
 
               <v-expand-transition>
                 <div v-show="abierta === n.codigo">
-                  <!-- por rol y por usuario (Aprobación de cotizaciones) -->
+                  <!-- destinatarios por usuario: árbol Rol › Usuario ("por rol" ya no se configura) -->
                   <div class="cfgn__areas">
-                    <div class="cfgn__area">
-                      <div class="cfgn__areahead">
-                        <v-icon size="22">
-                          mdi-badge-account-horizontal-outline
-                        </v-icon>
-                        Por rol
-                      </div>
-                      <SelectArbol
-                        v-model="seleccionRoles[n.codigo]!"
-                        :grupos="rolesGrupo(n.codigo)"
-                        :disabled="!puedeModificar || guardando === n.codigo"
-                        placeholder="Busca un rol..."
-                        icon="mdi-badge-account-horizontal-outline"
-                        buscar-placeholder="Buscar rol..."
-                        sin-resultados="No hay roles con ese nombre"
-                        nombre-plural="roles elegidos"
-                      />
-                      <p
-                        v-if="!(seleccionRoles[n.codigo]?.length ?? 0)"
-                        class="cfgn__vacio"
-                      >
-                        <v-icon size="18">
-                          mdi-information-outline
-                        </v-icon>
-                        {{ esPermiso(n) ? "Ningún rol puede enviar solicitudes." : "Ningún rol recibe la alerta." }}
-                      </p>
-                      <p
-                        v-else
-                        class="cfgn__lista"
-                      >
-                        {{ esPermiso(n) ? "Pueden enviar" : "La reciben" }} todos los usuarios de la sucursal con: {{ (seleccionRoles[n.codigo] ?? []).map(nombreRol).join(", ") }}
-                      </p>
-                    </div>
                     <div class="cfgn__area">
                       <div class="cfgn__areahead">
                         <v-icon size="22">
                           mdi-account-outline
                         </v-icon>
-                        Por usuario
+                        {{ esPermiso(n) ? "Usuarios que pueden enviar solicitudes" : "Usuarios que reciben la alerta" }}
                       </div>
                       <SelectArbol
                         v-model="seleccion[n.codigo]!.USR"
@@ -458,6 +412,38 @@ onMounted(() => {
                     class="cfgn__auto"
                   >
                     Además, siempre la recibe: <b>{{ n.automatico }}</b>.
+                  </v-alert>
+                  <!-- roles guardados antes (ya no se eligen aquí): se muestran para que no reciban sin que se sepa -->
+                  <v-alert
+                    v-if="(seleccionRoles[n.codigo]?.length ?? 0) || cambiaronRoles(n.codigo)"
+                    type="warning"
+                    variant="tonal"
+                    density="compact"
+                    icon="mdi-badge-account-horizontal-outline"
+                    class="cfgn__auto cfgn__roles"
+                  >
+                    <template v-if="seleccionRoles[n.codigo]?.length">
+                      Por una configuración anterior, {{ esPermiso(n) ? "también pueden enviar" : "también la reciben" }} todos los usuarios con el rol:
+                      <b>{{ (seleccionRoles[n.codigo] ?? []).map(nombreRol).join(", ") }}</b>.
+                    </template>
+                    <template v-else>
+                      Al guardar, {{ esPermiso(n) ? "solo podrán enviar" : "solo la recibirán" }} los usuarios elegidos arriba (se quitan los roles).
+                    </template>
+                    <template
+                      v-if="puedeModificar && seleccionRoles[n.codigo]?.length"
+                      #append
+                    >
+                      <v-btn
+                        variant="outlined"
+                        size="small"
+                        prepend-icon="mdi-close-circle-outline"
+                        class="cfgn__quitar-roles"
+                        :disabled="guardando === n.codigo"
+                        @click="seleccionRoles[n.codigo] = []"
+                      >
+                        Quitar roles
+                      </v-btn>
+                    </template>
                   </v-alert>
 
                   <footer
@@ -615,7 +601,7 @@ onMounted(() => {
 }
 .cfgn__areas {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 20px;
   padding: 0 20px;
 }
@@ -640,6 +626,18 @@ onMounted(() => {
 }
 .cfgn__auto {
   margin: 14px 20px 0;
+}
+.cfgn__roles {
+  color: #7c2d12 !important;
+}
+.cfgn__quitar-roles {
+  color: #9a3412;
+  background: #fff;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.cfgn__roles :deep(.v-alert__prepend .v-icon) {
+  color: #c2410c;
 }
 .cfgn__foot {
   display: flex;

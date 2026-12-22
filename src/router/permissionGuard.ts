@@ -19,5 +19,8 @@ export default function permissionGuard(
 
   const name = screenName(screen);
   Swal.fire({ icon: "warning", text: name ? missingScreenPermission(name) : NO_SCREEN_ACCESS });
-  return from.name ? false : { name: "Main" };
+  // Ya dentro del sistema: se queda en la pantalla donde estaba. Recién ingresado (login, enlace directo o
+  // ?redirect= a una pantalla sin permiso): va al inicio en vez de quedarse en la pantalla de ingreso.
+  const dentroDelSistema = from.matched?.some((r) => r.meta?.requiresAuth) ?? false;
+  return dentroDelSistema ? false : { name: "Main" };
 }

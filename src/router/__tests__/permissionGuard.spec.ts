@@ -5,7 +5,9 @@ import permissionGuard, { NO_SCREEN_ACCESS } from "@/router/permissionGuard";
 
 vi.mock("sweetalert2", () => ({ default: { fire: vi.fn() } }));
 
-const route = (name?: string, meta = {}) => ({ name, meta }) as RouteLocationNormalized;
+// una pantalla con nombre está dentro del sistema (bajo /home, requiresAuth), salvo el Login
+const route = (name?: string, meta = {}) =>
+  ({ name, meta, matched: name && name !== "Login" ? [{ meta: { requiresAuth: true } }] : [] }) as unknown as RouteLocationNormalized;
 
 describe("permissionGuard", () => {
   beforeEach(() => {
@@ -49,6 +51,11 @@ describe("permissionGuard", () => {
 
   test("sends a first navigation to a refused screen to Main", () => {
     expect(permissionGuard(route("lstPosition"), route())).toEqual({ name: "Main" });
+    expect(Swal.fire).toHaveBeenCalledTimes(1);
+  });
+
+  test("sends a refused screen right after login (redirect link) to Main instead of staying on Login", () => {
+    expect(permissionGuard(route("verQuote", { menuRoute: "lstPosition" }), route("Login"))).toEqual({ name: "Main" });
     expect(Swal.fire).toHaveBeenCalledTimes(1);
   });
 

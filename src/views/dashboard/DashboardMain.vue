@@ -1826,7 +1826,7 @@ watch(idRole, async () => {
             <thead>
               <tr>
                 <th />
-                <th>ID</th>
+                <th>Correlativo</th>
                 <th>Proveedor</th>
                 <th>Contacto</th>
                 <th>Correo</th>
@@ -1837,7 +1837,7 @@ watch(idRole, async () => {
                 <td>
                   <v-checkbox v-model="dato.selected" />
                 </td>
-                <td>{{ dato.id_entitie }}</td>
+                <td>{{ dato.correlativo || "—" }}</td>
                 <td>{{ dato.nombre_proveedor }}</td>
                 <td>{{ dato.contacto }}</td>
                 <td>{{ dato.email }}</td>

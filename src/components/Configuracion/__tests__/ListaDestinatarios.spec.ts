@@ -80,3 +80,15 @@ test("unico: picking a user replaces the previous one and there are no select-al
   expect(wrapper.props("modelValue")).toEqual([3]);
   wrapper.unmount();
 });
+
+test("cada rol tiene un botón 'Ver usuarios' que muestra y oculta sus usuarios", async () => {
+  const wrapper = montar();
+  await flushPromises();
+  const boton = () => wrapper.findAll(".ldest__fila--grupo").find((f) => f.text().includes("Administrador"))!.find(".ldest__ver");
+  expect(boton().text()).toContain("Ver usuarios");
+  expect(boton().attributes("aria-expanded")).toBe("false");
+  await boton().trigger("click");
+  await flushPromises();
+  expect(boton().text()).toContain("Ocultar usuarios");
+  expect(boton().attributes("aria-expanded")).toBe("true");
+});

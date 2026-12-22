@@ -495,6 +495,20 @@ describe("entities store", () => {
     expect(swalCall()).toMatchObject({ icon: "warning" });
   });
 
+  test("saving a Shipper (code 9006) without the products it sells is rejected with its own message", async () => {
+    respond({ actualizar_proveedor: accepted([]) });
+    const entities = useEntitiesStore();
+    useAppStore().itemsDataRoleList = [{ id: 6, code: 9006, name: "00 - Shipper" }, { id: 2, code: 9002, name: "00 - Naviera" }] as never;
+    Object.assign(entities.proveedor, completeProvider, { id_tipoproveedor: 6, producto: "  " });
+
+    expect(entities.rejectInvalidProvider()).toBe(true);
+    expect(entities.isStep1Valid).toBe(false);
+    expect(swalCall()).toMatchObject({ text: "Para un proveedor Shipper, indica los productos que vende antes de guardar." });
+
+    Object.assign(entities.proveedor, { id_tipoproveedor: 2 });
+    expect(entities.rejectInvalidProvider()).toBe(false);
+  });
+
   test("actualizarProveedor saves a step of a provider whose step 1 is incomplete", async () => {
     respond({ actualizar_proveedor: accepted([]), proveedor_nota_pago: accepted([]) });
     const entities = useEntitiesStore();

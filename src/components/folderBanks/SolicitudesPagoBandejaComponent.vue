@@ -726,26 +726,30 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
       >
         <template #[`header.data-table-group`] />
         <template #group-header="{ item, columns, toggleGroup, isGroupOpen }">
-          <tr class="spb__grupo">
+          <!-- cabecera de grupo con el color de su estado (franja, fondo e ícono) para que se distinga de las filas -->
+          <tr
+            class="spb__grupo"
+            :class="`spb__grupo--${item.value}`"
+          >
             <td :colspan="columns.length">
               <button
                 type="button"
                 class="spb__grupo-btn"
+                :aria-expanded="isGroupOpen(item)"
                 @click="toggleGroup(item)"
               >
-                <v-icon
-                  size="18"
-                  class="mr-2"
-                >
-                  {{ iconoGrupo(item.value) }}
-                </v-icon>
-                <span>{{ tituloEstado(item.value) }} ({{ item.items.length }})</span>
-                <v-icon
-                  size="18"
-                  class="ml-2"
-                >
-                  {{ isGroupOpen(item) ? "mdi-chevron-up" : "mdi-chevron-down" }}
-                </v-icon>
+                <span class="spb__grupo-icono">
+                  <v-icon size="18">
+                    {{ iconoGrupo(item.value) }}
+                  </v-icon>
+                </span>
+                <span class="spb__grupo-titulo">{{ tituloEstado(item.value) }} ({{ item.items.length }})</span>
+                <span class="spb__grupo-accion">
+                  {{ isGroupOpen(item) ? "Ocultar" : "Mostrar" }}
+                  <v-icon size="18">
+                    {{ isGroupOpen(item) ? "mdi-chevron-up" : "mdi-chevron-down" }}
+                  </v-icon>
+                </span>
               </button>
             </td>
           </tr>
@@ -1606,19 +1610,70 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
 .spb__table :deep(.spb__col-grupo) {
   display: none;
 }
+/* cada estado con su color: --g (fuerte) y --g-suave (fondo) */
+.spb__grupo {
+  --g: #475569;
+  --g-suave: #eef2f7;
+}
+.spb__grupo--LISTO { --g: #15803d; --g-suave: #e6f6ec; }
+.spb__grupo--PENGER { --g: #b45309; --g-suave: #fdf3e2; }
+.spb__grupo--PENADM { --g: #1d4ed8; --g-suave: #e8effd; }
+.spb__grupo--PAGADO { --g: #0f766e; --g-suave: #e3f5f3; }
+.spb__grupo--RECHAZADA { --g: #b91c1c; --g-suave: #fdeaea; }
+.spb__grupo--ELIMINADA { --g: #64748b; --g-suave: #eef1f5; }
 .spb__table :deep(.spb__grupo td) {
-  background: #eef2f7;
+  height: auto !important;
   padding: 0 !important;
+  border-top: 10px solid #fff !important;
+  border-bottom: 2px solid var(--g) !important;
+  background: var(--g-suave);
+  box-shadow: inset 6px 0 0 var(--g);
+}
+.spb__table :deep(tbody tr:first-child.spb__grupo td) {
+  border-top-width: 0 !important;
 }
 .spb__grupo-btn {
   position: sticky;
   left: 0;
   display: inline-flex;
   align-items: center;
-  padding: 8px 16px;
-  font-weight: 700;
-  font-size: 0.9rem;
-  color: #1f3a5f;
+  gap: 12px;
+  padding: 10px 16px 10px 20px;
+  color: var(--g);
+}
+.spb__grupo-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--g);
+  color: #fff;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 15%);
+}
+.spb__grupo-titulo {
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.spb__grupo-accion {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px 2px 10px;
+  border: 1px solid var(--g);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.spb__grupo-btn:hover .spb__grupo-accion,
+.spb__grupo-btn:focus-visible .spb__grupo-accion {
+  background: var(--g);
+  color: #fff;
 }
 .spb__table {
   font-size: 0.85rem;

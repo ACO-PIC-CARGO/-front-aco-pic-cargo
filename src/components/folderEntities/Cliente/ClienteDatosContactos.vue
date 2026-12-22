@@ -444,6 +444,7 @@ watch(
                   <TelefonoVista
                     :telefono="telefono.telefono"
                     :pais-entidad="entitiesStore.cliente.id_pais"
+                    copiable
                   />
                 </td>
                 <td
@@ -664,6 +665,7 @@ watch(
               <TelefonoVista
                 :telefono="contacto.telefono"
                 :pais-entidad="entitiesStore.cliente.id_pais"
+                copiable
               />
             </td>
             <td

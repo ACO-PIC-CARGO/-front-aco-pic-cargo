@@ -6,7 +6,8 @@ import { ESTADOS, PRIORIDADES, TAREA_AVISO_EVENT, abrirTarea, cambiarEstado, cua
 import type { AvisoTarea, CambioEstado, DetalleTarea } from "./tareasApi";
 
 // Detalle de una solicitud: datos, avance, historial (cada paso con su comentario) y los cambios de estado
-// que puede hacer el usuario. Destinatario: En proceso / Registrar avance / Finalizar / Rechazar. Creador: Anular.
+// que puede hacer el usuario. Destinatario: Responder / Volver a escribir comentario / Finalizar / Rechazar.
+// Creador: Anular. Al volver a escribir un comentario, el mismo formulario permite finalizar la solicitud.
 // Se usa dentro del diálogo del sobre y como panel de lectura en el historial (pantalla tipo correo).
 type AvisoListener = (aviso: AvisoTarea) => void;
 interface AvisoSource {
@@ -16,12 +17,24 @@ interface AvisoSource {
 const props = defineProps<{ id: number | null; socket: AvisoSource }>();
 const emit = defineEmits<{ cerrar: []; cambio: []; ocupado: [boolean] }>();
 
-type Accion = { estado: CambioEstado["estado"]; titulo: string; boton: string; icono: string; color: string; ayuda: string };
+// boton: el de la lista de acciones; enviar: el que guarda en el formulario (si no, el mismo "boton")
+type Accion = {
+  estado: CambioEstado["estado"];
+  titulo: string;
+  boton: string;
+  enviar?: string;
+  icono: string;
+  color: string;
+  ayuda: string;
+  // el formulario ofrece también "Finalizar" con el mismo comentario
+  puedeFinalizar?: boolean;
+};
 const ACCIONES: Record<string, Accion> = {
-  iniciar: { estado: "EN_PROCESO", titulo: "Pasar a En proceso", boton: "En proceso", icono: "mdi-progress-wrench", color: "blue-darken-1",
-    ayuda: "Cuenta cómo vas a empezar o qué necesitas." },
-  avance: { estado: "EN_PROCESO", titulo: "Registrar avance", boton: "Registrar avance", icono: "mdi-chart-timeline-variant", color: "blue-darken-1",
-    ayuda: "Cuenta qué avanzaste; sigue En proceso." },
+  iniciar: { estado: "EN_PROCESO", titulo: "Responder", boton: "Responder", enviar: "Enviar respuesta", icono: "mdi-reply-outline",
+    color: "blue-darken-1", ayuda: "Cuenta cómo vas a empezar o qué necesitas." },
+  avance: { estado: "EN_PROCESO", titulo: "Volver a escribir comentario", boton: "Volver a escribir comentario", enviar: "Enviar respuesta",
+    icono: "mdi-comment-edit-outline", color: "blue-darken-1", ayuda: "Cuenta qué avanzaste; la solicitud sigue En proceso.",
+    puedeFinalizar: true },
   finalizar: { estado: "FINALIZADO", titulo: "Finalizar", boton: "Finalizar", icono: "mdi-check-circle-outline", color: "green-darken-1",
     ayuda: "Cuenta qué se hizo. La solicitud queda cerrada." },
   rechazar: { estado: "RECHAZADO", titulo: "Rechazar", boton: "Rechazar", icono: "mdi-close-circle-outline", color: "red-darken-1",
@@ -95,10 +108,10 @@ function elegir(a: Accion) {
   avance.value = tarea.value?.avance ?? 0;
 }
 
-async function confirmar() {
+// a: la acción a guardar (por defecto la del formulario; "Finalizar" desde el formulario de comentario)
+async function confirmar(a: Accion | null = accion.value) {
   intento.value = true;
   const t = tarea.value;
-  const a = accion.value;
   if (!t || !a || !comentario.value.trim() || guardando.value) return;
   guardando.value = true;
   let idPath: number | null = null;
@@ -116,7 +129,7 @@ async function confirmar() {
   const r = await cambiarEstado(t.id, {
     estado: a.estado,
     comentario: comentario.value.trim(),
-    avance: pideAvance.value && usarAvance.value ? avance.value : null,
+    avance: a.estado === "EN_PROCESO" && usarAvance.value ? avance.value : null,
     id_path: idPath,
   });
   guardando.value = false;
@@ -277,7 +290,7 @@ const textoPaso = (p: DetalleTarea["historial"][number]) => {
             variant="outlined"
             class="tdet__form"
           >
-            <v-card-title class="d-flex align-center ga-2 text-body-1 font-weight-bold">
+            <v-card-title class="d-flex align-center ga-2 text-body-large font-weight-bold">
               <v-icon :color="accion.color">
                 {{ accion.icono }}
               </v-icon>
@@ -333,7 +346,7 @@ const textoPaso = (p: DetalleTarea["historial"][number]) => {
                 :disabled="guardando"
               />
             </v-card-text>
-            <v-card-actions>
+            <v-card-actions class="tdet__form-acciones">
               <span
                 v-if="guardando"
                 class="tdet__paso"
@@ -347,13 +360,23 @@ const textoPaso = (p: DetalleTarea["historial"][number]) => {
                 Cancelar
               </v-btn>
               <v-btn
+                v-if="accion.puedeFinalizar"
+                color="green-darken-1"
+                variant="outlined"
+                prepend-icon="mdi-check-circle-outline"
+                :disabled="guardando"
+                @click="confirmar(ACCIONES.finalizar!)"
+              >
+                Enviar respuesta y finalizar
+              </v-btn>
+              <v-btn
                 :color="accion.color"
                 variant="flat"
                 :prepend-icon="accion.icono"
                 :loading="guardando"
-                @click="confirmar"
+                @click="confirmar()"
               >
-                {{ accion.boton }}
+                {{ accion.enviar ?? accion.boton }}
               </v-btn>
             </v-card-actions>
           </v-card>
@@ -429,4 +452,11 @@ const textoPaso = (p: DetalleTarea["historial"][number]) => {
 .tdet__cuando { margin-left: 6px; font-size: 0.75rem; color: #6b7280; }
 .tdet__paso-avance { font-size: 0.8rem; color: #1e6fd9; font-weight: 600; }
 .tdet__comentario { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: #374151; }
+.tdet__form-acciones {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tdet__form-acciones > .v-btn {
+  margin-inline-start: 0 !important;
+}
 </style>

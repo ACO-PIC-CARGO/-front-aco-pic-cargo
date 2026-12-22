@@ -6,6 +6,7 @@ import { useEntitiesStore } from "@/stores/entities";
 import { useMasterusuariosStore } from "@/stores/masterusuarios";
 import type { Pais } from "@/types/catalogos";
 import type { RolProveedor } from "@/types/entidades";
+import { esShipper } from "./tipoProveedor";
 import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 
 const EMAIL_PATTERN =
@@ -36,7 +37,8 @@ export function useDatosProveedor(
       return v.id == entitiesStore.proveedor.id_tipoproveedor && item == kind;
     });
   }
-  const isShipper = () => isTipo("SHIPPER");
+  // Shipper por su código (9006), no por el nombre
+  const isShipper = () => esShipper(appStore.itemsDataRoleList as RolProveedor[], entitiesStore.proveedor.id_tipoproveedor);
   const isNaviera = () => isTipo("NAVIERA");
   const isAlmacen = () => isTipo("ALMACEN");
 
@@ -96,7 +98,7 @@ export function useDatosProveedor(
     return true;
   }
   function validarProducto(v: string | null | undefined) {
-    if (isShipper() && !v) return "Dato Requerido";
+    if (isShipper() && !String(v ?? "").trim()) return "Indica los productos que vende (obligatorio para Shipper)";
     return true;
   }
   function validarDiasPositivos(v: unknown) {

@@ -53,7 +53,11 @@ const headers = computed<Column[]>(() => [
   { key: "created_at", title: "Fecha de Creación", icon: "mdi-calendar-month-outline", minWidth: "116px" },
   { key: "nombrecompleto", title: "Nombre Completo", icon: "mdi-account-outline", minWidth: "220px" },
   ...(props.providers
-    ? [{ key: "tipo_proveedor", title: "Tipo de Proveedor", icon: "mdi-tag-outline", minWidth: "160px", align: "center" as const }]
+    ? [
+        { key: "tipo_proveedor", title: "Tipo de Proveedor", icon: "mdi-tag-outline", minWidth: "160px", align: "center" as const },
+        // obligatorio en Shipper; se filtra con "Producto que vende" del panel de filtros
+        { key: "producto", title: "Productos que vende", icon: "mdi-cube-outline", minWidth: "200px" },
+      ]
     : []),
   { key: "telefono", title: "Teléfono", icon: "mdi-phone-outline", minWidth: "160px" },
   { key: "email", title: "Email", icon: "mdi-email-outline", minWidth: "190px" },
@@ -179,6 +183,16 @@ watch(pageCount, (count) => {
           >
             {{ item.tipo_proveedor }}
           </span>
+        </template>
+        <template #[`item.producto`]="{ item }">
+          <span
+            v-if="item.producto"
+            class="entity-list__producto"
+          >{{ item.producto }}</span>
+          <span
+            v-else
+            class="entity-list__sub"
+          >—</span>
         </template>
         <template #[`item.telefono`]="{ item }">
           <a
@@ -444,6 +458,12 @@ watch(pageCount, (count) => {
   color: var(--el-blue);
 }
 
+.entity-list__producto {
+  display: block;
+  font-size: 0.85rem;
+  color: #334155;
+  overflow-wrap: anywhere;
+}
 .entity-list__mono {
   font-variant-numeric: tabular-nums;
 }

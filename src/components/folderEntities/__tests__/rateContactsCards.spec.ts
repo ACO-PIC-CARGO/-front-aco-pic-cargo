@@ -82,3 +82,26 @@ test("while editing, Agregar Contacto adds a new contact to its own list through
   expect(entities.itemsExportacion[1]).toMatchObject({ id: 0, code: "E", contacto: "Ana Ruiz", email: "ana@kylinindustry.com", estado: true });
   expect(entities.itemsImportacion).toHaveLength(1);
 });
+
+test("la papelera pregunta '¿Desea eliminar?' y deja inactivo el contacto; restaurar pregunta '¿Desea activar?'", async () => {
+  const Swal = (await import("sweetalert2")).default as unknown as { fire: ReturnType<typeof vi.fn> };
+  const entities = await mountTab(false);
+  expect(wrapper!.find(".v-switch").exists()).toBe(false);
+
+  Swal.fire.mockResolvedValueOnce({ isConfirmed: false });
+  await wrapper!.get('[aria-label="Eliminar contacto Li Sheng"]').trigger("click");
+  await flushPromises();
+  expect(Swal.fire).toHaveBeenLastCalledWith(expect.objectContaining({ title: "¿Desea eliminar el contacto?" }));
+  expect(entities.itemsImportacion[0]!.estado).toBe(true);
+
+  Swal.fire.mockResolvedValueOnce({ isConfirmed: true });
+  await wrapper!.get('[aria-label="Eliminar contacto Li Sheng"]').trigger("click");
+  await flushPromises();
+  expect(entities.itemsImportacion[0]!.estado).toBe(false);
+
+  Swal.fire.mockResolvedValueOnce({ isConfirmed: true });
+  await wrapper!.get('[aria-label="Activar contacto Wang Chen"]').trigger("click");
+  await flushPromises();
+  expect(Swal.fire).toHaveBeenLastCalledWith(expect.objectContaining({ title: "¿Desea activar el contacto?" }));
+  expect(entities.itemsExportacion[0]!.estado).toBe(true);
+});

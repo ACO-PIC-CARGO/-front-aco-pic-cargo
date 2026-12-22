@@ -102,11 +102,48 @@ async function saveDialog() {
   dialogOpen.value = false;
 }
 
-// A contact not saved yet can be removed; a saved one is turned off with its Estado instead.
-function eliminar(code: Grupo, item: DatoTarifaProveedor) {
+// Papelera: un contacto aún no guardado se quita de la lista; uno guardado queda Inactivo (deja de recibir
+// el correo para pedir tarifas). Restaurar lo vuelve a activar. Ambos piden confirmación y se aplican al guardar.
+const ALCANCE_GUARDAR = "El cambio se aplica al guardar los contactos.";
+async function eliminar(code: Grupo, item: DatoTarifaProveedor) {
+  const nombre = item.contacto || "este contacto";
+  const { isConfirmed } = await Swal.fire({
+    icon: "warning",
+    title: "¿Desea eliminar el contacto?",
+    html: item.id
+      ? `<b>${escaparHtml(nombre)}</b> quedará inactivo y ya no recibirá el correo para pedir tarifas.<br>${ALCANCE_GUARDAR}`
+      : `<b>${escaparHtml(nombre)}</b> se quitará de la lista.`,
+    showCancelButton: true,
+    confirmButtonText: "Sí, eliminar",
+    cancelButtonText: "Cancelar",
+    confirmButtonColor: "#d32f2f",
+    reverseButtons: true,
+    focusCancel: true,
+  });
+  if (!isConfirmed) return;
+  if (item.id) {
+    item.estado = false;
+    return;
+  }
   const items = lista(code);
   const index = items.indexOf(item);
   if (index !== -1) items.splice(index, 1);
+}
+async function activar(item: DatoTarifaProveedor) {
+  const { isConfirmed } = await Swal.fire({
+    icon: "question",
+    title: "¿Desea activar el contacto?",
+    html: `<b>${escaparHtml(item.contacto || "Este contacto")}</b> volverá a recibir el correo para pedir tarifas.<br>${ALCANCE_GUARDAR}`,
+    showCancelButton: true,
+    confirmButtonText: "Sí, activar",
+    cancelButtonText: "Cancelar",
+    confirmButtonColor: "#1d8a4e",
+    reverseButtons: true,
+  });
+  if (isConfirmed) item.estado = true;
+}
+function escaparHtml(texto: string) {
+  return texto.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
 async function guardarContactos() {
@@ -268,18 +305,7 @@ onMounted(async () => {
               >—</span>
             </td>
             <td class="text-center">
-              <v-switch
-                v-if="editing"
-                :model-value="activo(item)"
-                class="d-inline-flex"
-                color="#1d8a4e"
-                density="compact"
-                hide-details
-                :aria-label="`Activo: ${item.contacto}`"
-                @update:model-value="item.estado = !!$event"
-              />
               <span
-                v-else
                 class="prov-estado"
                 :class="activo(item) ? 'prov-estado--activo' : 'prov-estado--inactivo'"
               >{{ activo(item) ? "Activo" : "Inactivo" }}</span>
@@ -297,15 +323,40 @@ onMounted(async () => {
                   :aria-label="`Editar contacto ${item.contacto}`"
                   @click="openDialog(grupo.code, item)"
                 />
-                <v-btn
-                  v-if="!item.id"
-                  class="cli-row-delete"
-                  variant="flat"
-                  size="small"
-                  icon="mdi-delete-outline"
-                  :aria-label="`Quitar contacto ${item.contacto}`"
-                  @click="eliminar(grupo.code, item)"
-                />
+                <v-tooltip
+                  v-if="activo(item)"
+                  text="Eliminar contacto"
+                  location="top"
+                >
+                  <template #activator="{ props: tip }">
+                    <v-btn
+                      v-bind="tip"
+                      class="cli-row-delete"
+                      variant="flat"
+                      size="small"
+                      icon="mdi-delete-outline"
+                      :aria-label="`Eliminar contacto ${item.contacto}`"
+                      @click="eliminar(grupo.code, item)"
+                    />
+                  </template>
+                </v-tooltip>
+                <v-tooltip
+                  v-else
+                  text="Activar contacto"
+                  location="top"
+                >
+                  <template #activator="{ props: tip }">
+                    <v-btn
+                      v-bind="tip"
+                      class="prov-row-restore"
+                      variant="flat"
+                      size="small"
+                      icon="mdi-delete-restore"
+                      :aria-label="`Activar contacto ${item.contacto}`"
+                      @click="activar(item)"
+                    />
+                  </template>
+                </v-tooltip>
               </div>
             </td>
           </tr>
@@ -510,6 +561,12 @@ onMounted(async () => {
 }
 
 .tone-green {
+  color: #1d8a4e;
+  background: #e2f4ea;
+}
+
+.prov-row-restore.v-btn {
+  border-radius: 8px;
   color: #1d8a4e;
   background: #e2f4ea;
 }

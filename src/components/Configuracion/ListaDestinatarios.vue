@@ -16,7 +16,10 @@ const props = withDefaults(defineProps<{
   nombrePlural?: string;
   // una sola opción: marcar una desmarca la anterior y no hay "Seleccionar todos" ni casilla de grupo
   unico?: boolean;
+  // botón de cada grupo: "Ver usuarios" / "Ocultar"
+  nombreHijos?: string;
 }>(), {
+  nombreHijos: "usuarios",
   disabled: false,
   buscarPlaceholder: "Buscar...",
   sinResultados: "No hay resultados con ese texto",
@@ -139,17 +142,6 @@ const altoLista = computed(() => Math.min(Math.max(filas.value.length, 1), 7) * 
           v-if="fila.tipo === 'grupo'"
           class="ldest__fila ldest__fila--grupo"
         >
-          <button
-            type="button"
-            class="ldest__flecha"
-            :aria-expanded="estaAbierto(fila.grupo.key)"
-            :aria-label="estaAbierto(fila.grupo.key) ? `Cerrar ${fila.grupo.title}` : `Abrir ${fila.grupo.title}`"
-            @click="alternarGrupo(fila.grupo.key)"
-          >
-            <v-icon size="20">
-              {{ estaAbierto(fila.grupo.key) ? "mdi-chevron-down" : "mdi-chevron-right" }}
-            </v-icon>
-          </button>
           <v-checkbox-btn
             v-if="!unico"
             :model-value="estadoDe(idsDe(fila.grupo.items)) === 'todos'"
@@ -169,6 +161,27 @@ const altoLista = computed(() => Math.min(Math.max(filas.value.length, 1), 7) * 
               {{ idsDe(fila.grupo.items).filter((id) => elegidos.has(id)).length }} de {{ idsDe(fila.grupo.items).length }}
               {{ fila.grupo.subtitle ? `· ${fila.grupo.subtitle}` : "" }}
             </span>
+          </button>
+          <!-- "Ver usuarios" en vez de una flecha: se entiende sin explicación -->
+          <button
+            v-if="!busqueda.trim()"
+            type="button"
+            class="ldest__ver"
+            :class="{ 'ldest__ver--abierto': estaAbierto(fila.grupo.key) }"
+            :aria-expanded="estaAbierto(fila.grupo.key)"
+            :aria-label="`${estaAbierto(fila.grupo.key) ? 'Ocultar' : 'Ver'} ${nombreHijos} de ${fila.grupo.title}`"
+            @click="alternarGrupo(fila.grupo.key)"
+          >
+            <v-icon size="18">
+              mdi-account-group
+            </v-icon>
+            {{ estaAbierto(fila.grupo.key) ? `Ocultar ${nombreHijos}` : `Ver ${nombreHijos}` }}
+            <v-icon
+              size="18"
+              class="ldest__ver-flecha"
+            >
+              mdi-chevron-right
+            </v-icon>
           </button>
         </div>
         <label
@@ -256,21 +269,56 @@ const altoLista = computed(() => Math.min(Math.max(filas.value.length, 1), 7) * 
   border-bottom: 1px solid #f1f4f9;
   cursor: pointer;
 }
+/* la casilla de Vuetify crece (flex: 1 0) y empujaba el texto al centro */
+.ldest__fila > :deep(.v-selection-control) {
+  flex: 0 0 auto;
+}
 .ldest__fila--grupo {
   background: #f6f9fe;
   cursor: default;
 }
 .ldest__fila--hijo {
-  padding-left: 48px;
+  padding-left: 40px;
 }
-.ldest__flecha {
+.ldest__ver {
   display: inline-flex;
-  color: #0b2a5b;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 10px 4px 14px;
+  border: 1px solid #bfd3f8;
+  border-radius: 999px;
+  background: #f5f8ff;
+  color: #1e4fd6;
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgb(30 79 214 / 8%);
+  transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.ldest__ver:hover,
+.ldest__ver:focus-visible {
+  border-color: #1e4fd6;
+  background: #e8f0ff;
+  box-shadow: 0 2px 6px rgb(30 79 214 / 16%);
+}
+.ldest__ver-flecha {
+  transition: transform 0.2s;
+}
+/* abierto: la flecha gira hacia abajo y el botón queda marcado */
+.ldest__ver--abierto {
+  border-color: #1e4fd6;
+  background: #e8f0ff;
+}
+.ldest__ver--abierto .ldest__ver-flecha {
+  transform: rotate(90deg);
 }
 .ldest__texto {
   display: flex;
   flex: 1;
   flex-direction: column;
+  align-items: flex-start;
   min-width: 0;
   text-align: left;
   line-height: 1.25;

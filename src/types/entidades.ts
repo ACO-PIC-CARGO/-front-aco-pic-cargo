@@ -99,6 +99,8 @@ export interface DatoTarifaProveedor {
   id?: number;
   code?: string;
   id_entitie?: number;
+  // correlativo del proveedor (7 dígitos, como en el listado de proveedores)
+  correlativo?: string | null;
   nombre_proveedor?: string;
   contacto: string;
   email: string;
@@ -197,6 +199,8 @@ export interface FiltroEntidad {
 
 export interface EntidadListado {
   id: number;
+  // proveedores: "Producto que Vende"
+  producto?: string | null;
   correlativo?: number | string;
   acronym_document?: string;
   document?: string;

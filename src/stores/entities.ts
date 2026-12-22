@@ -23,6 +23,7 @@ import type {
   Persona,
   Proveedor,
   ProveedorDetalle,
+  RolProveedor,
   ShipperCliente,
   TarifaEntidad,
   TelefonoEntidad,
@@ -39,6 +40,7 @@ import {
 import { CONNECTION_ERROR_MESSAGE, request } from "@/utils/request";
 import { sessionBranchId } from "@/utils/sesion";
 import { useNotasPagoProveedor } from "@/composables/useNotasPagoProveedor";
+import { esShipper } from "@/components/folderEntities/Proveedor/tipoProveedor";
 // import { isReadonly } from "vue";
 // console.log(router )
 
@@ -50,6 +52,8 @@ const isInvalidEmail = (email: string | null | undefined) =>
   Boolean(email) && !EMAIL_PATTERN.test(email!);
 const INVALID_PROVIDER_STEP_MESSAGES: Record<number, string> = {
   1: "Completa el nombre, el tipo de proveedor, si es nacional o extranjero y el país del proveedor, y revisa su correo antes de guardar.",
+  // paso 1 por "Producto que Vende" vacío en un Shipper
+  11: "Para un proveedor Shipper, indica los productos que vende antes de guardar.",
   2: "Completa el tipo y el número de cada teléfono, y el nombre, el tipo y el número de cada contacto antes de guardar.",
   3: "Completa la fecha de cada convenio y la fecha y el código de cada tarifa, y revisa sus correos de soporte antes de guardar.",
   4: "Completa la cuenta, el CCI, el banco y la moneda de cada cuenta bancaria; si el proveedor es extranjero, también el SWIFT y el intermediario.",
@@ -553,6 +557,9 @@ export const useEntitiesStore = defineStore("entities", () => {
     ) {
       return 1;
     }
+    if (esShipper(useAppStore().itemsDataRoleList as RolProveedor[], provider.id_tipoproveedor) && !String(provider.producto ?? "").trim()) {
+      return 11;
+    }
     if (
       lstTelefonos.value.some((v) => !v.id_tipotelefono || !v.telefono) ||
       lstContactos.value.some(
@@ -594,7 +601,8 @@ export const useEntitiesStore = defineStore("entities", () => {
   }
 
   function rejectInvalidProvider(): boolean {
-    const step = firstInvalidProviderStep();
+    const codigo = firstInvalidProviderStep();
+    const step = codigo === 11 ? 1 : codigo;
     isStep1Valid.value = step !== 1;
     isStep2Valid.value = step !== 2;
     isStep3Valid.value = step !== 3;
@@ -603,7 +611,7 @@ export const useEntitiesStore = defineStore("entities", () => {
       Swal.fire({
         icon: "warning",
         title: "Aviso",
-        text: INVALID_PROVIDER_STEP_MESSAGES[step],
+        text: INVALID_PROVIDER_STEP_MESSAGES[codigo],
       });
     return step !== 0;
   }
