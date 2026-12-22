@@ -348,9 +348,10 @@ function cerrarDialogoSequenceInstructivo() {
     return;
   }
   Swal.fire({
-    icon: "warning",
-    title: "Advertencia",
-    text: "Si cierra esta pestaña no se guardará ningún cambio. Está seguro de cerrar esta pestaña.",
+    // El instructivo se guarda solo con cada dato y paso (y con "Guardar borrador"): al cerrar no se pierde nada.
+    icon: "question",
+    title: "¿Cerrar el instructivo?",
+    text: "Lo que llenaste queda guardado como borrador. Al abrirlo de nuevo seguirás desde el mismo paso.",
     allowEnterKey: false,
     allowEscapeKey: false,
     allowOutsideClick: false,

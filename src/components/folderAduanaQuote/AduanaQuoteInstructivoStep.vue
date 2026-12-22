@@ -269,9 +269,10 @@ function cerrarDialogoSequenceInstructivo() {
     modoVista.value = false;
     return;
   }
-  aduanaNotice("loss", {
+  // El instructivo se guarda solo con cada dato y paso (y con "Guardar borrador"): al cerrar no se pierde nada.
+  aduanaNotice("question", {
     title: "¿Cerrar el instructivo?",
-    text: "No se guardará ningún cambio.",
+    text: "Lo que llenaste queda guardado como borrador. Al abrirlo de nuevo seguirás desde el mismo paso.",
     confirm: "Sí, cerrar",
     cancel: "Cancelar",
     allowEnterKey: false,
