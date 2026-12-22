@@ -719,7 +719,7 @@ onMounted(async () => {
           density="compact"
         >
           <template v-if="house.unified_with!.id_master">
-            {{ house.quote }} está unificada con {{ house.unified_with!.quote }}. Sus montos están en el expediente {{ house.unified_with!.code_master }}.
+            {{ house.quote }} está unificada con {{ house.unified_with!.quote }}. Los montos de {{ house.unified_with!.quote }} están en el expediente {{ house.unified_with!.code_master }}.
           </template>
           <template v-else>
             {{ house.quote }} está unificada con {{ house.unified_with!.quote }}, que aún no se envía a Operaciones.
@@ -759,7 +759,7 @@ onMounted(async () => {
                 class="cg-total"
                 :class="`cg-total--${stage}`"
               >
-                {{ stage === "pr" ? "Pricing" : "Operaciones" }}
+                {{ stage.toUpperCase() }}
                 · Ingresos: <b>{{ part.income[stage].toFixed(2) }}</b>
                 · Costos: <b>{{ part.cost[stage].toFixed(2) }}</b>
                 · Profit: <b>{{ (part.income[stage] - part.cost[stage]).toFixed(2) }} USD</b>

@@ -185,7 +185,7 @@ test("a unified quote whose pair is in another expediente says where it is, and 
   houses = [{ ...ADUANA_HOUSE, unified_with: { quote: "COT-900", here: false, id_master: 6, code_master: "2026-01763" } }];
   await show(FrmControlGastosComponent, { editable: false });
   expect(await partsShown()).toEqual([]);
-  expect(document.body.textContent).toContain("COT-11-A está unificada con COT-900. Sus montos están en el expediente 2026-01763.");
+  expect(document.body.textContent).toContain("COT-11-A está unificada con COT-900. Los montos de COT-900 están en el expediente 2026-01763.");
   wrapper!.unmount();
 
   houses = [{ ...ADUANA_HOUSE, unified_with: { quote: "COT-900", here: false, id_master: null, code_master: null } }];
