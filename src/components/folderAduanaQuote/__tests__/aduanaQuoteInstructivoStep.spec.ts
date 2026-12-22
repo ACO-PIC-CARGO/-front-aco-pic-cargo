@@ -12,6 +12,7 @@ import { useAppStore } from "@/stores/app";
 import { usePricingStore } from "@/stores/pricing";
 import Swal from "sweetalert2";
 import moment from "moment";
+import type { SavedQuote } from "@/types/aduanaQuote";
 import { savedQuote } from "./savedQuoteFixture";
 
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
@@ -58,10 +59,13 @@ vi.mock("../aduanaQuoteInstructivoApi", () => ({
   printAduanaInstructivo: vi.fn(),
 }));
 
-const mountStep = async (validUntil = "2099-12-31", { approvedAt = null }: { approvedAt?: string | null } = {}) => {
+const mountStep = async (
+  validUntil = "2099-12-31",
+  { approvedAt = null, ...fields }: { approvedAt?: string | null } & Partial<SavedQuote> = {},
+) => {
   setActivePinia(createPinia());
   sessionStorage.setItem("dataUser", JSON.stringify([{ id: 5, id_branch: 1, id_pais: 1 }]));
-  useAduanaQuoteStore().saved = savedQuote({ approved_at: approvedAt, options: [{ ...savedQuote().options[1]!, valid_until: validUntil }] });
+  useAduanaQuoteStore().saved = savedQuote({ approved_at: approvedAt, options: [{ ...savedQuote().options[1]!, valid_until: validUntil }], ...fields });
   const pricing = usePricingStore();
   for (const loader of ["getShipment", "getModality", "getIncoterms", "getPersonalPricing"] as const) {
     vi.spyOn(pricing, loader).mockResolvedValue(undefined as never);
@@ -73,6 +77,17 @@ const mountStep = async (validUntil = "2099-12-31", { approvedAt = null }: { app
 };
 
 describe("step 5 of an Aduanas quote", () => {
+  test("an exempt quote shows its tariff line and opens its SUNAT capture; one that is not, neither", async () => {
+    const captura_advalorem = { id: 5, ruta: "uploads/sunat.pdf", name: "sunat.pdf" };
+    const exempt = await mountStep(undefined, { exonera_advalorem: true, partida_arancelaria: "8471.30", captura_advalorem });
+    expect(exempt.wrapper.text()).toContain("8471.30");
+    expect(exempt.wrapper.text()).toContain("Ver archivo");
+
+    const notExempt = await mountStep(undefined, { exonera_advalorem: false });
+    expect(notExempt.wrapper.text()).toContain("Certificado de Origen");
+    expect(notExempt.wrapper.text()).not.toContain("Ver archivo");
+  });
+
   test("choosing Tráfico sends the quote to Tráfico after the instructivo instead of approving it", async () => {
     const { wrapper } = await mountStep();
 

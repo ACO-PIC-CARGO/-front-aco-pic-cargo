@@ -1,5 +1,6 @@
 import type { Amount, QuoteCargo, QuoteHeader, QuoteOption, QuoteTax } from "@/types/aduanaQuote";
-import { accent, pill, type AduanaNotice } from "@/utils/aduanaNotice";
+import type { AdValoremCotizacion } from "@/types/cotizacion";
+import { accent, pill, strong, type AduanaNotice } from "@/utils/aduanaNotice";
 import { PERCENT_CODES, filled, isWhole, toNumber } from "./aduanaQuoteQuantity";
 
 const GOODS_COMPONENTS = ["FOB", "FREIGHT", "INSURANCE"];
@@ -47,6 +48,22 @@ export const cargoProblem = (cargo: QuoteCargo, fcl: boolean): AduanaNotice | nu
     title: "Faltan los datos de la carga",
     steps: [["Ingresa ", accent("bultos, peso y volumen"), "."], ["Pulsa ", pill("Agregar.")]],
   };
+};
+
+/** Asked with the customs taxes, even when they are unchecked: being exempt may be the reason. */
+export const asksAdValorem = (options: QuoteOption[]) => options.some((option) => option.selected && option.goods_taxes.length > 0);
+
+export const adValoremProblem = (options: QuoteOption[], answer: AdValoremCotizacion): AduanaNotice | null => {
+  if (!asksAdValorem(options) || answer.exonera === false) return null;
+  const missing =
+    answer.exonera === null
+      ? [["Indica si exonera el ", strong("Ad Valorem"), " con Certificado de Origen."]]
+      : [
+          ...(filled(answer.partida.trim()) ? [] : [["Indica la ", strong("partida arancelaria.")]]),
+          ...(answer.captura ? [] : [["Sube la ", strong("captura de SUNAT"), " donde se validó."]]),
+        ];
+  if (!missing.length) return null;
+  return { title: "Falta el Ad Valorem", steps: [["En ", accent("Costos"), ", ve a ", pill("Impuestos de aduana.")], ...missing] };
 };
 
 /** What blocks any save, draft or complete: negative values, or an option with decimal transit days, no validity or a blank concept. */

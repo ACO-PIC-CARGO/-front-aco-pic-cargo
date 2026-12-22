@@ -1,4 +1,4 @@
-import type { DatosPrincipales } from "@/types/cotizacion";
+import type { AdValoremCotizacion, DatosPrincipales } from "@/types/cotizacion";
 import type { TaxBaseRow } from "@/components/Configuracion/Aduanas/aduanaTaxCalculator";
 import type { AduanaTax, TaxCalc, TaxEffect, TaxScope } from "@/types/aduanaCatalog";
 import type { MessageDirection } from "@/components/folderPricing/InternalCommunication/messageLabel";
@@ -246,6 +246,10 @@ export interface SavedQuote
   notes: { kind: NoteKind; text: string }[];
   /** The first message of its thread with Pricing, written with the quote. */
   pricing_notes: string | null;
+  /** Whether the certificate of origin exempts the Ad Valorem; null while nobody answered. */
+  exonera_advalorem: boolean | null;
+  partida_arancelaria: string | null;
+  captura_advalorem: AdValoremCotizacion["captura"];
   /** Set once it is sent to Operaciones or Tráfico. */
   approved_at?: string | null;
   /** The Pricing quote that created it; not a unification. */

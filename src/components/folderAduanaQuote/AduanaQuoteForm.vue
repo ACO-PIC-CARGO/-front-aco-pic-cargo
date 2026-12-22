@@ -24,7 +24,7 @@ import AduanaQuoteNotesStep from "./AduanaQuoteNotesStep.vue";
 import { bornFromPricing } from "./aduanaQuoteBornFromPricing";
 import { requestPricingAfterSave, showRequestOutcome, type SaveChoice } from "./aduanaQuoteFlow";
 import { dollars } from "./aduanaQuoteFormat";
-import { completeProblem, valuesProblem } from "./aduanaQuoteRules";
+import { adValoremProblem, completeProblem, valuesProblem } from "./aduanaQuoteRules";
 
 /** Without a quote the form creates one; with it, it edits the saved quote, or only shows it when read-only. */
 const props = defineProps<{ quoteId?: string; readonly?: boolean }>();
@@ -146,6 +146,12 @@ async function passesChecks(isComplete: boolean) {
     (isComplete ? completeProblem(store.options, store.cargo, moment().format("YYYY-MM-DD")) : null);
   if (problem) {
     aduanaNotice("notice", { title: "Revisa la cotización antes de guardarla", text: problem });
+    return false;
+  }
+  const unanswered = isComplete ? adValoremProblem(store.options, store.adValorem) : null;
+  if (unanswered) {
+    goToSale();
+    aduanaNotice("notice", unanswered);
     return false;
   }
   return true;

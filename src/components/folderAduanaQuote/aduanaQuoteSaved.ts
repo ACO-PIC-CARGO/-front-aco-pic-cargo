@@ -8,6 +8,7 @@ import type {
   SavedQuote,
   SavedTax,
 } from "@/types/aduanaQuote";
+import type { AdValoremCotizacion } from "@/types/cotizacion";
 import { newKey } from "./aduanaQuoteLines";
 import type { QuoteState } from "./aduanaQuotePayload";
 
@@ -33,6 +34,12 @@ const optionFromSaved = (option: SavedOption): QuoteOption => ({
   ...option,
   lines: option.lines.map(lineFromSaved),
   goods_taxes: option.goods_taxes.map(taxFromSaved),
+});
+
+export const adValoremFromSaved = (quote: SavedQuote): AdValoremCotizacion => ({
+  exonera: quote.exonera_advalorem,
+  partida: quote.partida_arancelaria ?? "",
+  captura: quote.captura_advalorem,
 });
 
 /** The form's state for a saved quote, with the amounts it was saved with. */
@@ -74,6 +81,7 @@ export const stateFromSaved = (quote: SavedQuote): QuoteState => {
     options: quote.options.map(optionFromSaved),
     notes: { MAIN: notesOf("MAIN"), INCLUDES: notesOf("INCLUDES"), EXCLUDES: notesOf("EXCLUDES") },
     pricing_notes: quote.pricing_notes ?? "",
+    advalorem: adValoremFromSaved(quote),
   };
 };
 

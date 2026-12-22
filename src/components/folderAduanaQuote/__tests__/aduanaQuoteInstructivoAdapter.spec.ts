@@ -49,6 +49,13 @@ describe("the Aduanas quote as the Pricing instructivo reads it", () => {
     });
   });
 
+  test("its Ad Valorem answer fills the instructivo's certificate of origin, as Pricing's does", () => {
+    const captura = { id: 5, ruta: "uploads/sunat.pdf", name: "sunat.pdf" };
+    const quote = savedQuote({ exonera_advalorem: true, partida_arancelaria: "8471.30", captura_advalorem: captura });
+
+    expect(pricingStateFromAduanaQuote(quote, notApproved).datosPrincipales.advalorem).toEqual({ exonera: true, partida: "8471.30", captura });
+  });
+
   test("a quote not approved yet has no expediente and keeps its draft", () => {
     const draft = { pasoActual: 3, grupoWhatsapp: "Importación" };
 

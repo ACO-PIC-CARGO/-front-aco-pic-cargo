@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { storeToRefs } from "pinia";
 import moment from "moment";
+import AdValoremCertificado from "@/components/folderPricing/AdValoremCertificado.vue";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import type { QuoteLine } from "@/types/aduanaQuote";
 import { aduanaNotice } from "@/utils/aduanaNotice";
@@ -13,11 +14,12 @@ import AduanaQuoteTaxTable from "./AduanaQuoteTaxTable.vue";
 import { optionalWholeFrom, required } from "./aduanaQuoteFieldRules";
 import { cifOf, goodsComponents, optionSections } from "./aduanaQuoteLines";
 import { toNumber } from "./aduanaQuoteQuantity";
+import { adValoremProblem, asksAdValorem } from "./aduanaQuoteRules";
 
 const emit = defineEmits<{ compare: []; notes: [] }>();
 
 const store = useAduanaQuoteStore();
-const { saved, readonly, options, usedOptions, currentOption: option, currentTotals: totals, currentNumber, selling, cargo } =
+const { saved, readonly, options, usedOptions, currentOption: option, currentTotals: totals, currentNumber, selling, cargo, adValorem } =
   storeToRefs(store);
 const optionForm = useTemplateRef("optionForm");
 const taxesBlock = useTemplateRef<HTMLElement>("taxesBlock");
@@ -86,6 +88,16 @@ async function chooseNext() {
 async function showTaxes() {
   taxesShown.value = true;
   await nextTick();
+  taxesBlock.value?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function goToNotes() {
+  const problem = adValoremProblem(options.value, adValorem.value);
+  if (!problem) {
+    emit("notes");
+    return;
+  }
+  aduanaNotice("notice", problem);
   taxesBlock.value?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -271,6 +283,11 @@ async function removeLine(line: QuoteLine) {
               cols="12"
               lg="8"
             >
+              <AdValoremCertificado
+                v-if="asksAdValorem(options)"
+                v-model="adValorem"
+                :readonly="readonly"
+              />
               <h3 class="text-center mb-3">
                 Impuestos de Aduana
               </h3>
@@ -356,7 +373,7 @@ async function removeLine(line: QuoteLine) {
           <v-btn
             v-if="taxesShown && isLastPage"
             color="success"
-            @click="emit('notes')"
+            @click="goToNotes"
           >
             IR A NOTAS DE COSTOS
           </v-btn>

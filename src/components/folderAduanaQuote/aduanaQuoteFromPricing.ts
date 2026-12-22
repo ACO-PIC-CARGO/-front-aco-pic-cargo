@@ -6,7 +6,7 @@ import type { EstadoCotizacion, Servicio } from "@/types/cotizacion";
 import { hasFailed, request, rowsOf } from "@/utils/request";
 import { firstOption } from "./aduanaQuoteLines";
 import { defaultNotes } from "./aduanaQuoteNotes";
-import { quotePayload } from "./aduanaQuotePayload";
+import { quotePayload, unansweredAdValorem } from "./aduanaQuotePayload";
 
 /** What a Pricing quote gives to its Aduanas quote; containers only come on a container shipment. */
 export interface PricingSeed {
@@ -93,7 +93,7 @@ export const payloadFromPricingSeed = ({ seed, freight, setup, statuses, today }
   // Pricing does not know the Aduanas subtype: the quote starts without lines and Aduanas picks it.
   const options = [firstOption([], goodsTaxesFor(setup.taxes, seed.modality_id), today)];
   return quotePayload(
-    { header, cargo, options, notes: defaultNotes([], setup.notes, options), pricing_notes: "" },
+    { header, cargo, options, notes: defaultNotes([], setup.notes, options), pricing_notes: "", advalorem: unansweredAdValorem() },
     { cargo, multipliers: setup.multipliers, shipmentId: seed.shipment_id },
     { isComplete: true, isFcl: seed.containers.length > 0 },
   );

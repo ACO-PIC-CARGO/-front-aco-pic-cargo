@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { cargoProblem, completeProblem, routeKeyOf, valuesProblem } from "@/components/folderAduanaQuote/aduanaQuoteRules";
+import { adValoremProblem, cargoProblem, completeProblem, routeKeyOf, valuesProblem } from "@/components/folderAduanaQuote/aduanaQuoteRules";
 import { manualTax, newOption } from "@/components/folderAduanaQuote/aduanaQuoteLines";
 import type { QuoteCargo, QuoteHeader, QuoteLine, QuoteOption } from "@/types/aduanaQuote";
 
@@ -89,5 +89,31 @@ describe("routeKeyOf", () => {
     const otherRoute: QuoteHeader = { ...header, shipment_id: 3, incoterm_id: 10, port_origin_id: 11, port_destination_id: 21, regime_id: 6 };
     expect(routeKeyOf(header)).toBe(routeKeyOf(otherRoute));
     expect(routeKeyOf(header)).toBe(routeKeyOf({ ...header, aduana_subtype_id: 7 }));
+  });
+});
+
+describe("adValoremProblem", () => {
+  const CAPTURE = { id: 5, ruta: "uploads/sunat.pdf", name: "sunat.pdf" };
+  const withTaxes = [option({ goods_taxes: [goods] })];
+
+  test.each([
+    ["not answered", { exonera: null, partida: "", captura: null }, false],
+    ["no", { exonera: false, partida: "", captura: null }, true],
+    ["yes with its proof", { exonera: true, partida: "8471.30", captura: CAPTURE }, true],
+    ["yes without the tariff line", { exonera: true, partida: "  ", captura: CAPTURE }, false],
+    ["yes without the capture", { exonera: true, partida: "8471.30", captura: null }, false],
+  ])("a quote with customs taxes, %s", (_, answer, canSave) => {
+    expect(adValoremProblem(withTaxes, answer) === null).toBe(canSave);
+  });
+
+  test("a quote without customs taxes in the options it uses has nothing to answer", () => {
+    const unanswered = { exonera: null, partida: "", captura: null };
+
+    expect(adValoremProblem([option()], unanswered)).toBeNull();
+    expect(adValoremProblem([option(), option({ number: 2, selected: false, goods_taxes: [goods] })], unanswered)).toBeNull();
+  });
+
+  test("unchecking the tax because it is exempt still asks for the certificate", () => {
+    expect(adValoremProblem([option({ goods_taxes: [{ ...goods, applied: false }] })], { exonera: null, partida: "", captura: null })).not.toBeNull();
   });
 });

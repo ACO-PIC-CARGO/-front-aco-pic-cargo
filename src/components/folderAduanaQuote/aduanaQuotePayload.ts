@@ -1,5 +1,6 @@
 import type { TaxComponents, TaxResult } from "@/components/Configuracion/Aduanas/aduanaTaxCalculator";
 import type { Amount, NoteKind, QuoteCargo, QuoteHeader, QuoteLine, QuoteNotes, QuoteOption, QuoteTax } from "@/types/aduanaQuote";
+import type { AdValoremCotizacion } from "@/types/cotizacion";
 import { goodsComponents, lineTotals, taxResults, type LineContext } from "./aduanaQuoteLines";
 import { filled, toNumber } from "./aduanaQuoteQuantity";
 
@@ -9,7 +10,10 @@ export interface QuoteState {
   options: QuoteOption[];
   notes: QuoteNotes;
   pricing_notes: string;
+  advalorem: AdValoremCotizacion;
 }
+
+export const unansweredAdValorem = (): AdValoremCotizacion => ({ exonera: null, partida: "", captura: null });
 
 const NOTE_ORDER: NoteKind[] = ["MAIN", "INCLUDES", "EXCLUDES"];
 
@@ -88,6 +92,7 @@ export const quotePayload = (state: QuoteState, context: LineContext, { isComple
     supplier_phone: textOrNull(header.supplier_phone),
     supplier_address: textOrNull(header.supplier_address),
     pricing_notes: state.pricing_notes.trim(),
+    advalorem: { ...state.advalorem, partida: state.advalorem.partida.trim() },
     containers: isFcl
       ? cargo.containers
           .filter((container) => container.container_id !== null && toNumber(container.quantity) > 0)

@@ -20,7 +20,7 @@ import {
   type LineContext,
 } from "@/components/folderAduanaQuote/aduanaQuoteLines";
 import { defaultNotes } from "@/components/folderAduanaQuote/aduanaQuoteNotes";
-import { quotePayload } from "@/components/folderAduanaQuote/aduanaQuotePayload";
+import { quotePayload, unansweredAdValorem } from "@/components/folderAduanaQuote/aduanaQuotePayload";
 import { stateFromSaved, withLiveAmounts } from "@/components/folderAduanaQuote/aduanaQuoteSaved";
 import { multiplierFor, toNumber } from "@/components/folderAduanaQuote/aduanaQuoteQuantity";
 import { routeKeyOf } from "@/components/folderAduanaQuote/aduanaQuoteRules";
@@ -115,6 +115,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
   const notes = ref<QuoteNotes>(emptyNotes());
   const notesTouched = ref(false);
   const pricingNotes = ref("");
+  const adValorem = ref(unansweredAdValorem());
   /** The generated notes the current ones started from, to tell when edited notes fall behind the quote. */
   const notesBase = ref("");
   /** The subtype whose concepts and the direction whose goods taxes the quote holds now. */
@@ -189,6 +190,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     notesTouched.value = false;
     notesBase.value = "";
     pricingNotes.value = "";
+    adValorem.value = unansweredAdValorem();
     loaded.value = null;
     currentNumber.value = 1;
     selling.value = false;
@@ -291,6 +293,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     options.value = mode.readonly ? state.options : withLiveAmounts(state.options);
     notes.value = state.notes;
     pricingNotes.value = state.pricing_notes;
+    adValorem.value = state.advalorem;
     selling.value = mode.readonly || options.value.length > 0;
     currentNumber.value = usedOptions.value[0]?.number ?? 1;
     loaded.value = { aduana_subtype_id: header.value.aduana_subtype_id, modality_id: header.value.modality_id };
@@ -449,6 +452,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
         options: options.value,
         notes: notes.value,
         pricing_notes: pricingNotes.value,
+        advalorem: adValorem.value,
       },
       context.value,
       { isComplete, isFcl: fcl.value },
@@ -522,6 +526,7 @@ export const useAduanaQuoteStore = defineStore("aduanaQuote", () => {
     notesTouched,
     notesOutdated,
     pricingNotes,
+    adValorem,
     loadedRoute,
     loadingCosts,
     currentNumber,

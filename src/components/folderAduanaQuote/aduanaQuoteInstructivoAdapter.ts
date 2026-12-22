@@ -3,6 +3,7 @@ import type { AduanaInstructivoData, SavedQuote } from "@/types/aduanaQuote";
 import type { usePricingStore } from "@/stores/pricing";
 import { request, rowsOf } from "@/utils/request";
 import { getAduanaInstructivoData } from "./aduanaQuoteInstructivoApi";
+import { adValoremFromSaved } from "./aduanaQuoteSaved";
 
 export interface PricingInstructivoState {
   id: number;
@@ -41,7 +42,7 @@ export const pricingStateFromAduanaQuote = (quote: SavedQuote, data: AduanaInstr
     telefono: quote.client_phone ?? "",
     url_folderonedrive: null,
     url_folderonedriveexp: data.master_folder,
-    advalorem: null,
+    advalorem: adValoremFromSaved(quote),
     datosinstructivomanual: quote.instructivo ?? undefined,
   },
   dataCliente: {

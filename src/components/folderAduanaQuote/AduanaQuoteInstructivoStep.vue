@@ -11,6 +11,7 @@ import TelefonoVista from "@/components/comun/TelefonoVista.vue";
 import QuoteInTrafficNotice from "@/components/folderTraffic/QuoteInTrafficNotice.vue";
 import { useQuoteTrafficSend } from "@/composables/useQuoteTrafficSend";
 import { usePermissions } from "@/composables/usePermissions";
+import { abrirArchivo } from "@/composables/useVisorArchivo";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import { useAppStore } from "@/stores/app";
 import { usePricingStore } from "@/stores/pricing";
@@ -149,17 +150,38 @@ const serviciosVista = computed(() =>
   })),
 );
 const detallesImportantes = computed(() => {
-  const peligrosa = quote.value.dangerous_goods;
-  if (typeof peligrosa !== "boolean") return [];
-  return [
-    {
+  const lista: { label: string; icono: string; valor: string; clase: string; alerta?: boolean; archivo?: { ruta: string; name: string } }[] = [];
+  const { dangerous_goods: peligrosa, exonera_advalorem: exonera, partida_arancelaria: partida, captura_advalorem: captura } = quote.value;
+  if (typeof peligrosa === "boolean") {
+    lista.push({
       label: "Carga IMO (peligrosa)",
       icono: "mdi-alert-outline",
       valor: peligrosa ? "Sí" : "No",
       clase: peligrosa ? "ie-pill--si" : "ie-pill--no",
       alerta: peligrosa,
-    },
-  ];
+    });
+  }
+  if (typeof exonera === "boolean") {
+    lista.push({
+      label: "Certificado de Origen (exonera Ad Valorem)",
+      icono: "mdi-file-certificate-outline",
+      valor: exonera ? "Sí" : "No",
+      clase: exonera ? "ie-pill--si" : "ie-pill--no",
+    });
+  }
+  if (exonera) {
+    lista.push(
+      { label: "Partida Arancelaria", icono: "mdi-barcode", valor: partida || "—", clase: "ie-pill--dato" },
+      {
+        label: "Captura de Aduana (SUNAT)",
+        icono: "mdi-image-outline",
+        valor: "Sin archivo",
+        clase: "ie-pill--no",
+        archivo: captura?.ruta ? captura : undefined,
+      },
+    );
+  }
+  return lista;
 });
 const resumen = computed(() => {
   const lines = usedOption.value?.lines ?? [];
@@ -680,7 +702,19 @@ onMounted(async () => {
                 {{ detalle.icono }}
               </v-icon>
               <span class="ie-lista__nombre">{{ detalle.label }}:</span>
+              <v-btn
+                v-if="detalle.archivo"
+                size="small"
+                variant="tonal"
+                color="primary"
+                prepend-icon="mdi-eye-outline"
+                class="ie-btn-mini"
+                @click="abrirArchivo(detalle.archivo.ruta, detalle.archivo.name)"
+              >
+                Ver archivo
+              </v-btn>
               <span
+                v-else
                 class="ie-pill"
                 :class="detalle.clase"
               >{{ detalle.valor }}</span>

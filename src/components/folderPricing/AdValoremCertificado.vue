@@ -5,10 +5,13 @@ import { usePricingStore } from "@/stores/pricing";
 import { useFilesStore } from "@/stores/files";
 import { abrirArchivo } from "@/composables/useVisorArchivo";
 import type { AdValoremCotizacion } from "@/types/cotizacion";
+import { aduanaNotice } from "@/utils/aduanaNotice";
 
 // Pricing paso 2 (Costos de la cotización): ¿exonera el Ad Valorem con Certificado de Origen?
 // "No" deja seguir; "Sí" pide la partida arancelaria y la captura de SUNAT donde se validó (se guarda con la cotización).
 withDefaults(defineProps<{ readonly?: boolean }>(), { readonly: false });
+/** The answer of another module, which it keeps; without it, the one of the Pricing store. */
+const modelo = defineModel<AdValoremCotizacion>();
 
 const MAX_MB = 5;
 const pricingStore = usePricingStore();
@@ -18,16 +21,22 @@ const inputArchivo = ref<HTMLInputElement | null>(null);
 
 // una cotización nueva (o recién cargada) arranca sin responder
 watchEffect(() => {
-  if (!pricingStore.datosPrincipales.advalorem) {
+  if (!modelo.value && !pricingStore.datosPrincipales.advalorem) {
     pricingStore.datosPrincipales.advalorem = { exonera: null, partida: "", captura: null };
   }
 });
-const datos = computed(() => pricingStore.datosPrincipales.advalorem as AdValoremCotizacion);
+const datos = computed(() => modelo.value ?? (pricingStore.datosPrincipales.advalorem as AdValoremCotizacion));
 const opciones = [
   { title: "Sí", value: true },
   { title: "No", value: false },
 ];
 const reglaPartida = (valor: string) => !!String(valor ?? "").trim() || "Indica la partida arancelaria";
+
+/** Only Aduanas passes its own answer, so its notices take the look of its screens. */
+function avisar(icon: "warning" | "error", text: string, title?: string) {
+  if (modelo.value) void aduanaNotice(icon === "error" ? "failure" : "notice", { title: title ?? "No pudimos subir la captura", text });
+  else void Swal.fire({ icon, title, text });
+}
 
 function elegirArchivo() {
   if (!subiendo.value) inputArchivo.value?.click();
@@ -38,18 +47,18 @@ async function alElegir(event: Event) {
   input.value = "";
   if (!archivo) return;
   if (!(archivo.type === "application/pdf" || ["image/jpeg", "image/png"].includes(archivo.type))) {
-    void Swal.fire({ icon: "warning", title: "Formato no válido", text: "Sube la captura en JPG, PNG o PDF." });
+    avisar("warning", "Sube la captura en JPG, PNG o PDF.", "Formato no válido");
     return;
   }
   if (archivo.size > MAX_MB * 1024 * 1024) {
-    void Swal.fire({ icon: "warning", title: "Archivo muy pesado", text: `La captura no puede pasar de ${MAX_MB} MB.` });
+    avisar("warning", `La captura no puede pasar de ${MAX_MB} MB.`, "Archivo muy pesado");
     return;
   }
   subiendo.value = true;
   try {
     const error = await filesStore._uploadFile(archivo);
     if (error || !filesStore.payPath) {
-      void Swal.fire({ icon: "error", text: error || "No pudimos subir la captura. Intenta de nuevo." });
+      avisar("error", error || "No pudimos subir la captura. Intenta de nuevo.");
       return;
     }
     datos.value.captura = { id: Number(filesStore.payPath), ruta: filesStore.datosPath?.ruta || "", name: archivo.name };

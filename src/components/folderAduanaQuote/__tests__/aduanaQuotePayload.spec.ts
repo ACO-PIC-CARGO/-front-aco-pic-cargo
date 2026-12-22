@@ -30,6 +30,7 @@ const state = (): QuoteState => ({
   options: [{ ...newOption(1, "2026-11-27"), lines: [{ ...lineFromConcept(candidate), taxes: [quoteTaxFrom(IVA)] }] }],
   notes: { MAIN: ["  Principal  ", " "], INCLUDES: ["Despacho"], EXCLUDES: [] },
   pricing_notes: "",
+  advalorem: { exonera: null, partida: "", captura: null },
 });
 const context: LineContext = {
   cargo,

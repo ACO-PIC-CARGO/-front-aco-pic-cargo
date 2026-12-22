@@ -91,6 +91,7 @@ beforeEach(() => {
   conceptsOfSubtype = [];
   can.mockReturnValue(true);
   vi.mocked(Swal.fire).mockResolvedValue({ isConfirmed: true } as never);
+  Element.prototype.scrollIntoView = vi.fn();
   // jsdom takes over 40 seconds to style each auto-grow textarea against Vuetify's CSS.
   vi.spyOn(window, "getComputedStyle").mockReturnValue({ getPropertyValue: () => "0" } as unknown as CSSStyleDeclaration);
   sessionStorage.setItem("dataUser", JSON.stringify([{ id: 5, id_branch: 1 }]));
@@ -272,6 +273,34 @@ describe("editing", () => {
     await open(editable({ approved_at: "2026-12-07T10:00:00" }));
 
     expect(askAdminCredentials).toHaveBeenCalledTimes(1);
+  });
+
+  test("a complete quote with customs taxes is not saved until it says whether it is exempt from the Ad Valorem", async () => {
+    await open(editable({ exonera_advalorem: null }));
+
+    await press("GUARDAR");
+
+    expect(updates()).toEqual([]);
+    expect(Swal.fire).toHaveBeenCalledTimes(1);
+
+    useAduanaQuoteStore().adValorem.exonera = false;
+    await press("GUARDAR");
+    await press("SOLO GUARDAR");
+
+    expect(updates()).toMatchObject([{ data: { advalorem: { exonera: false } } }]);
+  });
+
+  test("the answer is asked with the customs taxes, and without it the notes are not reached from there", async () => {
+    await open(editable({ exonera_advalorem: null }));
+    await openStep("Costos de la Cotización");
+    expect(document.body.textContent).toContain("Exonera el Ad Valorem con Certificado de Origen");
+
+    await press("IR A NOTAS DE COSTOS");
+    expect(Swal.fire).toHaveBeenCalledTimes(1);
+
+    useAduanaQuoteStore().adValorem.exonera = false;
+    await press("IR A NOTAS DE COSTOS");
+    expect(every(".v-stepper-item--selected").map((item) => item.textContent)).toEqual([expect.stringContaining("Notas")]);
   });
 
   describe("unifying", () => {
