@@ -13,7 +13,15 @@ interface QuoteEdition {
   save: (isReady: boolean) => Promise<boolean>;
 }
 
-const props = defineProps<{ side: QuoteSide; quoteId: Id; sent: boolean; canChange: boolean; edition?: QuoteEdition }>();
+const props = defineProps<{
+  side: QuoteSide;
+  quoteId: Id;
+  sent: boolean;
+  canChange: boolean;
+  edition?: QuoteEdition;
+  /** Opened on the way to the preview: once unified it goes on to it without asking. */
+  opensPreview?: boolean;
+}>();
 /** `preview` asks the screen to open Pricing's preview flow of the unified quote. */
 const emit = defineEmits<{ changed: [pair: QuotePair | null]; preview: [] }>();
 
@@ -81,6 +89,11 @@ async function consolidateChosen() {
   }
   const outcome = await consolidate(otherId);
   consolidating.value = false;
+  if (outcome.ok && props.opensPreview) {
+    notifySuccess(outcome.message);
+    emit("preview");
+    return;
+  }
   if (outcome.ok) {
     await offerPreview(outcome.message);
     return;

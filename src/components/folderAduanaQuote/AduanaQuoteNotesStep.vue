@@ -3,6 +3,7 @@ import { computed, nextTick, shallowRef, useTemplateRef } from "vue";
 import { storeToRefs } from "pinia";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
 import type { Id, NoteKind } from "@/types/aduanaQuote";
+import { aduanaNotice } from "@/utils/aduanaNotice";
 import AduanaQuotePairPreview from "./AduanaQuotePairPreview.vue";
 import AduanaQuotePreview from "./AduanaQuotePreview.vue";
 import { required } from "./aduanaQuoteFieldRules";
@@ -14,7 +15,8 @@ const SECTIONS: { kind: NoteKind; title: string }[] = [
 ];
 
 /** The Pricing quote this one is unified with: the preview is then Pricing's, as the client gets both together. */
-const { pricingQuoteId = null } = defineProps<{ pricingQuoteId?: Id | null }>();
+const { pricingQuoteId = null, canUnify = false } = defineProps<{ pricingQuoteId?: Id | null; canUnify?: boolean }>();
+const emit = defineEmits<{ unify: [] }>();
 
 const store = useAduanaQuoteStore();
 const { readonly, notes, notesTouched, notesOutdated } = storeToRefs(store);
@@ -50,6 +52,24 @@ async function openNew(target: NoteKind) {
   await nextTick();
   form.value?.resetValidation();
 }
+
+function openPreview() {
+  previewing.value = true;
+}
+
+async function askToUnify() {
+  if (!canUnify) return openPreview();
+  const { isConfirmed, isDenied } = await aduanaNotice("link", {
+    title: "¿Deseas unificar la cotización con Pricing?",
+    confirm: "Sí, unificar",
+    deny: "Por ahora no",
+    showCloseButton: false,
+  });
+  if (isConfirmed) emit("unify");
+  if (isDenied) openPreview();
+}
+
+defineExpose({ openPreview });
 
 async function add() {
   if (!(await form.value?.validate())?.valid) return;
@@ -181,7 +201,7 @@ async function add() {
     <div class="text-end mt-3">
       <v-btn
         color="#3363A2"
-        @click="previewing = true"
+        @click="askToUnify"
       >
         PREVIEW COTIZACIÓN
       </v-btn>

@@ -7,6 +7,7 @@ import * as components from "vuetify/components";
 import * as directives from "vuetify/directives";
 import http from "@/api/http";
 import ClientPickerDialog from "@/components/comun/ClientPickerDialog.vue";
+import AduanaQuotePairPreview from "@/components/folderAduanaQuote/AduanaQuotePairPreview.vue";
 import AduanaQuoteForm from "@/components/folderAduanaQuote/AduanaQuoteForm.vue";
 import QuoteConsolidationControl from "@/components/quoteConsolidation/QuoteConsolidationControl.vue";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
@@ -67,6 +68,7 @@ const press = async (text: string) => {
   await flushPromises();
 };
 const PREVIEW = "PREVIEW COTIZACIÓN";
+const NOT_NOW = { isConfirmed: false, isDenied: true };
 const REQUEST = "SOLICITAR A PRICING";
 const pressSaveAndRequest = async () => {
   every<HTMLElement>("button").find((item) => item.textContent?.includes("GUARDAR Y SOLICITAR"))!.click();
@@ -136,6 +138,7 @@ test("a viewed quote opens its preview without changing it", async () => {
   const current = () => JSON.stringify([store.header, store.cargo, store.options, store.notes]);
   const opened = current();
 
+  vi.mocked(Swal.fire).mockResolvedValue(NOT_NOW as never);
   await openStep("Notas");
   await press(PREVIEW);
   every<HTMLElement>(".v-overlay--active label").find((label) => label.textContent === "Totales por servicios")?.click();
@@ -326,6 +329,94 @@ describe("editing", () => {
         .filter(({ method, url }) => (method === "put" || method === "post") && /aduana_quotes|quote_consolidation/.test(url))
         .map(({ method, url }) => `${method} ${url.slice(url.search(/aduana_quotes|quote_consolidation/))}`);
     const READY = { aduana_ready: true, aduana_has_subtype: true };
+
+    describe("from the preview", () => {
+      const PAIR = { pricing_quote_id: 77, pricing_code: "14962", aduana_quote_id: "50", aduana_code: "12-A", sent: false };
+      const openDialogs = () => every(".v-overlay--active").map((overlay) => overlay.textContent).join();
+      const REPORT_TYPE = "SELECCIÓN DE TIPO DE REPORTE";
+      const asked = () =>
+        vi
+          .mocked(Swal.fire)
+          .mock.calls.map(([options]) => options as unknown as { titleText?: string; toast?: boolean })
+          .filter(({ toast }) => !toast)
+          .map(({ titleText }) => titleText);
+      const QUESTION = "¿Deseas unificar la cotización con Pricing?";
+      const selectedStep = () => every(".v-stepper-item--selected").map((item) => item.textContent).join();
+
+      const pressPreview = async (quote: SavedQuote, props: { readonly?: boolean } = { readonly: true }) => {
+        candidatesOfQuote = [{ ...PRICING, ...READY }];
+        await open(quote, props);
+        await openStep("Notas");
+        vi.mocked(Swal.fire).mockClear();
+        httpMock.mockClear();
+        await press(PREVIEW);
+      };
+      const unifyInDialog = async () => {
+        const control = wrapper!.findAllComponents(QuoteConsolidationControl).find((item) => item.props("opensPreview"))!;
+        (control.vm as unknown as { chosenId: string }).chosenId = PRICING.id;
+        await flushPromises();
+        every<HTMLElement>(".v-overlay--active button").find((item) => item.textContent?.trim() === "Unificar")!.click();
+        await flushPromises();
+      };
+
+      test("«Por ahora no» goes on to the usual preview without unifying", async () => {
+        vi.mocked(Swal.fire).mockResolvedValue(NOT_NOW as never);
+        await pressPreview(editable());
+
+        expect(asked()).toEqual([QUESTION]);
+        expect(openDialogs()).toContain(REPORT_TYPE);
+        expect(changes()).toEqual([]);
+      });
+
+      test("leaving the question unanswered opens nothing", async () => {
+        vi.mocked(Swal.fire).mockResolvedValue({ isConfirmed: false, isDenied: false } as never);
+        await pressPreview(editable());
+
+        expect(openDialogs()).toBe("");
+      });
+
+      test("«Sí, unificar» unifies in a dialog over the notes, then opens the preview of both quotes without asking again", async () => {
+        await pressPreview(editable());
+        expect(openDialogs()).toContain("Unificar con una cotización de Pricing");
+        expect(openDialogs()).not.toContain(REPORT_TYPE);
+
+        pairOfQuote = [PAIR];
+        await unifyInDialog();
+
+        expect(changes()).toEqual(["post quote_consolidation"]);
+        expect(asked()).toEqual([QUESTION]);
+        expect(openDialogs()).toContain(REPORT_TYPE);
+        expect(openDialogs()).not.toContain("Unificar con una cotización de Pricing");
+        expect(wrapper!.findComponent(AduanaQuotePairPreview).props("pricingQuoteId")).toBe(77);
+        expect(selectedStep()).toContain("Notas");
+
+        await openStep("Unificar Cotización");
+        expect(document.querySelector(".v-stepper-window")!.textContent).toContain("Unificada con la cotización de Pricing 14962");
+      });
+
+      test("while editing, what keeps the quote from being saved closes the dialog, so the person can fix it", async () => {
+        await pressPreview(editable(), {});
+        useAduanaQuoteStore().header.seller_id = null;
+
+        await unifyInDialog();
+
+        expect(changes()).toEqual([]);
+        expect(openDialogs()).toBe("");
+      });
+
+      test.each([
+        ["is already unified", {}, [PAIR], true],
+        ["was already sent", { approved_at: "2026-12-07T10:00:00" }, [], true],
+        ["cannot be changed by this person", {}, [], false],
+      ])("a quote that %s goes straight to the preview", async (_, fields, pair, mayEdit) => {
+        pairOfQuote = pair;
+        can.mockImplementation((_route: string, action: string) => action !== "MODIFICAR" || mayEdit);
+        await pressPreview(editable(fields));
+
+        expect(asked()).toEqual([]);
+        expect(openDialogs()).toContain(REPORT_TYPE);
+      });
+    });
 
     test("what is on screen is saved first, then the quotes are unified and the person stays on the form", async () => {
       await openToUnify(editable(), READY);
