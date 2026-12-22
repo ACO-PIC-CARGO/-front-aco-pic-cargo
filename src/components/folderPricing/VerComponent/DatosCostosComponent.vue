@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, ref, useTemplateRef, watch } from "vue";
+import { computed, defineAsyncComponent, ref, useTemplateRef, watch } from "vue";
 import moment from "moment";
 import { usePricingStore } from "@/stores/pricing";
 import AdValoremCertificado from "@/components/folderPricing/AdValoremCertificado.vue";
-import type { OpcionCosto } from "@/types/cotizacion";
 // import Swal from "sweetalert2";
 
 const CostosComponent = defineAsyncComponent(() => import("./Costos/CostosComponent.vue"));
@@ -14,7 +13,7 @@ const pricingStore = usePricingStore();
 
 const costoFlag = ref(true);
 const page = ref(1);
-const opcionesSeleccionadas = ref<OpcionCosto[]>([]);
+const opcionesSeleccionadas = computed(() => pricingStore.opcionCostos.filter((v) => !!v.selected));
 const frmDatosOpcion = useTemplateRef("frmDatosOpcion");
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 let mostrarCostos: boolean | undefined;
@@ -31,12 +30,6 @@ const getExisteImpuesto = computed(() =>
 watch(actualizarCostos, () => {
   costoFlag.value = false;
   costoFlag.value = true;
-});
-
-onMounted(() => {
-  opcionesSeleccionadas.value = pricingStore.opcionCostos.filter(
-    (v) => !!v.selected,
-  );
 });
 
 function mostrarImpuestos() {

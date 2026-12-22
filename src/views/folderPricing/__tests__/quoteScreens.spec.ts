@@ -92,15 +92,19 @@ describe("Ver", () => {
   test.each([
     ["unifying", { pricing_quote_id: 77, pricing_code: "14779", aduana_quote_id: "40", aduana_code: "45-A", sent: false, block: null }],
     ["undoing the unification", null],
-  ])("%s reloads the quote, so its services show what the unification changed", async (_case, pair) => {
+  ])("%s reloads the quote and then its comparison and its summary to send, which are built from its costs", async (_case, pair) => {
     answerWith({ getQuoteId: accepted([QUOTE]) });
     const { pricing, wrapper } = await openScreen(VerPricing, () => {}, true);
     const reload = vi.spyOn(pricing, "getQuote");
+    const summary = vi.spyOn(pricing, "generaInstructivoparaguardata").mockResolvedValue();
+    const comparison = pricing.actualizarComparativa;
 
     wrapper.findComponent(QuoteConsolidationControl).vm.$emit("changed", pair);
     await flushPromises();
 
     expect(reload).toHaveBeenCalledWith({ id: "77" });
+    expect(summary.mock.invocationCallOrder[0]).toBeGreaterThan(reload.mock.invocationCallOrder[0]!);
+    expect(pricing.actualizarComparativa).toBe(!comparison);
   });
 
   test("keeps loading the rest of the quote when one of its lists fails and warns once", async () => {

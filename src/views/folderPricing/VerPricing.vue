@@ -77,10 +77,12 @@ onBeforeUnmount(() => {
   leftScreen = true;
 });
 
-/** Unifying and undoing change the quote's services, so it is read again. */
+/** Unifying and undoing change the quote's services and costs, so it is read again, with what its other steps build from them. */
 async function onPairChanged(pair: QuotePair | null) {
   pricingStore.quotePair = pair;
   await pricingStore.getQuote({ id: route.params.id as string });
+  pricingStore.actualizarComparativa = !pricingStore.actualizarComparativa;
+  await pricingStore.generaInstructivoparaguardata();
 }
 
 onMounted(async () => {
