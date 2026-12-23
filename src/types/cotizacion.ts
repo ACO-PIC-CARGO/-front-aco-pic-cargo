@@ -762,6 +762,8 @@ export interface OpcionVistaPrevia {
   totalImpuesto: string;
   totalImpuestosIGV: string;
   total: string;
+  /** Services of both halves of a unified quote with their taxes; null when it is not unified. */
+  totalFleteAduana?: string | null;
   /** The Aduanas quote consolidated with this one, once it is ready; it replaces Aduana and Impuestos. */
   aduanaConsolidada?: AduanaBlock | null;
   listServices: Servicio[];

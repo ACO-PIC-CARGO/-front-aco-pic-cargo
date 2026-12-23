@@ -65,6 +65,9 @@ const aduanaLines = computed(() => aduanaBlock.value?.sections.flatMap((section)
 const companyName = computed(
   () => datosEmpresa.value?.trade_name || quote.value?.nameEmpresa || quote.value?.business_name || "",
 );
+const pricingServicesLabel = computed(() =>
+  aduanaBlock.value ? "Total Flete y Gastos de Origen" : `Total servicios de ${companyName.value}`,
+);
 const quoteNumber = computed(() => {
   if (quote.value?.esAduana) {
     return aduanaStore.nro_quote || quote.value.code || "#####";
@@ -438,7 +441,7 @@ onBeforeUnmount(() => {
         >{{ formatCurrency(group.total) }}</strong>
       </div>
       <div class="service-grand-total">
-        <strong>Total servicios de {{ companyName }}</strong>
+        <strong>{{ pricingServicesLabel }}</strong>
         <strong>{{ formatCurrency(option.totalServicios) }}</strong>
       </div>
     </section>
@@ -460,7 +463,7 @@ onBeforeUnmount(() => {
         <strong v-if="quote.tipo === 'DETALLE'">{{ formatCurrency(item.valor) }}</strong>
       </div>
       <div class="service-grand-total">
-        <strong>Total servicios de {{ companyName }}</strong>
+        <strong>{{ pricingServicesLabel }}</strong>
         <strong>{{ formatCurrency(option.totalServicios) }}</strong>
       </div>
     </section>
@@ -578,6 +581,13 @@ onBeforeUnmount(() => {
         <span class="percent-mark">%</span>
         <strong>Impuestos sobre servicios de aduana</strong>
         <strong class="igv-amount">{{ formatCurrency(aduanaBlock.concept_taxes) }}</strong>
+      </section>
+
+      <section class="services-card">
+        <div class="service-grand-total">
+          <strong>Total Servicios Flete y Aduana</strong>
+          <strong>{{ formatCurrency(option.totalFleteAduana) }}</strong>
+        </div>
       </section>
 
       <section

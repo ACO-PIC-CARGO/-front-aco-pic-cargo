@@ -51,6 +51,26 @@ test("a unified preview gives the Aduanas services and taxes once each, never ad
   expect(sheet).not.toContain("410.00");
 });
 
+test.each(["TOTAL", "DETALLE", "AGRUPADO"])("the %s unified preview totals freight and Aduanas after the services tax and before the goods taxes", (tipo) => {
+  const aduanaConsolidada = {
+    option_number: 1, valid_until: "2026-12-31", sale: 300, concept_taxes: 0, goods_taxes: 110, total: 410, sections: [],
+    taxes: [{ name: "Ad Valorem", formula: "6%", amount: 110 }],
+  };
+  const unified = sheetOf({
+    OpcionesSelecciondas: [{ ...option, aduanaConsolidada, totalServicios: "200", totalImpuestosIGV: "36", totalFleteAduana: "536", total: "646" }], tipo, nameEmpresa: "ACME",
+  });
+
+  expect(unified).toMatch(/Total Flete y Gastos de Origen\s*US\$200\.00.*US\$300\.00.*US\$36\.00.*Total Servicios Flete y Aduana\s*US\$536\.00.*US\$110\.00.*US\$646\.00/s);
+  expect(unified).not.toContain("Total servicios de ACME");
+});
+
+test("a quote that is not unified keeps the company's services total and has no freight and Aduanas one", () => {
+  const sheet = sheetOf({ OpcionesSelecciondas: [{ ...option, totalServicios: "200", totalFleteAduana: null }], nameEmpresa: "ACME" });
+
+  expect(sheet).toMatch(/Total servicios de ACME\s*US\$200\.00/);
+  expect(sheet).not.toContain("Total Servicios Flete y Aduana");
+});
+
 test("the Aduanas quote is named beside the Pricing number only once its services are in the preview", () => {
   const aduanaConsolidada = { option_number: 1, valid_until: "2026-12-31", sale: 0, concept_taxes: 0, goods_taxes: 0, total: 0, sections: [], taxes: [] };
 

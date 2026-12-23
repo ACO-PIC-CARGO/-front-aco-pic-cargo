@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { AduanaBlock, AduanaBlockLine } from "../quoteConsolidationApi";
-import { blockForPdf, blockLineDetail, blockTotal, countedCosts } from "../quoteConsolidationBlock";
+import { blockForPdf, blockLineDetail, blockTotal, countedCosts, freightAndAduanaTotal } from "../quoteConsolidationBlock";
 
 const format = (value: number) => `$${value}`;
 const line = (fields: Partial<AduanaBlockLine> = {}): AduanaBlockLine => ({
@@ -23,6 +23,11 @@ test("a quote without a block adds nothing to the total", () => {
 
 test("the block adds the Aduanas total: services plus taxes", () => {
   expect(blockTotal(block())).toBe(360);
+});
+
+test("freight and Aduanas services add up with their own taxes, never with the goods taxes", () => {
+  expect(freightAndAduanaTotal(block({ concept_taxes: 54, total: 414 }), 200, 36)).toBe(200 + 36 + 300 + 54);
+  expect(freightAndAduanaTotal(null, 200, 36)).toBeNull();
 });
 
 test("a percent charge shows its rate", () => {
