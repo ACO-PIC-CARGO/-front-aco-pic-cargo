@@ -62,7 +62,6 @@ const option = computed<OpcionVistaPrevia | null>(
 );
 const aduanaBlock = computed(() => option.value?.aduanaConsolidada ?? null);
 const aduanaLines = computed(() => aduanaBlock.value?.sections.flatMap((section) => section.lines) ?? []);
-const aduanaHasTaxes = computed(() => Boolean(aduanaBlock.value && (aduanaBlock.value.taxes.length || aduanaBlock.value.concept_taxes)));
 const companyName = computed(
   () => datosEmpresa.value?.trade_name || quote.value?.nameEmpresa || quote.value?.business_name || "",
 );
@@ -469,7 +468,7 @@ onBeforeUnmount(() => {
       class="services-card"
     >
       <div class="section-heading">
-        <h2><v-icon icon="mdi-database" /> Aduana — cotización {{ quote.aduanaCode }}</h2>
+        <h2><v-icon icon="mdi-warehouse" /> Servicios de Aduana y Logística Local</h2>
         <strong v-if="quote.tipo === 'TOTAL'">Total del servicio</strong>
         <strong v-else-if="quote.tipo === 'DETALLE'">Monto</strong>
       </div>
@@ -504,8 +503,8 @@ onBeforeUnmount(() => {
         </div>
       </template>
       <div class="service-grand-total">
-        <strong>{{ aduanaHasTaxes ? "Total servicios de aduana" : "Total aduana" }}</strong>
-        <strong>{{ formatCurrency(aduanaHasTaxes ? aduanaBlock.sale : aduanaBlock.total) }}</strong>
+        <strong>Total servicios de aduana</strong>
+        <strong>{{ formatCurrency(aduanaBlock.sale) }}</strong>
       </div>
     </section>
 
@@ -597,16 +596,6 @@ onBeforeUnmount(() => {
         <div class="tax-total">
           <span>Total Impuestos</span>
           <strong>{{ formatCurrency(aduanaBlock.goods_taxes) }}</strong>
-        </div>
-      </section>
-
-      <section
-        v-if="aduanaHasTaxes"
-        class="services-card"
-      >
-        <div class="service-grand-total">
-          <strong>Total aduana</strong>
-          <strong>{{ formatCurrency(aduanaBlock.total) }}</strong>
         </div>
       </section>
     </template>

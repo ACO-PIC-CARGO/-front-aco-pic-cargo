@@ -37,6 +37,21 @@ test("a preview that carries its own quote shows that quote, whatever quote the 
   expect(sheet).not.toContain("MUEBLES");
 });
 
+test("a unified preview gives the Aduanas services and taxes once each, never added up apart from the grand total", () => {
+  const aduanaConsolidada = {
+    option_number: 1, valid_until: "2026-12-31", sale: 300, concept_taxes: 0, goods_taxes: 110, total: 410,
+    sections: [{ name: "Agenciamiento", total: 300, lines: [{ concept: "Comisión", quantity: 1, unit_sale: 300, sale_total: 300, multiplier_code: "1" }] }],
+    taxes: [{ name: "Ad Valorem", formula: "6%", amount: 110 }],
+  };
+  const sheet = sheetOf({ OpcionesSelecciondas: [{ ...option, aduanaConsolidada, total: "610" }], aduanaCode: "11-A" });
+
+  expect(sheet).toContain("300.00");
+  expect(sheet).toContain("110.00");
+  expect(sheet).toContain("610.00");
+  expect(sheet).not.toContain("410.00");
+  expect(sheet).not.toContain("11-A");
+});
+
 test("a preview built on Pricing's screen still reads the quote the store holds", () => {
   const sheet = sheetOf({ OpcionesSelecciondas: [option] });
 
