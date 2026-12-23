@@ -31,6 +31,7 @@ import {
   PERMISOS_AUTORIZA,
 } from "@/utils/adminCredentials";
 import { returnToQuoteList } from "@/utils/quoteScreen";
+import CreatedAduanaQuoteChip from "@/components/quoteConsolidation/CreatedAduanaQuoteChip.vue";
 import QuoteConsolidationChip from "@/components/quoteConsolidation/QuoteConsolidationChip.vue";
 import type { OpcionCosto, TipoCarga } from "@/types/cotizacion";
 
@@ -580,6 +581,7 @@ function irANotas() {
         bar
       />
     </Teleport>
+    <CreatedAduanaQuoteChip v-if="quoteId" :quote-id="quoteId" />
     <v-stepper v-model="step" class="pt-0">
       <v-stepper-header>
         <v-stepper-item

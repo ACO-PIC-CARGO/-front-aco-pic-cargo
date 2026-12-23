@@ -10,6 +10,7 @@ import { askAdminCredentials } from "@/utils/adminCredentials";
 import { accent, aduanaNotice } from "@/utils/aduanaNotice";
 import { hasFailed, notifySuccess, rowsOf } from "@/utils/request";
 import QuoteSaveChoiceDialog from "@/components/folderPricing/PricingRequest/QuoteSaveChoiceDialog.vue";
+import LinkedQuoteChip from "@/components/comun/LinkedQuoteChip.vue";
 import QuoteConsolidationChip from "@/components/quoteConsolidation/QuoteConsolidationChip.vue";
 import QuoteConsolidationControl from "@/components/quoteConsolidation/QuoteConsolidationControl.vue";
 import type { QuotePair } from "@/components/quoteConsolidation/quoteConsolidationApi";
@@ -308,18 +309,9 @@ onMounted(async () => {
     </Teleport>
     <div
       v-if="createdFromPricing"
-      class="px-4 pt-2"
+      class="px-4 py-2"
     >
-      <v-chip
-        size="small"
-        color="indigo"
-        variant="tonal"
-        prepend-icon="mdi-open-in-new"
-        :to="createdFromPricing.to"
-        :target="createdFromPricing.to ? '_blank' : undefined"
-      >
-        {{ createdFromPricing.label }}
-      </v-chip>
+      <LinkedQuoteChip v-bind="createdFromPricing" />
     </div>
     <v-stepper
       v-if="isShown"

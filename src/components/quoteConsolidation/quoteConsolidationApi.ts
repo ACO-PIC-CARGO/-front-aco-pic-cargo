@@ -51,6 +51,14 @@ const url = (path: string) => import.meta.env.VITE_URL_MAIN + path;
 export const getQuotePair = (side: QuoteSide, quoteId: Id) =>
   request<QuotePair>({ method: "get", url: url(`quote_consolidation/${side}/${quoteId}`), headers: JSON_HEADERS });
 
+export interface CreatedAduanaQuote {
+  id: Id;
+  code: string;
+}
+
+export const getCreatedAduanaQuote = (pricingQuoteId: Id) =>
+  request<CreatedAduanaQuote>({ method: "get", url: url(`aduana_quote_created_from_pricing/${pricingQuoteId}`), headers: JSON_HEADERS });
+
 export const listQuotePairs = (side: QuoteSide, ids: Id[]) =>
   request<QuotePair>({ method: "get", url: url(`quote_consolidation/${side}`), headers: JSON_HEADERS, params: { ids: ids.join(",") } });
 

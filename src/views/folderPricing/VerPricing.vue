@@ -8,6 +8,7 @@ import { usePricingStore } from "@/stores/pricing";
 import Swal from "sweetalert2";
 import { returnToQuoteList } from "@/utils/quoteScreen";
 import { usePermissions } from "@/composables/usePermissions";
+import CreatedAduanaQuoteChip from "@/components/quoteConsolidation/CreatedAduanaQuoteChip.vue";
 import QuoteConsolidationChip from "@/components/quoteConsolidation/QuoteConsolidationChip.vue";
 import QuoteConsolidationControl from "@/components/quoteConsolidation/QuoteConsolidationControl.vue";
 import type { QuotePair } from "@/components/quoteConsolidation/quoteConsolidationApi";
@@ -198,6 +199,7 @@ onMounted(async () => {
         bar
       />
     </Teleport>
+    <CreatedAduanaQuoteChip :quote-id="String(route.params.id)" />
     <v-card elevation="5">
       <v-stepper
         v-model="pricingStore.e1"
