@@ -52,6 +52,26 @@ test("a unified preview gives the Aduanas services and taxes once each, never ad
   expect(sheet).not.toContain("11-A");
 });
 
+test("a block with a single service gives only its total; with more than one, each service is priced", () => {
+  const section = (name: string, total: number) => ({ name, total, lines: [{ concept: name, quantity: 1, unit_sale: total, sale_total: total, multiplier_code: "1" }] });
+  const block = (...sections: ReturnType<typeof section>[]) => ({
+    option_number: 1, valid_until: "2026-12-31", concept_taxes: 0, goods_taxes: 0, taxes: [], sections,
+    sale: sections.reduce((sum, { total }) => sum + total, 0), total: 0,
+  });
+  const sheet = (aduanaConsolidada: ReturnType<typeof block>, services: object) =>
+    sheetOf({ OpcionesSelecciondas: [{ ...option, ...services, aduanaConsolidada, total: "999" }], tipo: "TOTAL" });
+  const local = { datosLocales: [{ name: "SEGURO", valor: "0" }], totalLocales: "95", totalServicios: "95" };
+
+  const lone = sheet(block(section("Aduana", 2000)), local);
+  expect(lone.match(/2,000\.00/g)).toHaveLength(1);
+  expect(lone.match(/95\.00/g)).toHaveLength(1);
+
+  const several = sheet(block(section("Aduana", 2000), section("Almacén", 300)), {
+    ...local, datosFlete: [{ name: "FLETE", valor: "0" }], totalFlete: "400", totalServicios: "495",
+  });
+  for (const amount of ["2,000.00", "300.00", "2,300.00", "95.00", "400.00", "495.00"]) expect(several).toContain(amount);
+});
+
 test("a preview built on Pricing's screen still reads the quote the store holds", () => {
   const sheet = sheetOf({ OpcionesSelecciondas: [option] });
 

@@ -408,7 +408,7 @@ onBeforeUnmount(() => {
     >
       <div class="section-heading">
         <h2><v-icon icon="mdi-database" /> Servicios Logísticos</h2>
-        <strong>Total del servicio</strong>
+        <strong v-if="groupedServices.length > 1">Total del servicio</strong>
       </div>
       <div
         v-for="(group, groupIndex) in groupedServices"
@@ -423,7 +423,10 @@ onBeforeUnmount(() => {
           <strong>{{ group.title }}</strong>
           <span>{{ group.items.map((item) => item.name).join(", ") }}</span>
         </div>
-        <strong class="service-amount">{{ formatCurrency(group.total) }}</strong>
+        <strong
+          v-if="groupedServices.length > 1"
+          class="service-amount"
+        >{{ formatCurrency(group.total) }}</strong>
       </div>
       <div class="service-grand-total">
         <strong>Total servicios de {{ companyName }}</strong>
@@ -469,7 +472,7 @@ onBeforeUnmount(() => {
     >
       <div class="section-heading">
         <h2><v-icon icon="mdi-warehouse" /> Servicios de Aduana y Logística Local</h2>
-        <strong v-if="quote.tipo === 'TOTAL'">Total del servicio</strong>
+        <strong v-if="quote.tipo === 'TOTAL' && aduanaBlock.sections.length > 1">Total del servicio</strong>
         <strong v-else-if="quote.tipo === 'DETALLE'">Monto</strong>
       </div>
       <template v-if="quote.tipo === 'TOTAL'">
@@ -486,7 +489,10 @@ onBeforeUnmount(() => {
             <strong>{{ section.name }}</strong>
             <span>{{ section.lines.map((line) => line.concept).join(", ") }}</span>
           </div>
-          <strong class="service-amount">{{ formatCurrency(section.total) }}</strong>
+          <strong
+            v-if="aduanaBlock.sections.length > 1"
+            class="service-amount"
+          >{{ formatCurrency(section.total) }}</strong>
         </div>
       </template>
       <template v-else>

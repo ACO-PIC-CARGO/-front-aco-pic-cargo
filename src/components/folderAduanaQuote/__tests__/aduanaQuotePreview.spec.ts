@@ -172,6 +172,13 @@ describe("serviceRows", () => {
     ]);
   });
 
+  test("a single section is not priced, since the block's total says the same", () => {
+    const single = preview({ options: [option({ lines: [line("Despacho", "Honorario", 500), line("Despacho", "Por m3", 25, "2")] })] }).options[0]!;
+
+    expect(serviceRows(single, "TOTAL")).toEqual([{ name: "Despacho", concepts: "Honorario, Por m3", detail: null, amount: null }]);
+    expect(serviceRows(single, "DETALLE").map((row) => row.amount)).toEqual([500, 100]);
+  });
+
   test("the total without breakdown names every concept and prices none of them", () => {
     expect(serviceRows(sold(), "AGRUPADO")).toEqual([
       { name: "Honorario", concepts: null, detail: null, amount: null },

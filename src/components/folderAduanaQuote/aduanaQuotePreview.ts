@@ -63,7 +63,7 @@ export const REPORT_TYPES = [
 ] as const;
 export type ReportType = (typeof REPORT_TYPES)[number]["value"];
 
-/** A section with its concepts named (TOTAL) or a single concept; only DETALLE prices each concept. */
+/** A section with its concepts named (TOTAL) or a single concept; only DETALLE prices each concept, and a lone section leaves its price to the total. */
 export interface ServiceRow {
   name: string;
   concepts: string | null;
@@ -77,7 +77,7 @@ export function serviceRows(option: PreviewOption, type: ReportType): ServiceRow
       name,
       concepts: lines.map((line) => line.concept).join(", "),
       detail: null,
-      amount: total,
+      amount: option.sections.length > 1 ? total : null,
     }));
   }
   const priced = type === "DETALLE";
