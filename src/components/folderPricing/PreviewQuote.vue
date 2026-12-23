@@ -297,8 +297,17 @@ onBeforeUnmount(() => {
       </div>
       <div class="ship-banner" />
       <div class="quote-heading">
-        <strong>Cotización N.º</strong>
-        <span class="quote-number">{{ quoteNumber }}</span>
+        <div class="quote-heading-line">
+          <strong>Cotización N.º</strong>
+          <span class="quote-number">{{ quoteNumber }}</span>
+        </div>
+        <div
+          v-if="aduanaBlock && quote.aduanaCode"
+          class="quote-heading-line quote-heading-aduana"
+        >
+          <strong>+ Aduana</strong>
+          <span class="quote-number">{{ quote.aduanaCode }}</span>
+        </div>
       </div>
     </header>
 
@@ -742,11 +751,29 @@ onBeforeUnmount(() => {
   z-index: 1;
   top: 116px;
   left: 8px;
+  display: grid;
+  gap: 6px;
+  color: var(--navy);
+  font-size: 21px;
+}
+
+.quote-heading-line {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: var(--navy);
-  font-size: 21px;
+}
+
+.quote-heading-aduana {
+  font-size: 17px;
+}
+
+.quote-heading-aduana .quote-number {
+  padding: 3px 14px;
+  font-size: 17px;
+}
+
+.quote-header:has(.quote-heading-aduana) {
+  min-height: 206px;
 }
 
 .quote-number {

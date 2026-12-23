@@ -49,7 +49,13 @@ test("a unified preview gives the Aduanas services and taxes once each, never ad
   expect(sheet).toContain("110.00");
   expect(sheet).toContain("610.00");
   expect(sheet).not.toContain("410.00");
-  expect(sheet).not.toContain("11-A");
+});
+
+test("the Aduanas quote is named beside the Pricing number only once its services are in the preview", () => {
+  const aduanaConsolidada = { option_number: 1, valid_until: "2026-12-31", sale: 0, concept_taxes: 0, goods_taxes: 0, total: 0, sections: [], taxes: [] };
+
+  expect(sheetOf({ OpcionesSelecciondas: [{ ...option, aduanaConsolidada }], nro_quote: "14779", aduanaCode: "11-A" })).toMatch(/14779\s*\+ Aduana\s*11-A/);
+  expect(sheetOf({ OpcionesSelecciondas: [option], nro_quote: "14779" })).not.toContain("+ Aduana");
 });
 
 test("a block with a single service gives only its total; with more than one, each service is priced", () => {
