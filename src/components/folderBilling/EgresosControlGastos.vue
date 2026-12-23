@@ -2884,7 +2884,7 @@ watch(
 
 <template>
   <div class="">
-    <h3 v-if="!smAndDown">
+    <h3 v-if="!origin && !smAndDown">
       Costos -------------------------------- | Pricing:
       {{ parseFloat(String(egreso_pr)).toFixed(2) }} USD /------ Operaciones:
       {{ parseFloat(String(egreso_op)).toFixed(2) }} USD
@@ -2894,11 +2894,11 @@ watch(
       </v-btn>
     </h3>
     <div v-else class="cg-seccion">
-      <h3 class="cg-seccion__titulo">
+      <h3 v-if="!origin" class="cg-seccion__titulo">
         <v-icon color="error"> mdi-cash-minus </v-icon>
         Costos
       </h3>
-      <div class="cg-seccion__totales">
+      <div v-if="!origin" class="cg-seccion__totales">
         <span class="cg-total cg-total--pr"
           >Pricing:
           <b>{{ parseFloat(String(egreso_pr)).toFixed(2) }} USD</b></span

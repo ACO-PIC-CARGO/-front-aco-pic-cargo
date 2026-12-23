@@ -164,19 +164,23 @@ test("a new cost on the Aduanas side starts on the Aduanas house", async () => {
 const partsShown = async () => {
   await vi.dynamicImportSettled();
   await flushPromises();
-  return [...document.body.querySelectorAll("section.cg-parte")].map(textOf);
+  return [...document.body.querySelectorAll("section.cg-seccion--dividida, section.cg-parte")].map(textOf);
 };
 
-test("a unified pair in the same expediente is shown in two parts, and the taxes only inform", async () => {
+test("a unified pair splits the incomes and then the costs in Pricing and Aduanas, and the taxes only inform", async () => {
   houses = [ADUANA_HOUSE, PRICING_HOUSE];
   providers = [PROVIDER, NO_PROVIDER];
   await show(FrmControlGastosComponent, { editable: false });
 
-  const [pricing, customs, ...rest] = await partsShown();
+  const [incomes, pricingIncomes, aduanaIncomes, costs, pricingCosts, aduanaCosts, ...rest] = await partsShown();
 
   expect(rest).toEqual([]);
-  expect(pricing).toMatch(/Pricing · COT-900.*Ingresos: 500\.00.*Costos: 300\.00.*Profit: 200\.00/);
-  expect(customs).toMatch(/Aduanas · COT-11-A.*Ingresos: 290\.00.*Costos: 145\.00.*Profit: 145\.00/);
+  expect(incomes).toMatch(/^Ingresos.*PR: 790\.00/);
+  expect(pricingIncomes).toMatch(/^Pricing · COT-900.*PR: 500\.00/);
+  expect(aduanaIncomes).toMatch(/^Aduanas · COT-11-A.*PR: 290\.00/);
+  expect(costs).toMatch(/^Costos.*PR: 445\.00/);
+  expect(pricingCosts).toMatch(/^Pricing · COT-900.*PR: 300\.00.*Profit: 200\.00/);
+  expect(aduanaCosts).toMatch(/^Aduanas · COT-11-A.*PR: 145\.00.*Profit: 145\.00/);
   expect(document.body.textContent).toMatch(/Total impuestos\s*230\.00/);
 });
 

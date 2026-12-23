@@ -14,6 +14,7 @@ import { useModoVer } from "@/composables/useModoVer";
 import { expenseControlParts } from "@/utils/expenseControlParts";
 import type { EgresoProveedor, HouseIngreso } from "@/types/billingEntries";
 import AduanaTaxesControlGastos from "./AduanaTaxesControlGastos.vue";
+import ExpenseSectionHeading from "./ExpenseSectionHeading.vue";
 import "@/styles/control-gastos-responsive.css";
 
 const { smAndDown } = useDisplay();
@@ -38,6 +39,8 @@ const idMasterSolicitudes = computed(() => controlGastosStore.listControlGastos[
 
 const houses = computed(() => controlGastosStore.master_houses as unknown as HouseIngreso[]);
 const parts = computed(() => expenseControlParts(houses.value, controlGastosStore.master_egresos as unknown as EgresoProveedor[]));
+const isSplit = computed(() => parts.value.length > 1);
+const taxes = computed(() => parts.value.flatMap((part) => part.taxes));
 const unifiedElsewhere = computed(() =>
   [...new Map(houses.value.map((house) => [house.id_house, house])).values()].filter((house) => house.unified_with && !house.unified_with.here),
 );
@@ -740,18 +743,31 @@ onMounted(async () => {
         </v-alert>
       </v-col>
       <template
-        v-for="part in parts"
-        :key="part.origin ?? ''"
+        v-for="side in (['income', 'cost'] as const)"
+        :key="side"
       >
         <v-col
-          v-if="part.origin"
+          v-if="isSplit"
           cols="12"
+          class="pb-0"
+        >
+          <ExpenseSectionHeading
+            :side="side"
+            :parts="parts"
+          />
+        </v-col>
+        <v-col
+          v-for="part in parts"
+          :key="part.origin ?? ''"
+          cols="12"
+          v-bind="guardModoVer"
         >
           <section
+            v-if="part.origin"
             class="cg-parte"
             :class="`cg-parte--${part.origin.toLowerCase()}`"
           >
-            <h2>{{ part.title }}</h2>
+            <h3>{{ part.title }}</h3>
             <div class="cg-parte__totales">
               <span
                 v-for="stage in (['pr', 'op'] as const)"
@@ -759,19 +775,15 @@ onMounted(async () => {
                 class="cg-total"
                 :class="`cg-total--${stage}`"
               >
-                {{ stage.toUpperCase() }}
-                · Ingresos: <b>{{ part.income[stage].toFixed(2) }}</b>
-                · Costos: <b>{{ part.cost[stage].toFixed(2) }}</b>
-                · Profit: <b>{{ (part.income[stage] - part.cost[stage]).toFixed(2) }} USD</b>
+                {{ stage.toUpperCase() }}: <b>{{ part[side][stage].toFixed(2) }} USD</b>
+                <template v-if="side === 'cost'">
+                  · Profit: <b>{{ (part.income[stage] - part.cost[stage]).toFixed(2) }} USD</b>
+                </template>
               </span>
             </div>
           </section>
-        </v-col>
-        <v-col
-          cols="12"
-          v-bind="guardModoVer"
-        >
           <Ingresos
+            v-if="side === 'income'"
             :origin="part.origin"
             :pr-flag="prFlag"
             :op-flag="opFlag"
@@ -782,13 +794,8 @@ onMounted(async () => {
             @recargar-datos="recargarDatos()"
             @recalcular-profit="calcularProfit()"
           />
-        </v-col>
-        <!-- EGRESOS -->
-        <v-col
-          cols="12"
-          v-bind="guardModoVer"
-        >
           <Egresos
+            v-else
             :origin="part.origin"
             :status-btn="statusBtn"
             :pr-flag="prFlag"
@@ -802,13 +809,13 @@ onMounted(async () => {
             @recargar-datos="recargarDatos()"
           />
         </v-col>
-        <v-col
-          v-if="part.taxes.length"
-          cols="12"
-        >
-          <AduanaTaxesControlGastos :taxes="part.taxes" />
-        </v-col>
       </template>
+      <v-col
+        v-if="taxes.length"
+        cols="12"
+      >
+        <AduanaTaxesControlGastos :taxes="taxes" />
+      </v-col>
       <!-- SOLICITUDES DE COBRO (debajo de Costos, encima de Pagos) -->
       <v-col
         cols="12"
