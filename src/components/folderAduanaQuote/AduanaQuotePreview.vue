@@ -246,10 +246,10 @@ watch(open, (opened) => {
           <section class="services-card">
             <div class="section-heading">
               <h2>
-                <v-icon icon="mdi-database" />
-                {{ reportType === "TOTAL" ? "Servicios Logísticos" : "Conceptos de Gastos (Servicios Logísticos)" }}
+                <v-icon icon="mdi-warehouse" />
+                Servicios de Aduana y Logística Local
               </h2>
-              <strong v-if="reportType === 'TOTAL'">Total del servicio</strong>
+              <strong v-if="reportType === 'TOTAL' && rows.length > 1">Total del servicio</strong>
               <strong v-else-if="reportType === 'DETALLE'">Monto</strong>
             </div>
             <template v-if="reportType === 'TOTAL'">
@@ -266,7 +266,10 @@ watch(open, (opened) => {
                   <strong>{{ row.name }}</strong>
                   <span>{{ row.concepts }}</span>
                 </div>
-                <strong class="service-amount">{{ usd(row.amount ?? 0) }}</strong>
+                <strong
+                  v-if="row.amount !== null"
+                  class="service-amount"
+                >{{ usd(row.amount) }}</strong>
               </div>
             </template>
             <template v-else>

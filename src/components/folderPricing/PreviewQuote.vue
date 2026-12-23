@@ -62,7 +62,6 @@ const option = computed<OpcionVistaPrevia | null>(
 );
 const aduanaBlock = computed(() => option.value?.aduanaConsolidada ?? null);
 const aduanaLines = computed(() => aduanaBlock.value?.sections.flatMap((section) => section.lines) ?? []);
-const aduanaHasTaxes = computed(() => Boolean(aduanaBlock.value && (aduanaBlock.value.taxes.length || aduanaBlock.value.concept_taxes)));
 const companyName = computed(
   () => datosEmpresa.value?.trade_name || quote.value?.nameEmpresa || quote.value?.business_name || "",
 );
@@ -298,8 +297,17 @@ onBeforeUnmount(() => {
       </div>
       <div class="ship-banner" />
       <div class="quote-heading">
-        <strong>Cotización N.º</strong>
-        <span class="quote-number">{{ quoteNumber }}</span>
+        <div class="quote-heading-line">
+          <strong>Cotización N.º</strong>
+          <span class="quote-number">{{ quoteNumber }}</span>
+        </div>
+        <div
+          v-if="aduanaBlock && quote.aduanaCode"
+          class="quote-heading-line quote-heading-aduana"
+        >
+          <strong>+ Aduana</strong>
+          <span class="quote-number">{{ quote.aduanaCode }}</span>
+        </div>
       </div>
     </header>
 
@@ -409,7 +417,7 @@ onBeforeUnmount(() => {
     >
       <div class="section-heading">
         <h2><v-icon icon="mdi-database" /> Servicios Logísticos</h2>
-        <strong>Total del servicio</strong>
+        <strong v-if="groupedServices.length > 1">Total del servicio</strong>
       </div>
       <div
         v-for="(group, groupIndex) in groupedServices"
@@ -424,7 +432,10 @@ onBeforeUnmount(() => {
           <strong>{{ group.title }}</strong>
           <span>{{ group.items.map((item) => item.name).join(", ") }}</span>
         </div>
-        <strong class="service-amount">{{ formatCurrency(group.total) }}</strong>
+        <strong
+          v-if="groupedServices.length > 1"
+          class="service-amount"
+        >{{ formatCurrency(group.total) }}</strong>
       </div>
       <div class="service-grand-total">
         <strong>Total servicios de {{ companyName }}</strong>
@@ -469,8 +480,8 @@ onBeforeUnmount(() => {
       class="services-card"
     >
       <div class="section-heading">
-        <h2><v-icon icon="mdi-database" /> Aduana — cotización {{ quote.aduanaCode }}</h2>
-        <strong v-if="quote.tipo === 'TOTAL'">Total del servicio</strong>
+        <h2><v-icon icon="mdi-warehouse" /> Servicios de Aduana y Logística Local</h2>
+        <strong v-if="quote.tipo === 'TOTAL' && aduanaBlock.sections.length > 1">Total del servicio</strong>
         <strong v-else-if="quote.tipo === 'DETALLE'">Monto</strong>
       </div>
       <template v-if="quote.tipo === 'TOTAL'">
@@ -487,7 +498,10 @@ onBeforeUnmount(() => {
             <strong>{{ section.name }}</strong>
             <span>{{ section.lines.map((line) => line.concept).join(", ") }}</span>
           </div>
-          <strong class="service-amount">{{ formatCurrency(section.total) }}</strong>
+          <strong
+            v-if="aduanaBlock.sections.length > 1"
+            class="service-amount"
+          >{{ formatCurrency(section.total) }}</strong>
         </div>
       </template>
       <template v-else>
@@ -504,8 +518,8 @@ onBeforeUnmount(() => {
         </div>
       </template>
       <div class="service-grand-total">
-        <strong>{{ aduanaHasTaxes ? "Total servicios de aduana" : "Total aduana" }}</strong>
-        <strong>{{ formatCurrency(aduanaHasTaxes ? aduanaBlock.sale : aduanaBlock.total) }}</strong>
+        <strong>Total servicios de aduana</strong>
+        <strong>{{ formatCurrency(aduanaBlock.sale) }}</strong>
       </div>
     </section>
 
@@ -597,16 +611,6 @@ onBeforeUnmount(() => {
         <div class="tax-total">
           <span>Total Impuestos</span>
           <strong>{{ formatCurrency(aduanaBlock.goods_taxes) }}</strong>
-        </div>
-      </section>
-
-      <section
-        v-if="aduanaHasTaxes"
-        class="services-card"
-      >
-        <div class="service-grand-total">
-          <strong>Total aduana</strong>
-          <strong>{{ formatCurrency(aduanaBlock.total) }}</strong>
         </div>
       </section>
     </template>
@@ -747,11 +751,29 @@ onBeforeUnmount(() => {
   z-index: 1;
   top: 116px;
   left: 8px;
+  display: grid;
+  gap: 6px;
+  color: var(--navy);
+  font-size: 21px;
+}
+
+.quote-heading-line {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: var(--navy);
-  font-size: 21px;
+}
+
+.quote-heading-aduana {
+  font-size: 17px;
+}
+
+.quote-heading-aduana .quote-number {
+  padding: 3px 14px;
+  font-size: 17px;
+}
+
+.quote-header:has(.quote-heading-aduana) {
+  min-height: 206px;
 }
 
 .quote-number {
