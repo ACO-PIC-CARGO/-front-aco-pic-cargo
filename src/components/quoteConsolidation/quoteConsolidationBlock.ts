@@ -16,6 +16,10 @@ export interface PdfAduanaBlock {
 
 export const blockTotal = (block: AduanaBlock | null): number => block?.total ?? 0;
 
+/** Pricing's services and the Aduanas ones, each with its tax; the goods taxes stay out. */
+export const freightAndAduanaTotal = (block: AduanaBlock | null, pricingServices: number, pricingTax: number): number | null =>
+  block && pricingServices + pricingTax + block.sale + block.concept_taxes;
+
 /** While unified, costs of unchecked services don't count; matched by service code, since groups can differ. */
 export const countedCosts = <Cost extends { code_service?: unknown }>(
   costs: Cost[],

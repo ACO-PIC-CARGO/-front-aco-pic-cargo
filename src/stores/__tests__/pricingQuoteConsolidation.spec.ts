@@ -101,6 +101,7 @@ test("a quote without a pair previews as before", async () => {
     totalImpuesto: currencyFormat(100),
     totalImpuestosIGV: currencyFormat(54),
     total: currencyFormat(454),
+    totalFleteAduana: null,
     aduanaConsolidada: null,
   });
   expect(options[0]!.datosAduanas).toHaveLength(1);
@@ -120,6 +121,7 @@ test("with a ready pair the option drops Pricing's Aduana section and taxes and 
     totalImpuesto: currencyFormat(0),
     totalServicios: currencyFormat(200),
     totalImpuestosIGV: currencyFormat(36),
+    totalFleteAduana: currencyFormat(200 + 36 + 300),
     total: currencyFormat(200 + 36 + 410),
     aduanaConsolidada: BLOCK,
   });
@@ -181,6 +183,7 @@ test.each(["TOTAL", "DETALLE", "AGRUPADO"])("the %s PDF payload carries the form
     totalImpuesto: currencyFormat(0),
     totalServicios: currencyFormat(200),
     totalImpuestosIGV: currencyFormat(36),
+    totalFleteAduana: currencyFormat(536),
     total: currencyFormat(646),
   });
   expect((postedReport().conceptos as { name: string }[]).map((concepto) => concepto.name)).not.toContain("COMISION AGENCIA");
@@ -191,7 +194,7 @@ test("the PDF of a quote without a pair sends no Aduana block", async () => {
 
   await consolidatedQuote().generarReporte({ tipo: "TOTAL", nro_propuesta: 1 });
 
-  expect(postedReport()).toMatchObject({ aduanaConsolidada: null, total: currencyFormat(454) });
+  expect(postedReport()).toMatchObject({ aduanaConsolidada: null, totalFleteAduana: null, total: currencyFormat(454) });
 });
 
 test("a quote that is not saved yet reads no pair", async () => {

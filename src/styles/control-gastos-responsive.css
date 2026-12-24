@@ -188,6 +188,15 @@
   margin-left: auto;
 }
 
+.cg-seccion--dividida {
+  margin: 20px 0 0;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #cbd5e1;
+}
+.cg-seccion--dividida .cg-seccion__titulo {
+  font-size: 1.4rem;
+}
+
 /* ---------- Aduanas: partes de una cotización unificada, secciones y subtotales ---------- */
 .cg-parte {
   display: flex;
@@ -195,7 +204,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-  margin-top: 12px;
+  margin-bottom: 8px;
   padding: 12px 16px;
   border-left: 6px solid #1e5bd8;
   border-radius: 12px;
@@ -205,7 +214,7 @@
   border-left-color: #0f766e;
   background: #e2f5f2;
 }
-.cg-parte h2 {
+.cg-parte h3 {
   margin: 0;
   font-size: 1.15rem;
   font-weight: 800;

@@ -87,7 +87,7 @@ import { downloadExcel, downloadPdf } from "@/utils/pdfDownload";
 import { requestQuoteReport } from "@/utils/quoteReportSocket";
 import { CONNECTION_ERROR_MESSAGE, hasFailed, notifySuccess, request, rowsOf } from "@/utils/request";
 import { getQuotePair, type QuotePair } from "@/components/quoteConsolidation/quoteConsolidationApi";
-import { blockForPdf, blockTotal, countedCosts } from "@/components/quoteConsolidation/quoteConsolidationBlock";
+import { blockForPdf, blockTotal, countedCosts, freightAndAduanaTotal } from "@/components/quoteConsolidation/quoteConsolidationBlock";
 import { APPROVE_FAILED_MESSAGE } from "@/utils/quoteApproval";
 import { COPY_FAILED_MESSAGE, QUOTE_NOT_FOUND_MESSAGE } from "@/utils/quoteScreen";
 import { createAduanaQuoteFromPricing, wantsAduanaQuote } from "@/components/folderAduanaQuote/aduanaQuoteFromPricing";
@@ -3048,6 +3048,7 @@ export const usePricingStore = defineStore("pricing", () => {
       (isAduana == true ? totalAduanas : 0) +
       (isAlmacen == true ? totalAlmacenes : 0) +
       (isGastosTercero == true ? totalGastosTercero : 0);
+    const fleteAduana = freightAndAduanaTotal(aduanaBlock.value, totalServicios, totalImpuestosIGV);
     /* GENERAR ---------------------------------*/
     const tipoCarga = datosPrincipales.value.idtipocarga;
     const idTipoCarga = typeof tipoCarga === "object" && tipoCarga ? tipoCarga.id : tipoCarga;
@@ -3174,6 +3175,7 @@ export const usePricingStore = defineStore("pricing", () => {
       totalAlmacenes: isAlmacen == true ? currencyFormat(totalAlmacenes) : currencyFormat(0),
       totalGastosTercero: isGastosTercero == true ? currencyFormat(totalGastosTercero) : currencyFormat(0),
       totalServicios: currencyFormat(totalServicios),
+      totalFleteAduana: fleteAduana === null ? null : currencyFormat(fleteAduana),
 
       total: currencyFormat(
         parseFloat(String(totalServicios)) + parseFloat(String(totalImpuesto)) + parseFloat(String(totalImpuestosIGV)) + blockTotal(aduanaBlock.value),
@@ -4659,6 +4661,8 @@ export const usePricingStore = defineStore("pricing", () => {
               parseFloat(String(totalServicios)) + parseFloat(String(totalImpuesto)) + parseFloat(String(totalImpuestosIGV)) + blockTotal(aduanaBlock.value)
             );
 
+            const fleteAduana = freightAndAduanaTotal(aduanaBlock.value, totalServicios, totalImpuestosIGV);
+
             OpcionesSelecciondas.push({
               nro_propuesta: opcionCosto.nro_propuesta,
               date_end: opcionCosto.date_end,
@@ -4682,6 +4686,7 @@ export const usePricingStore = defineStore("pricing", () => {
               totalGastosTercero: isGastosTercero == true ? currencyFormat(totalGastosTercero) : currencyFormat(0),
               conceptos: conceptos,
               totalServicios: currencyFormat(totalServicios),
+              totalFleteAduana: fleteAduana === null ? null : currencyFormat(fleteAduana),
               listServices: listServices.value,
               listNotasQuote: opcionCosto.listNotasQuote,
               aduanaConsolidada: aduanaBlock.value,

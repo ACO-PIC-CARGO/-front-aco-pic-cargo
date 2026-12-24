@@ -1928,12 +1928,12 @@ watch(
 
 <template>
   <v-container fluid>
-    <h3 v-if="!smAndDown">
+    <h3 v-if="!origin && !smAndDown">
       Ingresos (Venta al cliente) Pricing:
       {{ formatUsd(ingreso_pr) }} / ------- Operaciones:
       {{ formatUsd(ingreso_op) }}
     </h3>
-    <div v-else class="cg-seccion">
+    <div v-else-if="!origin" class="cg-seccion">
       <h3 class="cg-seccion__titulo">
         <v-icon color="success"> mdi-cash-plus </v-icon>
         Ingresos <small>(Venta al cliente)</small>
