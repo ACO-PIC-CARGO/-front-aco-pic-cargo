@@ -1,11 +1,15 @@
 <script setup lang="ts">
 // "Ver Detalle" de una solicitud con varios expedientes (registrada desde el Reporte de Cuentas por Pagar /
-// por Cobrar): modal "Expedientes Asociados" con los montos de cada expediente. Solo lectura.
+// por Cobrar): modal "Expedientes Asociados" con los montos de cada expediente.
+// Pago: cada expediente se puede quitar de la solicitud (clave de un administrador); el resto es solo lectura.
 // Lo usan Bancos (Solicitudes de Pago / Ingresos por confirmar) y Control de Gastos.
 import { computed, ref, watch } from "vue";
 import { useDisplay } from "vuetify";
+import Swal from "sweetalert2";
 import ClientePagoChip from "@/components/folderBilling/ClientePagoChip.vue";
-import { request } from "@/utils/request";
+import AgregarExpedientesSolicitudDialog from "./AgregarExpedientesSolicitudDialog.vue";
+import { CONNECTION_ERROR_MESSAGE, notifySuccess, request } from "@/utils/request";
+import { askAdminCredentials, PERMISOS_AUTORIZA, withAuthorization } from "@/utils/adminCredentials";
 import { shortDate } from "@/utils/dates";
 import { sessionBranchId } from "@/utils/sesion";
 import { abrirExpediente } from "@/utils/abrirOrigenSolicitud";
@@ -26,6 +30,8 @@ const props = defineProps<{
   codigo?: string | null;
 }>();
 const abierto = defineModel<boolean>({ default: false });
+/** se quitó un expediente: el monto de la solicitud cambió y el listado debe recargarse */
+const emit = defineEmits<{ actualizado: [] }>();
 const { smAndDown } = useDisplay();
 
 const esPago = computed(() => props.tipo === "pago");
@@ -92,6 +98,58 @@ async function cargar() {
     return;
   }
   filas.value = response.data;
+}
+
+// Quitar un expediente de la solicitud de pago (no el último: eso es eliminar la solicitud)
+const quitando = ref<string | null>(null);
+const claveFila = (f: DetalleExpedientePago | DetalleExpedienteCobro) => `${f.id_master}-${f.correlativo ?? ""}`;
+const puedeQuitar = computed(() => esPago.value && filas.value.length > 1);
+const escapar = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+async function quitar(f: DetalleExpedientePago | DetalleExpedienteCobro) {
+  if (!props.idSolicitud || quitando.value) return;
+  const nombre = `${f.expediente}${f.correlativo ? ` (correlativo ${f.correlativo})` : ""}`;
+  const { isConfirmed } = await Swal.fire({
+    icon: "warning",
+    title: "¿Quitar este expediente de la solicitud?",
+    html: `Se quitará el expediente <b>${escapar(nombre)}</b> de la solicitud de pago.<br><br>
+      El monto de la solicitud se recalcula con los ${filas.value.length - 1} expediente(s) que quedan y
+      la solicitud <b>vuelve a pasar por Administración y Gerencia</b>.<br><br>
+      El expediente queda libre para pedirlo en otra solicitud.`,
+    showCancelButton: true,
+    confirmButtonText: "Sí, quitar",
+    cancelButtonText: "Cancelar",
+    confirmButtonColor: "#d33",
+    focusCancel: true,
+  });
+  if (!isConfirmed) return;
+  const admin = await askAdminCredentials(
+    "Para quitar un expediente de la solicitud, escribe el usuario y la clave de un administrador.",
+    PERMISOS_AUTORIZA.solicitudPagoQuitarExpediente,
+  );
+  if (!admin) return;
+  quitando.value = claveFila(f);
+  const response = await request({
+    method: "put",
+    url: import.meta.env.VITE_URL_MAIN + "solicitud_pago_quitar_expediente/" + props.idSolicitud,
+    data: { id_master: f.id_master, correlativo: f.correlativo ?? null, ...withAuthorization(admin) },
+  });
+  quitando.value = null;
+  if (!response.estadoflag) {
+    void Swal.fire({ icon: "warning", text: response.mensaje || CONNECTION_ERROR_MESSAGE });
+    return;
+  }
+  notifySuccess(response.mensaje);
+  emit("actualizado");
+  await cargar();
+}
+
+// Añadir expedientes del mismo proveedor, sucursal y moneda a la solicitud de pago
+const agregarAbierto = ref(false);
+const puedeAgregar = computed(() => esPago.value && !!props.idSolicitud && !!cabecera.value);
+async function alAgregar() {
+  emit("actualizado");
+  await cargar();
 }
 
 watch(abierto, (visible) => {
@@ -190,6 +248,11 @@ watch(abierto, (visible) => {
                 v-if="esPago"
                 role="columnheader"
               >Factura del proveedor</span>
+              <span
+                v-if="esPago"
+                role="columnheader"
+                class="text-center"
+              >Quitar</span>
             </div>
             <div
               v-for="f in filas"
@@ -334,6 +397,31 @@ watch(abierto, (visible) => {
                   />
                 </span>
               </span>
+              <!-- quitar el expediente de la solicitud (no el último: eso es eliminar la solicitud) -->
+              <span
+                v-if="esPago"
+                role="cell"
+                data-label="Quitar"
+                class="expas__quitar"
+              >
+                <v-btn
+                  v-if="puedeQuitar"
+                  icon="mdi-delete-outline"
+                  variant="text"
+                  size="small"
+                  color="error"
+                  :loading="quitando === claveFila(f)"
+                  :disabled="!!quitando && quitando !== claveFila(f)"
+                  :title="`Quitar el expediente ${f.expediente} de la solicitud`"
+                  :aria-label="`Quitar el expediente ${f.expediente} de la solicitud`"
+                  @click="quitar(f)"
+                />
+                <span
+                  v-else
+                  class="expas__sin"
+                  title="Es el único expediente de la solicitud: si ya no va, elimina la solicitud"
+                >—</span>
+              </span>
             </div>
             <div
               class="expas__fila expas__fila--total"
@@ -388,12 +476,27 @@ watch(abierto, (visible) => {
                 role="cell"
                 class="expas__vacio"
               />
+              <span
+                v-if="esPago"
+                role="cell"
+                class="expas__vacio"
+              />
             </div>
           </div>
         </template>
       </v-card-text>
 
       <v-card-actions class="expas__actions">
+        <v-btn
+          v-if="puedeAgregar"
+          variant="flat"
+          color="primary"
+          prepend-icon="mdi-plus"
+          :disabled="!!quitando"
+          @click="agregarAbierto = true"
+        >
+          Añadir expediente
+        </v-btn>
         <v-spacer />
         <v-btn
           variant="tonal"
@@ -404,6 +507,15 @@ watch(abierto, (visible) => {
         </v-btn>
       </v-card-actions>
     </v-card>
+    <AgregarExpedientesSolicitudDialog
+      v-if="puedeAgregar && cabecera"
+      v-model="agregarAbierto"
+      :id-solicitud="idSolicitud!"
+      :proveedor="entidad"
+      :moneda="moneda"
+      :monto-actual="num(cabecera.monto_solicitud)"
+      @agregado="alAgregar"
+    />
   </v-dialog>
 </template>
 
@@ -471,7 +583,7 @@ watch(abierto, (visible) => {
 }
 .expas__fila {
   display: grid;
-  grid-template-columns: 1.05fr 1.4fr 0.75fr 1fr 1.1fr 1.05fr 1.3fr 1.4fr;
+  grid-template-columns: 1.05fr 1.4fr 0.75fr 1fr 1.1fr 1.05fr 1.3fr 1.4fr 0.5fr;
   align-items: center;
   gap: 8px;
   padding: 10px 14px;
@@ -559,6 +671,10 @@ watch(abierto, (visible) => {
 .expas__verfac :deep(.v-btn__content) {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.expas__quitar {
+  display: flex;
+  justify-content: center;
 }
 .expas__ganancia {
   display: inline-block;

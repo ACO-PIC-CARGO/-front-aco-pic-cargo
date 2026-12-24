@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue";
+import axios from "@/api/http";
+import Swal from "sweetalert2";
+import type { ApiResponse } from "@/types/api";
 import { useRoute, useRouter } from "vue-router";
 import { useAppStore } from "@/stores/app";
 import { usePricingStore } from "@/stores/pricing";
@@ -60,9 +63,76 @@ onMounted(() => {
   }, 10);
   // Se muestra el menú guardado al instante y se trae el vigente en segundo plano.
   securitysStore.refrescarMenu();
+  cargarFavoritos();
 });
 
 const lstMenu = computed<ItemMenu[]>(() => appStore.lstMenu ?? []);
+
+// FAVORITOS: pantallas que el usuario marcó con el corazón, guardadas por usuario y sucursal.
+const FAVORITOS_URL = import.meta.env.VITE_URL_MAIN + "menu_favorites";
+const favoritos = ref<number[]>([]);
+const guardandoFavorito = ref<number | null>(null);
+const pantallaId = (item: Pick<ItemMenu, "id">) => Number(String(item.id).replace(/^[SF]/, ""));
+const esFavorito = (item: Pick<ItemMenu, "id">) => favoritos.value.includes(pantallaId(item));
+const menuConFavoritos = computed<ItemMenu[]>(() => {
+  const pantallas = new Map<number, ItemMenu>();
+  const recorrer = (items: ItemMenu[]) =>
+    items.forEach((item) => {
+      if (item.route) pantallas.set(pantallaId(item), item);
+      recorrer(item.children ?? []);
+    });
+  recorrer(lstMenu.value);
+  // Solo las pantallas que el usuario aún ve en su menú; con otro id para no chocar con la original en el árbol.
+  const hijos = favoritos.value
+    .map((id) => pantallas.get(id))
+    .filter((item): item is ItemMenu => Boolean(item))
+    .map((item) => ({ ...item, id: `F${pantallaId(item)}` as unknown as number, children: undefined }));
+  const favoritosMenu: ItemMenu = {
+    id: "FAV" as unknown as number,
+    name: "FAVORITOS",
+    icon: "mdi-heart",
+    children: hijos.length
+      ? hijos
+      : [{ id: "FAV0" as unknown as number, name: "Marca el ♥ de una pantalla para tenerla aquí", icon: "mdi-information-outline" }],
+  };
+  return lstMenu.value.length ? [favoritosMenu, ...lstMenu.value] : [];
+});
+
+async function cargarFavoritos() {
+  try {
+    const { data } = await axios<ApiResponse<number[]>>({ method: "get", url: FAVORITOS_URL });
+    if (Array.isArray(data?.data)) favoritos.value = data.data.map(Number);
+  } catch {
+    // Sin favoritos el menú sigue funcionando igual.
+  }
+}
+
+async function alternarFavorito(item: ItemMenu) {
+  const id = pantallaId(item);
+  if (guardandoFavorito.value === id) return;
+  const favorito = !favoritos.value.includes(id);
+  const anteriores = favoritos.value;
+  favoritos.value = favorito ? [...anteriores, id] : anteriores.filter((f) => f !== id);
+  guardandoFavorito.value = id;
+  try {
+    const { data } = await axios<ApiResponse>({ method: "put", url: FAVORITOS_URL, data: { id_menu: id, favorito } });
+    if (!data?.estadoflag) throw new Error(data?.mensaje || "");
+  } catch (error) {
+    favoritos.value = anteriores;
+    // Solo se muestra el mensaje del servidor; los errores de red/HTTP van con un texto claro.
+    const mensaje = error instanceof Error && !/status code|Network/i.test(error.message) ? error.message : "";
+    Swal.fire({
+      toast: true,
+      position: "top-end",
+      icon: "error",
+      title: mensaje || "No se pudo guardar el favorito. Inténtalo de nuevo.",
+      showConfirmButton: false,
+      timer: 3500,
+    });
+  } finally {
+    guardandoFavorito.value = null;
+  }
+}
 const listIncoterms = computed<Incoterm[]>(() => pricingStore.listIncoterms);
 const actualizarCostosFlag = computed(() => pricingStore.actualizarCostosFlag);
 const isAereoPricing = computed(() => {
@@ -319,7 +389,7 @@ watch(actualizarCostosFlag, () => {
          Registering items from their data mounts a group's children only while it is open: with the whole
          menu mounted, every click re-rendered every item. -->
     <v-treeview
-      :items="lstMenu"
+      :items="menuConFavoritos"
       :item-props="menuItemProps"
       item-title="name"
       item-value="id"
@@ -333,9 +403,29 @@ watch(actualizarCostosFlag, () => {
         <v-icon v-if="!item.icon">
           {{ isOpen ? "mdi-folder-open" : "mdi-folder" }}
         </v-icon>
-        <v-icon v-else>
+        <v-icon
+          v-else
+          :color="String(item.id) === 'FAV' ? 'red' : undefined"
+        >
           {{ item.icon }}
         </v-icon>
+      </template>
+
+      <!-- CORAZÓN: añade o quita la pantalla de FAVORITOS -->
+      <template #append="{ item }">
+        <v-btn
+          v-if="item.route"
+          icon
+          variant="text"
+          size="x-small"
+          :color="esFavorito(item) ? 'red' : 'grey'"
+          :loading="guardandoFavorito === pantallaId(item)"
+          :aria-label="esFavorito(item) ? 'Quitar de favoritos' : 'Añadir a favoritos'"
+          :title="esFavorito(item) ? 'Quitar de favoritos' : 'Añadir a favoritos'"
+          @click.stop.prevent="alternarFavorito(item)"
+        >
+          <v-icon>{{ esFavorito(item) ? "mdi-heart" : "mdi-heart-outline" }}</v-icon>
+        </v-btn>
       </template>
 
       <!-- ENLACE NAVEGABLE DEL MENÚ -->

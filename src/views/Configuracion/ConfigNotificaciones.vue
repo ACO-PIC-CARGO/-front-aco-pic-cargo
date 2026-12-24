@@ -8,14 +8,14 @@ import SelectArbol from "@/components/Configuracion/SelectArbol.vue";
 import type { GrupoLista } from "@/components/Configuracion/ListaDestinatarios.vue";
 import Swal from "sweetalert2";
 
-// EMPRESA Y USUARIO > Configuración de notificaciones: qué usuarios de Administración y de Operaciones reciben
+// EMPRESA Y USUARIO > NOTIFICACIONES: qué usuarios de Administración y de Operaciones reciben
 // cada alerta de Ingresos y Pagos a proveedores. Se agregan / quitan destinatarios sin tocar el sistema.
 // USR: alertas de "Aprobación de cotizaciones", que se configuran por usuario (cualquiera) o por rol
 type Area = "ADM" | "OPE" | "USR";
 interface Destinatario { id_user: number; area: Area; usuario: string; nombre: string }
 interface Notificacion {
   codigo: string;
-  modulo: "INGRESO" | "PAGO_INSTRUCTIVO" | "PAGO_CG" | "EXPEDIENTE" | "TAREA";
+  modulo: "INGRESO" | "PAGO_INSTRUCTIVO" | "PAGO_CG" | "EXPEDIENTE" | "COTIZACION" | "TAREA";
   fase: number;
   nombre: string;
   descripcion: string | null;
@@ -41,6 +41,8 @@ const MODULOS: { codigo: Notificacion["modulo"]; titulo: string; icono: string }
   { codigo: "PAGO_INSTRUCTIVO", titulo: "Pagos a proveedores del instructivo", icono: "mdi-file-document-check-outline" },
   { codigo: "PAGO_CG", titulo: "Pagos directos desde el Control de Gastos", icono: "mdi-cash-minus" },
   { codigo: "EXPEDIENTE", titulo: "Aprobación de cotizaciones", icono: "mdi-folder-check-outline" },
+  // aviso emergente de cada cotización nueva del bot y de la calculadora de fletes
+  { codigo: "COTIZACION", titulo: "Cotizaciones del bot y de la calculadora", icono: "mdi-robot-outline" },
   // no es una alerta: quiénes pueden enviar solicitudes de tareas desde el sobre de la cabecera
   { codigo: "TAREA", titulo: "Solicitudes de tareas", icono: "mdi-clipboard-check-outline" },
 ];
@@ -262,7 +264,7 @@ function deshacer(n: Notificacion) {
 }
 
 onMounted(() => {
-  appStore.mainTitle = "CONFIGURACIÓN DE NOTIFICACIONES";
+  appStore.mainTitle = "NOTIFICACIONES";
   void cargar();
 });
 </script>

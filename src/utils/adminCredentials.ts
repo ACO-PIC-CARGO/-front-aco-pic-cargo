@@ -32,6 +32,16 @@ export const PERMISOS_AUTORIZA = {
     ["listControlGastos", "ELIMINAR"],
     ["solicitudesPagoBancos", "MODIFICAR"],
   ],
+  solicitudPagoQuitarExpediente: [
+    ["debstopay", "MODIFICAR"],
+    ["listControlGastos", "ELIMINAR"],
+    ["solicitudesPagoBancos", "MODIFICAR"],
+  ],
+  solicitudPagoAgregarExpedientes: [
+    ["debstopay", "MODIFICAR"],
+    ["listControlGastos", "NUEVO"],
+    ["solicitudesPagoBancos", "MODIFICAR"],
+  ],
   solicitudPagoReporteEditar: [
     ["debstopay", "MODIFICAR"],
     ["listControlGastos", "NUEVO"],

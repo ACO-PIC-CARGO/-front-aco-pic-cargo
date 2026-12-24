@@ -31,7 +31,9 @@ import type {
   RegistroEgresoVer,
 } from "@/types/banksProveedor";
 
-withDefaults(defineProps<{ verflag?: boolean }>(), { verflag: false });
+const props = withDefaults(defineProps<{ verflag?: boolean }>(), {
+  verflag: false,
+});
 
 const appStore = useAppStore();
 const { can } = usePermissions();
@@ -41,6 +43,42 @@ const bankStore = useBankStore();
 const bancosStore = useBancosStore();
 const filesStore = useFilesStore();
 const adminAuthorization = useAdminAuthorizationStore();
+
+// En "Ver Pago" los campos son de solo lectura (se leen bien, no se ven apagados).
+// Si se intenta cambiar uno, se avisa cómo hacerlo.
+const puedeEditar = computed(() => can("listBankCxP", "MODIFICAR"));
+const TECLAS_QUE_EDITAN = ["Backspace", "Delete", "Enter", " "];
+function avisarSoloLectura(e: Event) {
+  if (!props.verflag) return;
+  const objetivo = e.target as HTMLElement | null;
+  if (!objetivo?.closest(".v-input")) return;
+  if (e instanceof KeyboardEvent) {
+    const escribe =
+      (e.key.length === 1 && !e.ctrlKey && !e.metaKey) ||
+      TECLAS_QUE_EDITAN.includes(e.key);
+    if (!escribe) return;
+  }
+  e.preventDefault();
+  void mostrarAvisoSoloLectura();
+}
+async function mostrarAvisoSoloLectura() {
+  if (Swal.isVisible()) return;
+  const { isConfirmed } = await Swal.fire({
+    icon: "info",
+    title: "Estás en Ver Pago",
+    text: puedeEditar.value
+      ? "Aquí los datos no se pueden cambiar. Para cambiar algo, usa «Ir a Editar»."
+      : "Aquí los datos no se pueden cambiar. Para cambiar algo, pide a quien tenga permiso de modificar.",
+    showConfirmButton: puedeEditar.value,
+    confirmButtonText: "Ir a Editar",
+    showCancelButton: true,
+    cancelButtonText: "Cerrar",
+  });
+  if (isConfirmed) irAEditar();
+}
+function irAEditar() {
+  router.push({ name: "editarPagosPorProveedor", params: { id: route.params.id } });
+}
 const provedores = computed(() => appStore.provedores);
 //  opciones: () => import("@/components/comun/opcionesRegistro.vue"),
 const FormatFecha = defineAsyncComponent(
@@ -529,7 +567,11 @@ onMounted(async () => {
 
 <template>
   <v-card>
-    <v-container fluid>
+    <v-container
+      fluid
+      @click.capture="avisarSoloLectura"
+      @keydown.capture="avisarSoloLectura"
+    >
       <v-row>
         <v-col cols="12" md="4" class="pb-0">
           Proveedor:
@@ -546,7 +588,8 @@ onMounted(async () => {
               @update:model-value="obtenerListado()"
               hide-details
               :error-messages="errorMesage.proveedor"
-              disabled
+              :disabled="!verflag"
+              :readonly="verflag"
               id="cboProveedor"
             />
             <v-btn
@@ -572,7 +615,7 @@ onMounted(async () => {
             type="number"
             :prefix="symbol"
             hide-details
-            :disabled="verflag"
+            :readonly="verflag"
           />
         </v-col>
         <v-col cols="12" md="2" class="pb-0">
@@ -580,7 +623,8 @@ onMounted(async () => {
           <v-text-field
             variant="outlined"
             density="compact"
-            disabled
+            :disabled="!verflag"
+            :readonly="verflag"
             v-model="monto"
             type="number"
             prefix="USD"
@@ -597,7 +641,8 @@ onMounted(async () => {
             type="number"
             prefix="USD"
             hide-details
-            disabled
+            :disabled="!verflag"
+            :readonly="verflag"
           />
         </v-col>
       </v-row>
@@ -696,7 +741,8 @@ onMounted(async () => {
                         v-model="item.parcialflag"
                         density="compact"
                         variant="outlined"
-                        :disabled="!selected.includes(item)"
+                        :disabled="!verflag && !selected.includes(item)"
+                        :readonly="verflag"
                         style="max-width: 200px"
                         hide-details
                       />
@@ -707,7 +753,7 @@ onMounted(async () => {
                         density="compact"
                         variant="outlined"
                         v-model="item.montoparcial"
-                        :disabled="verflag"
+                        :readonly="verflag"
                         style="max-width: 120px"
                         :prefix="item.symbol"
                         type="number"
@@ -721,7 +767,7 @@ onMounted(async () => {
                         variant="outlined"
                         density="compact"
                         hide-details
-                        :disabled="verflag"
+                        :readonly="verflag"
                         style="max-width: 150px"
                         placeholder="Nuevo Concepto"
                         v-if="item.nuevoflag"
@@ -764,7 +810,7 @@ onMounted(async () => {
                     density="compact"
                     :error-messages="errorMesage.id_cuenta"
                     @update:model-value="errorMesage.id_cuenta = null"
-                    :disabled="verflag"
+                    :readonly="verflag"
                   />
                 </v-col>
                 <v-col cols="12" md="6" class="py-1">
@@ -774,7 +820,6 @@ onMounted(async () => {
                     label="Banco:"
                     variant="outlined"
                     density="compact"
-                    :disabled="verflag"
                   />
                 </v-col>
 
@@ -785,7 +830,6 @@ onMounted(async () => {
                     label="N° Cuenta:"
                     variant="outlined"
                     density="compact"
-                    :disabled="verflag"
                   />
                 </v-col>
                 <v-col cols="12" md="6" class="py-1">
@@ -795,7 +839,6 @@ onMounted(async () => {
                     label="CCI:"
                     variant="outlined"
                     density="compact"
-                    :disabled="verflag"
                   />
                 </v-col>
                 <v-col cols="12" md="6" class="py-1">
@@ -805,7 +848,7 @@ onMounted(async () => {
                     label="Fecha Operación"
                     v-model="fechaoperacion"
                     :error-messages="errorMesage.fechaoperacion"
-                    :verflag="verflag"
+                    :disabled="verflag"
                   />
                 </v-col>
                 <v-col cols="12" md="6" class="py-1">
@@ -815,7 +858,6 @@ onMounted(async () => {
                     label="Moneda:"
                     variant="outlined"
                     density="compact"
-                    :disabled="verflag"
                   />
                 </v-col>
                 <v-col cols="12" md="6" class="py-1">
@@ -832,7 +874,7 @@ onMounted(async () => {
                         : (errorMesage.numerooperacion =
                             'Número de Operación es requerido')
                     "
-                    :disabled="verflag"
+                    :readonly="verflag"
                   />
                 </v-col>
                 <v-col cols="12" md="6" class="py-1">
@@ -847,7 +889,7 @@ onMounted(async () => {
                     clearable
                     :error-messages="errorBancoProveedor.banco"
                     @update:model-value="errorBancoProveedor.banco = ''"
-                    :disabled="verflag"
+                    :readonly="verflag"
                   />
                 </v-col>
                 <v-col cols="12" md="6" class="py-1">
@@ -859,7 +901,7 @@ onMounted(async () => {
                     variant="outlined"
                     density="compact"
                     maxlength="100"
-                    :disabled="verflag"
+                    :readonly="verflag"
                   />
                 </v-col>
                 <v-col cols="12" md="6" class="py-1">
@@ -874,7 +916,7 @@ onMounted(async () => {
                     variant="outlined"
                     density="compact"
                     clearable
-                    :disabled="verflag"
+                    :readonly="verflag"
                   />
                 </v-col>
                 <v-col cols="12" md="6" class="py-1">
@@ -885,7 +927,7 @@ onMounted(async () => {
                     density="compact"
                     auto-grow
                     v-model="comentarios"
-                    :disabled="verflag"
+                    :readonly="verflag"
                   />
                 </v-col>
                 <v-col cols="12" class="pt-1">
@@ -1022,7 +1064,7 @@ onMounted(async () => {
                     label="Comisión Bancaria"
                     id="id"
                     v-model="conceptogastobancario"
-                    :disabled="verflag"
+                    :readonly="verflag"
                   />
                 </v-col>
                 <v-col cols="12" md="2">
@@ -1034,7 +1076,7 @@ onMounted(async () => {
                     type="number"
                     :prefix="symbol"
                     v-model="montogastobancario"
-                    :disabled="verflag"
+                    :readonly="verflag"
                   />
                 </v-col>
                 <v-col cols="12" md="2" offset="10">
@@ -1046,7 +1088,8 @@ onMounted(async () => {
                     type="number"
                     :prefix="symbol"
                     v-model="montoFinal"
-                    disabled
+                    :disabled="!verflag"
+                    :readonly="verflag"
                   />
                 </v-col>
                 <!-- <v-col cols="12">

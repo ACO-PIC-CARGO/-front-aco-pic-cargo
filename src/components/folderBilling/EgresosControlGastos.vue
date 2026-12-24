@@ -3277,6 +3277,7 @@ watch(
                           tipo="pago"
                           solo-boton
                           :solicitud="solicitudPagoDe(egresoProveedor)!"
+                          @actualizado="cargarSolicitudesExistentes()"
                         />
                       </div>
                     </div>

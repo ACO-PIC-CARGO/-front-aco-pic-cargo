@@ -507,8 +507,8 @@ const pasosVisibles = computed(() => {
     pasos.push(7);
     if (tieneFormularioPago.value) pasos.push(12);
   }
-  // 23 seguro, 24 certificado de origen, 25 permisos especiales, 26 / 27 observaciones
-  pasos.push(23, 24, 25, 26, 27);
+  // 23 seguro, 24 certificado de origen, 25 permisos especiales, 25.5 fechas ETD / ETA, 26 / 27 observaciones
+  pasos.push(23, 24, 25, 25.5, 26, 27);
   return pasos;
 });
 // Número que se muestra: pasos principales 1, 2, 3…; sub-pasos del pago 7.2, 7.3… (7.1 va dentro del 7).
@@ -571,7 +571,7 @@ const pasoActivo = computed(() => {
   const paso = e6.value;
   if (paso <= 6) return ["shipper", "servicio", "email", "cargaLista", "whatsapp", "adjunta", "pagarProveedor"][paso];
   if (paso <= 12) return "datosBancarios";
-  return ({ 23: "seguro", 24: "certificadoOrigen", 25: "permisos", 26: "obs1", 27: "obs2" } as Record<number, string>)[paso];
+  return ({ 23: "seguro", 24: "certificadoOrigen", 25: "permisos", 25.5: "fechasEtdEta", 26: "obs1", 27: "obs2" } as Record<number, string>)[paso];
 });
 
 async function sincronizarScroll() {
@@ -1577,6 +1577,36 @@ function continuarListaDiaFecha() {
   }
   e6.value = 3;
 }
+// Fechas ETD / ETA (opcionales): al aprobar pasan al master (si las tiene vacías) y de ahí al seguimiento del house.
+const fechaEtd = computed<string | null>({
+  get: () => (datosManuales.value.fechaEtd as string | undefined) || null,
+  set: (valor) => {
+    datosManuales.value.fechaEtd = valor ?? "";
+  },
+});
+const fechaEta = computed<string | null>({
+  get: () => (datosManuales.value.fechaEta as string | undefined) || null,
+  set: (valor) => {
+    datosManuales.value.fechaEta = valor ?? "";
+  },
+});
+const errorFechaEta = computed(() =>
+  fechaEtd.value && fechaEta.value && fechaEta.value < fechaEtd.value ? "La ETA no puede ser anterior a la ETD." : "",
+);
+const fechasEtdEtaTexto = computed(() => {
+  const partes = [
+    fechaEtd.value ? `ETD: ${shortDate(fechaEtd.value)}` : "",
+    fechaEta.value ? `ETA: ${shortDate(fechaEta.value)}` : "",
+  ].filter(Boolean);
+  return partes.join(" · ");
+});
+function continuarFechasEtdEta() {
+  if (errorFechaEta.value) {
+    void Swal.fire({ icon: "warning", title: "Revisa las fechas", text: errorFechaEta.value });
+    return;
+  }
+  continuar();
+}
 // Avanza / retrocede al paso visible contiguo (evita caer en pasos ocultos).
 // Después del último paso: todos se cierran y quedan en verde (como la versión anterior).
 const PASO_FINAL = 99;
@@ -1954,6 +1984,8 @@ async function generarHTML() {
         ${_tr("<b>LIBERA AD VALOREM CON CERTIFICADO DE ORIGEN</b>", certificadoOrigenTexto.value)}
         ${_tr("<b>PERMISOS ESPECIALES</b>", permisosTexto.value)}
         ${_tr("<b>CARGA PELIGROSA (DG/IMO)</b>", cargaPeligrosaTexto.value)}
+        ${_tr("<b>FECHA ETD</b>", fechaEtd.value ? shortDate(fechaEtd.value) : "")}
+        ${_tr("<b>FECHA ETA</b>", fechaEta.value ? shortDate(fechaEta.value) : "")}
         ${_tr(
       "OBSERVACIONES ADICIONALES 1",
       datosManuales.value.observacion1,
@@ -3869,6 +3901,72 @@ watch(() => datosManuales.value.agregarOtros, () => {
             </InstructivoStep>
             <InstructivoStep
               v-if="!nuevoPago"
+              :number="stepNumber(25.5)"
+              title="Fechas ETD y ETA"
+              :active="abierto(25.5)"
+              :complete="isComplete(25.5)"
+              :data-step="25.5"
+              :locked="25.5 > pasoMaximo"
+              @select="irAPaso(25.5)"
+            >
+              <v-row>
+                <v-col
+                  cols="12"
+                  sm="6"
+                  class="pt-4"
+                >
+                  <FormatFecha
+                    v-model="fechaEtd"
+                    label="Fecha ETD (salida)"
+                    placeholder="SELECCIONAR FECHA"
+                    prepend-inner-icon="mdi-ferry"
+                    outlined
+                    clearable
+                    density="compact"
+                    hide-details="auto"
+                  />
+                </v-col>
+                <v-col
+                  cols="12"
+                  sm="6"
+                  class="pt-4"
+                >
+                  <FormatFecha
+                    v-model="fechaEta"
+                    label="Fecha ETA (llegada)"
+                    placeholder="SELECCIONAR FECHA"
+                    prepend-inner-icon="mdi-anchor"
+                    outlined
+                    clearable
+                    density="compact"
+                    hide-details="auto"
+                    :min="fechaEtd || undefined"
+                    :error-messages="errorFechaEta"
+                  />
+                </v-col>
+                <v-col cols="12">
+                  <p class="text-body-small text-medium-emphasis mb-2">
+                    Opcional. Al aprobar, se pasan al expediente máster (si aún no tiene esas fechas).
+                  </p>
+                  <v-btn
+                    color="primary"
+                    class="mx-1"
+                    @click="continuarFechasEtdEta"
+                  >
+                    Continuar
+                  </v-btn>
+                  <v-btn
+                    variant="text"
+                    class="mx-1"
+                    @click="regresar()"
+                  >
+                    Volver
+                  </v-btn>
+                </v-col>
+              </v-row>
+            </InstructivoStep>
+            <InstructivoStep
+              v-if="!nuevoPago"
               :number="stepNumber(26)"
               title="Observaciones adicionales 1"
               :active="abierto(26)"
@@ -4410,6 +4508,14 @@ watch(() => datosManuales.value.agregarOtros, () => {
                 class="ins-chip"
                 :class="claseSiNo(cargaPeligrosaTexto)"
               >{{ cargaPeligrosaTexto }}</span>
+            </InstructivoPreviewRow>
+            <InstructivoPreviewRow
+              icon="mdi-calendar-range"
+              label="Fechas ETD / ETA"
+              data-paso="fechasEtdEta"
+              :active="pasoActivo === 'fechasEtdEta'"
+            >
+              {{ fechasEtdEtaTexto }}
             </InstructivoPreviewRow>
             <InstructivoPreviewRow
               icon="mdi-text-box-outline"

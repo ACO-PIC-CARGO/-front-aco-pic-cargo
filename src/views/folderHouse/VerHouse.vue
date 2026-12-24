@@ -11,6 +11,7 @@ import ClientTrackingPreview from "@/components/HouseFile/ClientTrackingPreview.
 import HouseCustomsCard from "@/components/HouseFile/HouseCustomsCard.vue";
 import HouseComments from "@/components/HouseFile/HouseComments.vue";
 import HouseMasterDates from "@/components/HouseFile/HouseMasterDates.vue";
+import HouseCustomsTab from "@/components/HouseFile/HouseCustomsTab.vue";
 import { useHouseTrackingStore } from "@/stores/houseTracking";
 import { useBranchTimeZoneStore } from "@/stores/branchTimeZone";
 import HouseArrivalNoticeDialog from "@/components/HouseFile/HouseArrivalNoticeDialog.vue";
@@ -74,6 +75,18 @@ const isEditing = computed(
     can(permissionScreen, "MODIFICAR") &&
     !editLocked.value
 );
+// Tabs: "Datos y Tracking" | "Documentos de Aduana" (se monta la primera vez que se abre y luego se conserva)
+const activeTab = ref<"datos" | "aduana">("datos");
+const customsVisited = ref(false);
+watch(activeTab, (tab) => {
+  if (tab === "aduana") customsVisited.value = true;
+});
+const canEditCustoms = computed(() => can(permissionScreen, "MODIFICAR") && !editLocked.value);
+const customsPlaceholders = computed(() => ({
+  nro_hbl: housesStore.house?.nro_hbl,
+  expediente: housesStore.house?.code_house || housesStore.house?.code_master,
+  cliente: housesStore.house?.consigner,
+}));
 const hasHouseActions = ["MODIFICAR", "ELIMINAR", "EXPORTAR"].some((action) =>
   can(permissionScreen, action)
 );
@@ -359,13 +372,25 @@ onUnmounted(() => (adminAuthorization.credentials = null));
         Guardar
       </v-btn>
     </Teleport>
-    <v-form ref="formControlHouse" :readonly="!isEditing">
+    <TrafficFileBar
+      v-if="isTrafficFile"
+      class="mx-4 mt-3"
+      :house-id="houseId"
+      @loaded="trafficFile = $event"
+    />
+    <v-tabs v-model="activeTab" color="primary" class="house-tabs px-4">
+      <v-tab value="datos">Datos y Tracking</v-tab>
+      <v-tab value="aduana">Documentos de Aduana</v-tab>
+    </v-tabs>
+    <v-container v-if="customsVisited" v-show="activeTab === 'aduana'" fluid>
+      <HouseCustomsTab
+        :house-id="houseId"
+        :can-edit="canEditCustoms"
+        :placeholders="customsPlaceholders"
+      />
+    </v-container>
+    <v-form v-show="activeTab === 'datos'" ref="formControlHouse" :readonly="!isEditing">
       <v-container fluid>
-        <TrafficFileBar
-          v-if="isTrafficFile"
-          :house-id="houseId"
-          @loaded="trafficFile = $event"
-        />
         <v-row density="compact">
           <v-col cols="12" md="8" lg="9">
             <div class="d-flex flex-column ga-3">
@@ -602,6 +627,14 @@ onUnmounted(() => (adminAuthorization.credentials = null));
   margin-right: 8px;
 }
 
+.house-tabs {
+  border-bottom: 1px solid #e3e9f2;
+}
+.house-tabs :deep(.v-tab) {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
 .house-data :deep(h3) {
   margin: 0 0 8px;
   font-size: 14px;

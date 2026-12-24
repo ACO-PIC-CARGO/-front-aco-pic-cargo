@@ -685,6 +685,7 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
         @rechazar="(sol) => abrirRechazo(sol.id, sol.codigo_estado)"
         @ver-rechazo="(sol) => motivoDe(sol as SolicitudPagoBandeja)"
         @eliminar-soporte="eliminarSoporte"
+        @actualizado="emit('actualizado')"
         @subir-soporte="(sol) => abrirSoporte(sol as SolicitudPagoBandeja)"
         @transferir="(sol) => transferir(sol as SolicitudPagoBandeja)"
         @ver-salida="(sol) => verSalida(sol as SolicitudPagoBandeja)"
@@ -766,6 +767,7 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
             tipo="pago"
             :solicitud="item"
             ojo
+            @actualizado="emit('actualizado')"
           >
             <template #varios>
               <span class="spb__pill spb__pill--admin">Administrativa</span>
@@ -784,6 +786,7 @@ function accionesMenu(item: SolicitudPagoBandeja): AccionFila[] {
             tipo="pago"
             :solicitud="item"
             ojo
+            @actualizado="emit('actualizado')"
           >
             <span class="spb__pill">{{ item.expediente }}</span>
             <div

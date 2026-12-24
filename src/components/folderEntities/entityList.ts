@@ -34,6 +34,7 @@ const SEARCHED_FIELDS: (keyof EntidadListado)[] = [
   "address",
   "estado",
   "tipo_proveedor",
+  "producto",
 ];
 
 const normalize = (text: unknown) =>

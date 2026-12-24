@@ -4,7 +4,6 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { listPendingCotizacionAvisos, markCotizacionAvisoVisto } from "../quoteNotificationApi";
 import type { CotizacionAvisoPendiente } from "../quoteNotificationApi";
 import {
-  GENERATED_QUOTE_ROLES,
   ATTENDED_EVENT,
   RECONNECT_EVENT,
   availableModalities,
@@ -52,7 +51,8 @@ beforeEach(() => {
   marcarVisto.mockReset().mockResolvedValue();
 });
 
-test.each(GENERATED_QUOTE_ROLES)("el cargo %s recibe los avisos del bot y de la calculadora", (code) => {
+// quién recibe el aviso lo decide NOTIFICACIONES en el servidor: lo que llega por socket se muestra a cualquier cargo
+test.each([["08"], ["01"]])("con cargo %s recibe los avisos del bot y de la calculadora que le envía el servidor", (code) => {
   loginWith([code]);
   const { handlers, inbox } = setup();
 
@@ -64,20 +64,8 @@ test.each(GENERATED_QUOTE_ROLES)("el cargo %s recibe los avisos del bot y de la 
   expect(inbox.current.value).toMatchObject({ source: "calculadora", nro_cotizacion: "15561-P" });
 });
 
-test.each([1, 22])("el usuario %s recibe el aviso aunque su cargo no sea 08 ni 10", (idUser) => {
-  sessionStorage.setItem("dataUser", JSON.stringify([{ id: 4, id_user: idUser, id_branch: 1, position_code: ["01"] }]));
+test("los avisos de otra sucursal no se muestran", () => {
   const { handlers, inbox } = setup();
-  handlers["cotizacion-bot"]!({ id_branch: 1, nro_cotizacion: "U" });
-  expect(inbox.current.value).toMatchObject({ nro_cotizacion: "U" });
-});
-
-test("otros cargos o sucursales no reciben el aviso", () => {
-  loginWith(["01"]);
-  const { handlers, inbox } = setup();
-  handlers["cotizacion-bot"]!({ id_branch: 1, nro_cotizacion: "A" });
-  expect(inbox.current.value).toBeNull();
-
-  loginWith(["10"]);
   handlers["cotizacion-bot"]!({ id_branch: 2, nro_cotizacion: "B" });
   expect(inbox.current.value).toBeNull();
 });
@@ -181,11 +169,11 @@ test("al abrir carga los avisos que el usuario no vio, solo de su sucursal", asy
   expect(inbox.current.value).toMatchObject({ source: "bot", fecha_registro: "2026-11-17 11:21:00" });
 });
 
-test("un cargo que no ve avisos ni siquiera los pide", async () => {
+test("los pendientes se piden con cualquier cargo: el servidor solo devuelve los de sus alertas", async () => {
   loginWith(["01"]);
   setup();
   await flushPromises();
-  expect(pendientes).not.toHaveBeenCalled();
+  expect(pendientes).toHaveBeenCalledTimes(1);
 });
 
 test("al reconectarse vuelve a pedirlos sin duplicar los que ya llegaron por socket", async () => {

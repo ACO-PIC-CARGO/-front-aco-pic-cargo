@@ -420,6 +420,7 @@ defineExpose({ cargar });
               <ExpedienteVarios
                 tipo="pago"
                 :solicitud="s"
+                @actualizado="cargar()"
               >
                 <span class="solpago__pill">{{ s.expediente }}</span>
                 <div
@@ -752,6 +753,7 @@ defineExpose({ cargar });
       @rechazar="(sol) => abrirRechazo(sol.id, sol.codigo_estado)"
       @ver-rechazo="(sol) => motivoDe(sol as SolicitudPagoControl)"
       @eliminar-soporte="eliminarSoporte"
+      @actualizado="cargar()"
       @subir-soporte="(sol) => abrirSoporte(sol as SolicitudPagoControl)"
       @transferir="(sol) => transferir(sol as SolicitudPagoControl)"
       @ver-salida="(sol) => verSalida(sol as SolicitudPagoControl)"

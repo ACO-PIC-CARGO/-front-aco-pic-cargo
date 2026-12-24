@@ -192,6 +192,11 @@ const routes = [
         component: () => import("../views/folderHouse/ControlHouse.vue"),
       },
       {
+        path: "configuracion/plantillas_correo_aduana",
+        name: "houseCustomsEmailTemplate",
+        component: () => import("../views/folderHouse/PlantillasCorreoAduana.vue"),
+      },
+      {
         path: "folderHouse/confAvisoLlegada",
         name: "confAvisoLlegada",
         component: () => import("../views/folderHouse/ConfiguracionAvisoLlegada.vue"),
@@ -772,7 +777,7 @@ const routes = [
         component: () => import("../views/Users/ListUsuarios.vue"),
       },
       {
-        // EMPRESA Y USUARIO > Configuración de notificaciones (alertas de Ingresos y Pagos a proveedores)
+        // EMPRESA Y USUARIO > NOTIFICACIONES (quién recibe cada alerta)
         path: "configuracion/notificaciones",
         name: "configNotificaciones",
         component: () => import("../views/Configuracion/ConfigNotificaciones.vue"),

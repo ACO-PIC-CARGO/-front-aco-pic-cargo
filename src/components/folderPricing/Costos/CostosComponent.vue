@@ -3194,101 +3194,111 @@ onMounted(async () => {
     <v-dialog
       v-model="dialog"
       persistent
-      max-width="30%"
+      max-width="560"
     >
       <v-form ref="frmNuevoCosto">
-        <v-card>
-          <v-card-title primary-title>
-            Nuevo Costo
-          </v-card-title>
-          <v-card-text>
-            <v-row>
-              <v-col
-                cols="12"
-                class="my-1 py-1"
-              >
+        <v-card
+          class="nc-card"
+          rounded="xl"
+        >
+          <div class="nc-header">
+            <v-avatar
+              color="primary"
+              size="40"
+            >
+              <v-icon
+                icon="mdi-plus"
+                size="26"
+              />
+            </v-avatar>
+            <span class="nc-title">Nuevo Costo</span>
+            <v-spacer />
+            <v-btn
+              icon="mdi-close"
+              variant="text"
+              density="comfortable"
+              aria-label="Cerrar"
+              @click="dialog = false"
+            />
+          </div>
+          <v-divider />
+          <v-card-text class="nc-body">
+            <v-row density="compact">
+              <v-col cols="12">
+                <label class="nc-label">Tipo <span class="nc-req">*</span></label>
                 <v-autocomplete
                   density="compact"
+                  variant="outlined"
                   autocomplete="none"
+                  prepend-inner-icon="mdi-ferry"
+                  placeholder="Seleccione un tipo de costo"
                   :items="tipoOpcion"
-                  label="Tipo"
                   item-value="codigo"
                   item-title="name"
                   v-model="fromDataService.idOpcion"
                   :rules="[(v) => !!v || 'Dato requerido']"
                 />
               </v-col>
-              <v-col
-                cols="12"
-                class="my-1 py-1"
-              >
+              <v-col cols="12">
+                <label class="nc-label">Proveedor <span class="nc-req">*</span></label>
                 <v-autocomplete
                   density="compact"
-                  label="Proveedor"
+                  variant="outlined"
+                  prepend-inner-icon="mdi-account-group"
+                  placeholder="Busque un proveedor"
                   item-title="namelong"
                   item-value="id"
                   :items="proveedorStore.lstProveedores"
-                  v-model="fromDataService.id_proveedor"
+                  :model-value="fromDataService.id_proveedor || null"
+                  @update:model-value="(v) => (fromDataService.id_proveedor = v ?? 0)"
                   @update:search="recargarProveedores"
                   :rules="[(v) => !!v || 'Dato requerido']"
                 />
               </v-col>
-              <v-col
-                cols="12"
-                class="my-1 py-1"
-              >
+              <v-col cols="12">
+                <label class="nc-label">Multiplicador <span class="nc-req">*</span></label>
                 <CboMultiplicador
-                  v-model="fromDataService.id_multiplicador"
-                  placeholder="Multiplicador"
-                  label="Multiplicador"
-                  :hide-details="true"
+                  :model-value="fromDataService.id_multiplicador || null"
+                  placeholder="Seleccione un multiplicador"
+                  @update:model-value="(v) => (fromDataService.id_multiplicador = (v as number) ?? 0)"
+                  :outlined="true"
                   :dense="true"
-                  class="widthTD"
+                  prepend-inner-icon="mdi-calculator"
+                  class="nc-full"
                   :rules="[(v) => !!v || 'Dato requerido']"
                 />
-                <!-- <v-autocomplete item-title="text"
-                  dense
-                  label="Multiplicador"
-                  :items="$store.state.pricing.listMultiplicador"
-                  v-model="fromDataService.id_multiplicador"
-                  :rules="[(v) => !!v || 'Dato requerido']"
-                ></v-autocomplete> -->
               </v-col>
-              <v-col
-                cols="12"
-                class="my-1 py-1"
-              >
+              <v-col cols="12">
+                <label class="nc-label">Concepto <span class="nc-req">*</span></label>
                 <v-text-field
                   density="compact"
-                  label="Concepto"
+                  variant="outlined"
+                  prepend-inner-icon="mdi-text-box-outline"
+                  placeholder="Ingrese el concepto"
                   :rules="[(v) => !!v || 'Dato requerido']"
                   v-model="fromDataService.nameservice"
                 />
               </v-col>
-              <v-col
-                cols="12"
-                class="my-1 py-1"
-              >
+              <v-col cols="12">
+                <label class="nc-label">Precio <span class="nc-req">*</span></label>
                 <v-text-field
                   density="compact"
-                  label="Precio"
+                  variant="outlined"
+                  prepend-inner-icon="mdi-currency-usd"
+                  placeholder="Ingrese el precio"
                   type="number"
                   min="0"
                   :rules="[(v) => !!v || 'Dato requerido']"
                   v-model="fromDataService.costounitario"
                 />
               </v-col>
-              <v-col
-                cols="12"
-                class="my-0 py-0"
-              >
+              <v-col cols="12">
                 <v-alert
-                  variant="outlined"
-                  type="warning"
-                  prominent
-                  border="start"
-                  class="px-5 mx-5"
+                  type="info"
+                  variant="tonal"
                   density="compact"
+                  rounded="lg"
+                  class="nc-alert"
                 >
                   El concepto se verá reflejado al abrir la sección
                   correspondiente.
@@ -3296,18 +3306,24 @@ onMounted(async () => {
               </v-col>
             </v-row>
           </v-card-text>
-          <v-card-actions class="d-flex justify-end">
+          <v-divider />
+          <v-card-actions class="nc-actions">
             <v-btn
-              color="success"
+              variant="outlined"
+              prepend-icon="mdi-close"
+              class="text-none"
+              @click="dialog = false"
+            >
+              Cancelar
+            </v-btn>
+            <v-btn
+              color="primary"
+              variant="flat"
+              prepend-icon="mdi-check"
+              class="text-none"
               @click="guardarCosto()"
             >
               Aceptar
-            </v-btn>
-            <v-btn
-              color="red"
-              @click="dialog = !dialog"
-            >
-              cancelar
             </v-btn>
           </v-card-actions>
         </v-card>
@@ -3423,5 +3439,41 @@ table td:nth-child(6) {
 
 .v-expansion-panel-text :deep(.v-expansion-panel-text__wrapper) {
   padding: 0px !important;
+}
+.nc-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 22px 14px;
+}
+.nc-title {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #1f2a37;
+}
+.nc-body {
+  padding: 16px 22px 6px !important;
+}
+.nc-label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: #1f2a37;
+  margin-bottom: 4px;
+}
+.nc-req {
+  color: #e53935;
+}
+.nc-full {
+  max-width: none !important;
+  padding: 0 !important;
+}
+.nc-alert {
+  font-size: 0.88rem;
+}
+.nc-actions {
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 22px 18px !important;
 }
 </style>

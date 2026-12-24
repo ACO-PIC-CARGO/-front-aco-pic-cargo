@@ -1,13 +1,10 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import type { RouteLocationRaw } from "vue-router";
-import { sessionBranchId, sessionUser } from "@/utils/sesion";
+import { sessionBranchId } from "@/utils/sesion";
 import { shortDate } from "@/utils/dates";
 import { avisosEntrePestanas } from "@/utils/avisosPestanas";
 import { listPendingCotizacionAvisos, markCotizacionAvisoVisto } from "./quoteNotificationApi";
 import type { CotizacionAvisoPendiente } from "./quoteNotificationApi";
-
-export const GENERATED_QUOTE_ROLES = ["08", "10"];
-export const GENERATED_QUOTE_USER_IDS = [1, 22];
 
 export type GeneratedQuoteSource = "bot" | "calculadora";
 
@@ -55,13 +52,6 @@ interface NoticeSocket {
 export const RECONNECT_EVENT = "connect";
 // otro usuario actualizó la cotización o la envió a pricing: el aviso sale de la lista de todos
 export const ATTENDED_EVENT = "cotizacion-aviso-atendido";
-
-function userSeesGeneratedQuotes(): boolean {
-  const user = sessionUser();
-  if (GENERATED_QUOTE_USER_IDS.includes(Number(user.id_user))) return true;
-  const positions = user.position_code ?? [];
-  return positions.some((code) => GENERATED_QUOTE_ROLES.includes(String(code)));
-}
 
 const isBlank = (value: unknown) => value === undefined || value === null || String(value).trim() === "";
 
@@ -144,9 +134,10 @@ export function useGeneratedQuoteNotices(socket: NoticeSocket) {
   // avisos ya abiertos ("VER"): siguen en la lista pero deshabilitados
   const vistos = ref(new Set<GeneratedQuoteNotice>());
 
-  // Misma validación para el socket y para los guardados: sucursal de la sesión y cargo que ve los avisos
+  // Quién recibe el aviso lo decide EMPRESA Y USUARIO > NOTIFICACIONES (el servidor solo lo envía y lista a esos
+  // usuarios); aquí solo se valida la sucursal de la sesión, para el socket y para los guardados.
   function enqueue(notice: GeneratedQuoteNotice) {
-    if (Number(notice.id_branch) !== Number(sessionBranchId()) || !userSeesGeneratedQuotes()) return;
+    if (Number(notice.id_branch) !== Number(sessionBranchId())) return;
     // el mismo aviso puede llegar por socket y por la lista de pendientes
     if (notice.codigo && queue.value.some((queued) => queued.codigo === notice.codigo)) return;
     queue.value.push(notice);
@@ -160,7 +151,6 @@ export function useGeneratedQuoteNotices(socket: NoticeSocket) {
   // Los avisos que llegaron sin sesión o con la pestaña cerrada están guardados en BD:
   // se cargan al abrir ACO y cada vez que el socket se reconecta
   async function cargarPendientes() {
-    if (!userSeesGeneratedQuotes()) return;
     try {
       // otra pestaña de ACO ya los muestra: no se repiten
       const otras = await pestanas.enOtrasPestanas();

@@ -79,6 +79,12 @@ describe("entity list helpers", () => {
     expect(filterEntities(items, "15/10/2026")).toHaveLength(2);
   });
 
+  test("the search finds a provider by what it sells", () => {
+    const items = [client(1, { producto: "MAQUINA DE MINAS" }), client(2, { producto: "GUANTES DE CONSTRUCCION" })];
+
+    expect(filterEntities(items, "minas").map((item) => item.id)).toEqual([1]);
+  });
+
   test("a provider type always gets the same chip color", () => {
     expect(providerTypeTone("Naviera")).toBe("purple");
     expect(providerTypeTone("Almacén")).toBe("violet");

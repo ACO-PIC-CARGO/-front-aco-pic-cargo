@@ -27,6 +27,8 @@ const props = defineProps<{
   /** ojo a la derecha: abre el expediente (o la CxP / CxC si es administrativa) en otra pestaña */
   ojo?: boolean;
 }>();
+/** se quitó un expediente de la solicitud desde "Ver Detalle": recargar el listado */
+const emit = defineEmits<{ actualizado: [] }>();
 
 /** más de un expediente (o correlativo): la bandeja los manda separados por coma */
 // administrativa con más de un documento: "Varios" + Ver Detalle (Documentos Asociados)
@@ -82,6 +84,7 @@ function abrirOrigen() {
       :tipo="tipo"
       :id-solicitud="solicitud.id ?? null"
       :codigo="solicitud.codigo ?? null"
+      @actualizado="emit('actualizado')"
     />
   </span>
   <span

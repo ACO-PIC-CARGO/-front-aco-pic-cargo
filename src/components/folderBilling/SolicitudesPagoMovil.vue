@@ -98,6 +98,8 @@ const emit = defineEmits<{
   editar: [s: SolicitudPagoMovilItem];
   eliminar: [s: SolicitudPagoMovilItem];
   "eliminar-soporte": [s: SolicitudPagoMovilItem];
+  /** se quitó un expediente de la solicitud desde "Ver Detalle" */
+  actualizado: [];
   ver: [s: SolicitudPagoMovilItem];
   "ver-pago-instructivo": [s: SolicitudPagoMovilItem];
   // "Captura de los datos bancarios": solo esa sección del pago al proveedor
@@ -374,6 +376,7 @@ function cobroConfirmado() {
                     <ExpedienteVarios
                       tipo="pago"
                       :solicitud="s"
+                      @actualizado="emit('actualizado')"
                     >
                       <span class="mov__pill">{{ s.expediente }}</span>
                     </ExpedienteVarios>
@@ -521,6 +524,7 @@ function cobroConfirmado() {
                     <ExpedienteVarios
                       tipo="pago"
                       :solicitud="s"
+                      @actualizado="emit('actualizado')"
                     >
                       <b>{{ s.expediente }}</b>
                     </ExpedienteVarios>

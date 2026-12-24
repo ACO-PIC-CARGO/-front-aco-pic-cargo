@@ -173,7 +173,7 @@ function verCotizacion() {
     ref="dialogo"
     :model-value="!!current"
     persistent
-    :max-width="enTabla ? 980 : modificada ? 680 : expediente ? 720 : 480"
+    :max-width="enTabla ? 980 : modificada ? 680 : expediente ? 720 : 640"
     :fullscreen="enTabla && smAndDown"
     :scrollable="enTabla"
   >
@@ -304,7 +304,7 @@ function verCotizacion() {
           class="spa__header-icon"
           aria-hidden="true"
         >
-          <v-icon size="34">{{ nuevo ? nuevo.icono : eliminado ? "mdi-file-remove-outline" : "mdi-cash-check" }}</v-icon>
+          <v-icon size="42">{{ nuevo ? nuevo.icono : eliminado ? "mdi-file-remove-outline" : "mdi-cash-check" }}</v-icon>
         </span>
         <div class="spa__header-text">
           <p class="spa__eyebrow">
@@ -374,7 +374,7 @@ function verCotizacion() {
             <span
               class="spa__tile"
               aria-hidden="true"
-            ><v-icon size="20">{{ fila.icon }}</v-icon></span>
+            ><v-icon size="24">{{ fila.icon }}</v-icon></span>
             <dt class="spa__label">
               {{ fila.label }}
             </dt>
@@ -398,7 +398,6 @@ function verCotizacion() {
           ><v-icon size="22">mdi-file-document-check-outline</v-icon></span>
           <span class="spa__soporte-text">{{ nuevo ? nuevo.soporte : "Soporte de pago" }}</span>
           <v-btn
-            size="small"
             variant="tonal"
             color="success"
             prepend-icon="mdi-eye-outline"
@@ -408,7 +407,6 @@ function verCotizacion() {
             Ver soporte
           </v-btn>
           <v-btn
-            size="small"
             variant="tonal"
             color="success"
             prepend-icon="mdi-download"
@@ -423,7 +421,7 @@ function verCotizacion() {
           <v-btn
             class="spa__close"
             variant="outlined"
-            height="44"
+            height="52"
             @click="dismiss()"
           >
             Entendido
@@ -432,7 +430,7 @@ function verCotizacion() {
             v-if="current.quote_id"
             class="spa__view"
             variant="flat"
-            height="44"
+            height="52"
             prepend-icon="mdi-eye-outline"
             @click="verCotizacion"
           >
@@ -627,7 +625,7 @@ function verCotizacion() {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 18px 20px;
+  padding: 24px 28px;
   background: linear-gradient(135deg, var(--spa-accent) 0%, var(--spa-accent-dark) 100%);
   color: #fff;
 }
@@ -636,9 +634,9 @@ function verCotizacion() {
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 54px;
-  height: 54px;
-  border-radius: 16px;
+  width: 66px;
+  height: 66px;
+  border-radius: 18px;
   background: rgb(255 255 255 / 18%);
 }
 .spa__header-text {
@@ -647,7 +645,7 @@ function verCotizacion() {
 }
 .spa__eyebrow {
   margin: 0;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.6px;
   text-transform: uppercase;
@@ -655,7 +653,7 @@ function verCotizacion() {
 }
 .spa__title {
   margin: 2px 0 0;
-  font-size: 20px;
+  font-size: 26px;
   font-weight: 800;
   line-height: 1.15;
 }
@@ -669,15 +667,15 @@ function verCotizacion() {
   font-weight: 700;
 }
 .spa__body {
-  padding: 18px 20px 20px;
+  padding: 24px 28px 28px;
 }
 .spa__message {
   margin: 0;
-  padding: 12px 14px;
-  border-left: 4px solid var(--spa-accent);
-  border-radius: 10px;
+  padding: 16px 18px;
+  border-left: 5px solid var(--spa-accent);
+  border-radius: 12px;
   background: var(--spa-soft);
-  font-size: 15px;
+  font-size: 18px;
   line-height: 1.45;
 }
 .spa__message strong {
@@ -688,10 +686,10 @@ function verCotizacion() {
 }
 .spa__row {
   display: grid;
-  grid-template-columns: 36px 120px 1fr;
+  grid-template-columns: 44px 170px 1fr;
   align-items: center;
-  gap: 10px;
-  padding: 8px 2px;
+  gap: 14px;
+  padding: 11px 2px;
   border-bottom: 1px solid var(--spa-line);
 }
 .spa__row:last-child {
@@ -701,26 +699,26 @@ function verCotizacion() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
   background: #eaf2ff;
   color: var(--spa-blue);
 }
 .spa__label {
   color: var(--spa-muted);
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
 }
 .spa__value {
   margin: 0;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
   overflow-wrap: anywhere;
 }
 .spa__value--strong {
   color: var(--spa-accent);
-  font-size: 17px;
+  font-size: 22px;
   font-weight: 800;
 }
 .spa__soporte {
@@ -741,7 +739,7 @@ function verCotizacion() {
 .spa__soporte-text {
   flex: 1;
   min-width: 110px;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
 }
 .spa__soporte-btn {
@@ -752,8 +750,8 @@ function verCotizacion() {
 }
 .spa__actions {
   display: flex;
-  gap: 10px;
-  margin-top: 18px;
+  gap: 12px;
+  margin-top: 22px;
 }
 .spa__actions > * {
   flex: 1;
@@ -761,6 +759,7 @@ function verCotizacion() {
 .spa__close,
 .spa__view {
   border-radius: 12px;
+  font-size: 17px;
   font-weight: 700;
   letter-spacing: 0;
   text-transform: none;
