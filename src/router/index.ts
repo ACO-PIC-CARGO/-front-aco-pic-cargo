@@ -874,6 +874,11 @@ const routes = [
         component: BillingHistory,
         props: { screen: "lstFacturacionMembresia" },
       },
+      {
+        path: "pasarela/cobros",
+        name: "pasarelaCobros",
+        component: () => import("../views/PasarelaCobros/PasarelaCobros.vue"),
+      },
       // {
       //   path: "suscripcion3",
       //   name: "lstPlanes",
