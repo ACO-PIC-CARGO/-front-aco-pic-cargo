@@ -1839,6 +1839,24 @@ describe("pricing store", () => {
       expect(postedBody("quote_preview_totales")).toMatchObject({ totalServicios: currencyFormat(279 + 118) });
     });
 
+    test.each(["AGRUPADO", "DETALLE", "TOTAL"])("generarReporte %s adds nothing for a cost whose unit is not in the catalog", async (tipo) => {
+      const pricing = cotizacion();
+      pricing.listMultiplicador = [{ id: 1, code: 1, valor: 1, name: "EMBARQUE" }];
+      const flags = ["esalmacenflag", "esgastostercerosflag"];
+      pricing.opcionCostos = [
+        opcion({
+          listCostos: [
+            { id: 1, nameservice: "THCD", eslocalflag: 1, esventaflag: 1, esopcionflag: 0, status: 1, id_multiplicador: 1, costounitario: 279 },
+            ...flags.map((flag, i) => ({ id: 2 + i, nameservice: flag, [flag]: 1, esventaflag: 1, esopcionflag: 0, status: 1, id_multiplicador: 99, costounitario: 80 })),
+          ],
+        }),
+      ];
+
+      await pricing.generarReporte({ tipo, nro_propuesta: 1 });
+
+      expect(postedBody("quote_preview_totales")).toMatchObject({ totalServicios: currencyFormat(279) });
+    });
+
     test("generarReporte prints a new quote, whose shipment holds the chosen row instead of its id", async () => {
       const pricing = cotizacion();
       pricing.datosPrincipales.idtipocarga = { id: 2, code: "FCL", embarque: "FCL" };

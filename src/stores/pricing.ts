@@ -2192,10 +2192,10 @@ export const usePricingStore = defineStore("pricing", () => {
               valor: "",
             });
             if (
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
             ) {
               totalLocales += operacionFinal;
             } else {
@@ -2224,10 +2224,10 @@ export const usePricingStore = defineStore("pricing", () => {
               valor: "",
             });
             if (
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
             ) {
               totalAduanas += operacionFinal;
             } else {
@@ -2257,10 +2257,10 @@ export const usePricingStore = defineStore("pricing", () => {
               valor: "",
             });
             if (
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
             ) {
               totalAlmacenes += operacionFinal;
             } else {
@@ -2289,10 +2289,10 @@ export const usePricingStore = defineStore("pricing", () => {
               valor: "",
             });
             if (
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
             ) {
               totalGastosTercero += operacionFinal;
             } else {
@@ -2663,10 +2663,10 @@ export const usePricingStore = defineStore("pricing", () => {
 
           if (element.esalmacenflag == 1) {
             if (
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
             ) {
               datosAlmacenes.push({
                 name: element.nameservice,
@@ -2717,10 +2717,10 @@ export const usePricingStore = defineStore("pricing", () => {
           }
           if (element.esgastostercerosflag == 1) {
             if (
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
             ) {
               datosGastosTerceros.push({
                 name: element.nameservice,
@@ -2956,10 +2956,10 @@ export const usePricingStore = defineStore("pricing", () => {
               valor: "",
             });
             if (
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
             ) {
               totalAlmacenes += operacionFinal;
             } else {
@@ -2988,10 +2988,10 @@ export const usePricingStore = defineStore("pricing", () => {
               valor: "",
             });
             if (
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+              listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
             ) {
               totalGastosTercero += operacionFinal;
             } else {
@@ -3804,10 +3804,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       valor: "",
                     });
                     if (
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
                     ) {
                       totalLocales += operacionFinal;
                     } else {
@@ -3836,10 +3836,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       valor: "",
                     });
                     if (
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
                     ) {
                       totalAduanas += operacionFinal;
                     } else {
@@ -3869,10 +3869,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       valor: "",
                     });
                     if (
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
                     ) {
                       totalAlmacenes += operacionFinal;
                     } else {
@@ -3901,10 +3901,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       valor: "",
                     });
                     if (
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
                     ) {
                       totalGastosTercero += operacionFinal;
                     } else {
@@ -4275,10 +4275,10 @@ export const usePricingStore = defineStore("pricing", () => {
 
                   if (element.esalmacenflag == 1) {
                     if (
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
                     ) {
                       datosAlmacenes.push({
                         name: element.nameservice,
@@ -4329,10 +4329,10 @@ export const usePricingStore = defineStore("pricing", () => {
                   }
                   if (element.esgastostercerosflag == 1) {
                     if (
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
                     ) {
                       datosGastosTerceros.push({
                         name: element.nameservice,
@@ -4567,10 +4567,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       valor: "",
                     });
                     if (
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
                     ) {
                       totalAlmacenes += operacionFinal;
                     } else {
@@ -4599,10 +4599,10 @@ export const usePricingStore = defineStore("pricing", () => {
                       valor: "",
                     });
                     if (
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+                      listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
                     ) {
                       totalGastosTercero += operacionFinal;
                     } else {
@@ -5834,10 +5834,10 @@ export const usePricingStore = defineStore("pricing", () => {
                   valor: "",
                 });
                 if (
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
                 ) {
                   totalLocales +=
                     ((listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
@@ -5871,10 +5871,10 @@ export const usePricingStore = defineStore("pricing", () => {
                   valor: "",
                 });
                 if (
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
                 ) {
                   totalAduanas +=
                     ((listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
@@ -5908,10 +5908,10 @@ export const usePricingStore = defineStore("pricing", () => {
                   valor: "",
                 });
                 if (
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
                 ) {
                   totalAlmacenes +=
                     ((listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
@@ -5945,10 +5945,10 @@ export const usePricingStore = defineStore("pricing", () => {
                   valor: "",
                 });
                 if (
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
                 ) {
                   totalGastosTercero +=
                     ((listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
@@ -6321,10 +6321,10 @@ export const usePricingStore = defineStore("pricing", () => {
 
               if (element.esalmacenflag == 1) {
                 if (
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
                 ) {
                   datosAlmacenes.push({
                     name: element.nameservice,
@@ -6386,10 +6386,10 @@ export const usePricingStore = defineStore("pricing", () => {
               }
               if (element.esgastostercerosflag == 1) {
                 if (
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
                 ) {
                   datosGastosTerceros.push({
                     name: element.nameservice,
@@ -6634,10 +6634,10 @@ export const usePricingStore = defineStore("pricing", () => {
                   valor: "",
                 });
                 if (
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
                 ) {
                   totalAlmacenes +=
                     ((listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0
@@ -6671,10 +6671,10 @@ export const usePricingStore = defineStore("pricing", () => {
                   valor: "",
                 });
                 if (
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 5 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 13 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 14 &&
-                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]!.code != 15
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 5 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 13 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 14 &&
+                  listMultiplicador.value.filter((v) => v.id == element.id_multiplicador)[0]?.code != 15
                 ) {
                   totalGastosTercero +=
                     ((listMultiplicador.value.filter((v) => v.id == element.id_multiplicador).length > 0

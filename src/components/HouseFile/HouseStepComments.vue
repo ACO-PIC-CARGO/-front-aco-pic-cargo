@@ -43,6 +43,8 @@ const customs = computed<CustomsData>(() => {
 });
 // texto puesto desde Datos de Aduana: se actualiza solo mientras nadie lo cambie a mano
 const autoFilled = ref("");
+// abierto solo (Datos de Aduana): sin autofocus, para no quitarle el foco a quien está escribiendo la declaración
+const openedByHand = ref(false);
 function fillFromCustoms() {
   if (comment.value.trim() && comment.value !== autoFilled.value) return;
   const text = customsComment(props.step.name, options.value, customs.value) ?? "";
@@ -69,8 +71,6 @@ watch(
   { immediate: true, deep: true },
 );
 
-// abierto solo (Datos de Aduana): sin autofocus, para no quitarle el foco a quien está escribiendo la declaración
-const openedByHand = ref(false);
 async function open(byHand = false) {
   openedByHand.value = byHand;
   adding.value = true;

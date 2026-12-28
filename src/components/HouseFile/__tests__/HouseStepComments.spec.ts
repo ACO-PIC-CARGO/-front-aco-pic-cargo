@@ -154,6 +154,22 @@ test("the customs step fills its comment by itself while Datos de Aduana is bein
   wrapper.unmount();
 });
 
+test("the customs step opens already filled when the house has its customs data", async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  useHousesStore().house = { id: 1, canal_aduana: "ROJO", nro_declaracion_aduana: "118-2026-10-123" };
+  const wrapper = mount(
+    { render: () => h(VForm, () => h(HouseStepComments, { houseId: 1, step: { ...step, name: "Canal / N° de declaración" } })) },
+    { global: { plugins: [createVuetify({ components, directives }), pinia] } },
+  );
+  await flushPromises();
+
+  expect(wrapper.findComponent(VTextarea).find("textarea").element.value).toBe(
+    "Canal rojo: Aduanas asignó canal rojo. Canal: ROJO. N° de declaración: 118-2026-10-123.",
+  );
+  wrapper.unmount();
+});
+
 test("other steps do not take the customs data", async () => {
   const wrapper = await openCommentForm(() => {
     useHousesStore().house = { id: 1, canal_aduana: "ROJO", nro_declaracion_aduana: "118-2026-10-123" };

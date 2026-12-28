@@ -8,6 +8,7 @@ import "sweetalert2/dist/sweetalert2.min.css";
 import App from "./App.vue";
 import "./registerServiceWorker";
 import router from "./router";
+import { isNavigationFailure, NavigationFailureType } from "vue-router";
 // Imported here so it captures the session and the date at app start, before the session sync below.
 import "./utils/appLoad";
 import vuetify from "./plugins/vuetify";
@@ -118,5 +119,11 @@ window.addEventListener("storage", (event) => {
 app.use(createPinia()).use(router).use(vuetify).use(VueSweetalert2);
 app.mount("#app");
 // La primera pantalla se muestra cuando el router terminó (incluida la sesión retomada).
-router.isReady().finally(() => document.getElementById("app-splash")?.remove());
+router
+  .isReady()
+  .catch((error) => {
+    // newVersionGuard cancela la primera navegación para recargar con la versión nueva: no es un error
+    if (!isNavigationFailure(error, NavigationFailureType.aborted)) throw error;
+  })
+  .finally(() => document.getElementById("app-splash")?.remove());
 resumeQuoteReports();

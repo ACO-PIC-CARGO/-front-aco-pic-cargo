@@ -69,6 +69,11 @@ const refusal = (response: ApiResponse) => ({
   title: "No se guardaron los cambios",
   text: response.mensaje,
 });
+const loadRefusal = (response: ApiResponse) => ({
+  icon: "warning" as const,
+  title: "No pudimos cargar los costos",
+  text: response.mensaje,
+});
 const aviso = (data: ApiResponse) => ({
   icon: data.estadoflag ? ("success" as const) : ("error" as const),
   title: "Aviso",
@@ -404,13 +409,17 @@ export const useCalculadorasStore = defineStore("calculadoras", () => {
     const branch = sessionBranches();
     const id_pais = branch[0]!.id_pais;
     const params = { id_pais: id_pais };
-    const response = await axios<ApiResponse<CostoCalculadora[]>>({
+    const response = await request<CostoCalculadora>({
       method: "get",
       url: import.meta.env.VITE_URL_MAIN + "calc/costos",
       headers: JSON_HEADERS,
       params: params,
     });
-    let data = response.data.data;
+    if (response.estadoflag === false) {
+      Swal.fire(loadRefusal(response));
+      return;
+    }
+    let data = response.data;
     data = data.map((v) => {
       return { ...v, bloqueadoflag: true };
     });
@@ -468,8 +477,15 @@ export const useCalculadorasStore = defineStore("calculadoras", () => {
   }
 
   async function getCostosList(data: FiltroCalculadora): Promise<void> {
-    const res = await obtenerListadoPorPais<FleteCalculadora>("calc/costos_list", data);
+    data.id_pais = sessionBranches()[0]!.id_pais;
+    const res = await request<FleteCalculadora>({
+      method: "get",
+      url: import.meta.env.VITE_URL_MAIN + "calc/costos_list",
+      headers: JSON_HEADERS,
+      params: data,
+    });
     if (res.estadoflag) lstFlete.value = res.data;
+    else Swal.fire(loadRefusal(res));
   }
 
   async function getProfitList(data: FiltroCalculadora): Promise<void> {

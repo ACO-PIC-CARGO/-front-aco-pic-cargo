@@ -17,7 +17,7 @@ watch(drawer, () => {
   model.value = { ...itemServicesStore.model };
 
   setTimeout(() => {
-    frmDML.value!.resetValidation();
+    frmDML.value?.resetValidation();
   }, 10);
 });
 

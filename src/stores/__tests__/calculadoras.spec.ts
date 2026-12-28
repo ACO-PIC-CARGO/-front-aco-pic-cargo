@@ -217,6 +217,14 @@ describe("calculadoras store", () => {
     expect(c.lstCostos).toEqual([{ id: "1", punitario: "90.00", bloqueadoflag: true }]);
   });
 
+  test.each(["GetCotCostos", "getCostosList"])("%s shows the reason when the backend answers 403", async (action) => {
+    httpMock.mockRejectedValue({ response: { status: 403, data: { estadoflag: false, mensaje: "Sin acceso." } } });
+
+    await calc()[action]!({});
+
+    expect(Swal.fire).toHaveBeenCalledWith({ icon: "warning", title: "No pudimos cargar los costos", text: "Sin acceso." });
+  });
+
   test("PostCalcCosto does not reload the costs when the backend rejects", async () => {
     respond({ "calc/costos/insertar": rejected() });
 

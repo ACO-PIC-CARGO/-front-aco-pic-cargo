@@ -14,7 +14,8 @@ const drawer = computed(() => begendStore.drawer);
 
 watch(drawer, () => {
   model.value = { ...begendStore.model };
-  frmDML.value!.resetValidation();
+  // el formulario no existe en modo filtro
+  frmDML.value?.resetValidation();
   errPosition.value = "";
 });
 
