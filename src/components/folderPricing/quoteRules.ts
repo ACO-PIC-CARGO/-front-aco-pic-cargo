@@ -11,7 +11,7 @@ import type {
 import type { FletePricingCalculadora } from "@/types/calculadora";
 
 export const NO_DEFAULT_STATUS =
-  "Tu empresa no tiene un estatus por defecto ni un estatus PRELIMINAR activo para cotizaciones. Elige el estado de la cotización en la lista o configura el estatus por defecto en Configuración.";
+  "Tu empresa no tiene un estatus por defecto ni un estatus PRELIMINAR activo para cotizaciones. Elige el estado de la cotización en la lista o marca uno con la estrella en Estados de cotizaciones.";
 
 export const NO_CALCULATOR_FREIGHT =
   "No hay flete de la calculadora para esta ruta. Escribe el flete en los costos de la cotización.";

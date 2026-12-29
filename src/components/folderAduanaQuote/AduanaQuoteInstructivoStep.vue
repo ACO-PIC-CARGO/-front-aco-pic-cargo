@@ -4,6 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import Swal from "sweetalert2";
 import moment from "moment";
 import axios from "@/api/http";
+import FechasMasterCotizacion from "@/components/comun/FechasMasterCotizacion.vue";
 import FileSequenceInstructivo from "@/components/comun/FileSequenceInstructivo.vue";
 import MasterSelectDialog from "@/components/comun/MasterSelectDialog.vue";
 import AprobarDestinoDialog from "@/components/comun/AprobarDestinoDialog.vue";
@@ -564,6 +565,13 @@ onMounted(async () => {
           · Exp. House: {{ data.code_house || "--" }}
         </v-btn>
       </div>
+      <FechasMasterCotizacion
+        v-if="approved && data.code_master"
+        :key="data.code_master"
+        tipo="aduana"
+        :quote-id="quoteId"
+        :editable="canModify"
+      />
 
       <div class="ie-acciones">
         <v-btn

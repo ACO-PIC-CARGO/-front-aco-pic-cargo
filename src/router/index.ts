@@ -795,6 +795,12 @@ const routes = [
         component: () => import("../views/Users/NuevoUsuaurio.vue"),
       },
       {
+        path: "usuarios/carga-masiva",
+        name: "cargaMasivaUsuarios",
+        meta: { menuRoute: "listUser" },
+        component: () => import("../views/Users/CargaMasivaUsuarios.vue"),
+      },
+      {
         path: "usuarios/editar/:id",
         name: "editarUser",
         meta: { menuRoute: "listUser" },
@@ -1167,6 +1173,8 @@ router.beforeEach(resetSessionOnLogin);
 router.beforeEach(planAccessGuard);
 router.beforeEach(trafficHouseGuard);
 router.beforeEach(newVersionGuard);
+// Se repite con la pantalla ya descargada: la sesión pudo cerrarse mientras tanto (otra pestaña, token vencido).
+router.beforeResolve(signedInGuard);
 router.afterEach(resetMainTitle);
 export default router;
 

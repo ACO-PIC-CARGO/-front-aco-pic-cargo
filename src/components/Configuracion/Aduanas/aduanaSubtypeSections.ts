@@ -37,6 +37,10 @@ export const conceptPayload = (form: AduanaSubtypeConceptForm) => ({
   active: form.active,
 });
 
+/** Concepts a bulk change touches: the marked ones, or the whole section when none is marked; only those that would change. */
+export const conceptsToSwitch = (concepts: AduanaSubtypeConcept[], selected: Id[], active: boolean) =>
+  concepts.filter((concept) => (!selected.length || selected.includes(concept.id)) && concept.active !== active);
+
 /** Selected concept ids per section id; each table keeps its own so a header checkbox reflects only its rows. */
 export type SectionSelection = Record<string, Id[]>;
 

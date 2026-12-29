@@ -61,7 +61,8 @@ import type {
   TelefonoEntidad,
   TipoTransaccion,
 } from "@/types/entidades";
-import type { UsuarioSesion } from "@/types/sesion";
+import type { SucursalSesion, UsuarioSesion } from "@/types/sesion";
+import { storedSessionRow } from "@/utils/sesion";
 import { useAduanaStore } from "@/stores/aduana";
 import { QUOTE_FORM_ROUTES } from "@/components/folderAduanaQuote/aduanaQuoteRoutes";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
@@ -146,10 +147,8 @@ onMounted(async () => {
     "verCliente",
     "editarCliente",
   ];
-  socket.emit(
-    "join-empresa",
-    JSON.parse(sessionStorage.getItem("dataUser") as string)[0].id_branch,
-  );
+  const user = storedSessionRow<UsuarioSesion>("dataUser");
+  if (user) socket.emit("join-empresa", user.id_branch);
 
   socket.on("nueva-operacion", (data: { mensaje: string }) => {
     if (!urlPricing.includes(route.name as string)) {
@@ -172,9 +171,7 @@ function descartarAvisoSocket(): void {
 }
 
 onBeforeMount(() => {
-  mostrarBtnMenu.value = !JSON.parse(
-    sessionStorage.getItem("dataBranch") as string,
-  )[0].esnuevoflag;
+  mostrarBtnMenu.value = !storedSessionRow<SucursalSesion>("dataBranch")?.esnuevoflag;
   appStore.drawer = mostrarBtnMenu.value;
 });
 

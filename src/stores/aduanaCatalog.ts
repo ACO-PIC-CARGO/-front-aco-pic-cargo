@@ -102,6 +102,9 @@ export const useAduanaCatalogStore = defineStore("aduanaCatalog", () => {
       data: { ids, section_id: sectionId },
     });
 
+  const setSubtypeConceptsActive = (ids: Id[], active: boolean) =>
+    request({ method: "put", url: url("aduana_catalog_subtype_concepts/active"), headers: JSON_HEADERS, data: { ids, active } });
+
   const loadSubtypeConcepts = (subtypeId: Id) =>
     request<AduanaSubtypeConcept>({
       method: "get",
@@ -126,6 +129,7 @@ export const useAduanaCatalogStore = defineStore("aduanaCatalog", () => {
     saveSubtypeSection,
     removeSubtypeSection,
     moveSubtypeConcepts,
+    setSubtypeConceptsActive,
     loadSubtypeConcepts,
     loadSubtypeMultipliers,
     saveSubtypeConcept,

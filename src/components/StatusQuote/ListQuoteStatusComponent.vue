@@ -74,6 +74,12 @@ function nuevo() {
   };
   QuoteStatusStore.drawer = !QuoteStatusStore.drawer;
 }
+async function marcarPorDefecto(item: EstadoCotizacion) {
+  if (loading.value) return;
+  loading.value = true;
+  if (await QuoteStatusStore.setDefaultQuoteStatus(item.id)) await QuoteStatusStore.GetListQuoteStatus();
+  loading.value = false;
+}
 async function eliminar(item: EstadoCotizacion) {
   Swal.fire({
     icon: "question",
@@ -144,6 +150,18 @@ async function eliminar(item: EstadoCotizacion) {
       :search="search"
       :items-per-page="10"
     >
+      <template #[`item.name`]="{ item }">
+        {{ item.name }}
+        <v-chip
+          v-if="item.defaultstatus"
+          class="ml-2"
+          size="small"
+          color="amber-darken-3"
+          prepend-icon="mdi-star"
+        >
+          Por defecto
+        </v-chip>
+      </template>
       <template #[`item.estado`]="{ item }">
         <v-chip
           size="small"
@@ -188,6 +206,23 @@ async function eliminar(item: EstadoCotizacion) {
                 color="warning"
                 aria-label="Editar estado"
                 @click="editar(item)"
+              />
+            </template>
+          </v-tooltip>
+          <v-tooltip
+            v-if="estadoActivo(item) && can('listQuoteStatus', 'MODIFICAR')"
+            location="bottom"
+            :text="item.defaultstatus ? 'Es el estado por defecto de las cotizaciones nuevas' : 'Usar por defecto en las cotizaciones nuevas'"
+          >
+            <template #activator="{ props }">
+              <v-btn
+                v-bind="props"
+                class="quote-status-action quote-status-action-default"
+                variant="flat"
+                size="small"
+                :icon="item.defaultstatus ? 'mdi-star' : 'mdi-star-outline'"
+                :aria-label="item.defaultstatus ? 'Estado por defecto' : 'Usar por defecto'"
+                @click="item.defaultstatus || marcarPorDefecto(item)"
               />
             </template>
           </v-tooltip>
@@ -272,6 +307,11 @@ async function eliminar(item: EstadoCotizacion) {
 .quote-status-action-edit {
   color: #ad5700 !important;
   background-color: #fff3da !important;
+}
+
+.quote-status-action-default {
+  color: #9a6700 !important;
+  background-color: #fff8db !important;
 }
 
 .quote-status-action-delete {

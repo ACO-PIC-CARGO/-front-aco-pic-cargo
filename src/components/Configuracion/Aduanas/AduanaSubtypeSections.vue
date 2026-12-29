@@ -6,6 +6,7 @@ import {
   amountOf,
   conceptFormFrom,
   conceptsBySection,
+  conceptsToSwitch,
   pruneSelection,
   type SectionSelection,
 } from "@/components/Configuracion/Aduanas/aduanaSubtypeSections";
@@ -48,6 +49,8 @@ const collapsed = ref(new Set<Id>());
 const selection = ref<SectionSelection>({});
 const selectedIds = computed(() => Object.values(selection.value).flat());
 const moving = shallowRef(false);
+const switching = shallowRef(false);
+const selectedConcepts = computed(() => concepts.value.filter((concept) => selectedIds.value.includes(concept.id)));
 
 const sectionDialog = shallowRef(false);
 const sectionDraft = ref<AduanaSubtypeSectionForm>({ id: null, subtype_id: props.subtype.id, name: "", active: true });
@@ -131,7 +134,8 @@ async function toggleSection(section: AduanaSubtypeSection) {
     name: section.name,
     active: !section.active,
   });
-  if (answer.estadoflag) notifySuccess(`${section.active ? "Desactivamos" : "Activamos"} la sección ${section.name}.`);
+  const scope = section.concepts ? ` y ${section.concepts === 1 ? "su concepto" : `sus ${section.concepts} conceptos`}` : "";
+  if (answer.estadoflag) notifySuccess(`${section.active ? "Desactivamos" : "Activamos"} la sección ${section.name}${scope}.`);
   else aduanaNotice("failure", { title: `No se ${section.active ? "desactivó" : "activó"} la sección`, text: answer.mensaje });
   await load();
 }
@@ -161,6 +165,27 @@ async function toggleConcept(concept: AduanaSubtypeConcept) {
   if (answer.estadoflag) notifySuccess(`${concept.active ? "Desactivamos" : "Activamos"} el concepto ${concept.concept}.`);
   else aduanaNotice("failure", { title: `No se ${concept.active ? "desactivó" : "activó"} el concepto`, text: answer.mensaje });
   await load();
+}
+
+const sectionSwitch = (section: AduanaSubtypeSection, active: boolean) =>
+  conceptsToSwitch(grouped.value.get(section.id) ?? [], selection.value[section.id] ?? [], active);
+const switchTitle = (section: AduanaSubtypeSection, active: boolean) => {
+  const count = sectionSwitch(section, active).length;
+  const scope = selection.value[section.id]?.length ? (count === 1 ? " seleccionado" : " seleccionados") : "";
+  return `${active ? "Activar" : "Desactivar"} ${amountOf(count, "concepto", "conceptos")}${scope}`;
+};
+
+async function switchConcepts(targets: AduanaSubtypeConcept[], active: boolean) {
+  switching.value = true;
+  const answer = await store.setSubtypeConceptsActive(targets.map(({ id }) => id), active);
+  if (answer.estadoflag) {
+    notifySuccess(answer.mensaje);
+    selection.value = {};
+  } else {
+    aduanaNotice("failure", { title: `No se ${active ? "activaron" : "desactivaron"} los conceptos`, text: answer.mensaje });
+  }
+  await load();
+  switching.value = false;
 }
 
 async function removeConcept(concept: AduanaSubtypeConcept) {
@@ -289,19 +314,30 @@ onMounted(load);
               <v-list-item
                 v-if="canEdit"
                 prepend-icon="mdi-pencil"
-                title="Editar"
+                title="Editar sección"
                 @click="openSectionDialog(section)"
               />
+              <template v-if="canEdit">
+                <v-list-item
+                  v-for="active in [false, true]"
+                  v-show="sectionSwitch(section, active).length"
+                  :key="String(active)"
+                  :prepend-icon="active ? 'mdi-check-all' : 'mdi-cancel'"
+                  :title="switchTitle(section, active)"
+                  :disabled="switching"
+                  @click="switchConcepts(sectionSwitch(section, active), active)"
+                />
+              </template>
               <v-list-item
                 v-if="canEdit"
                 :prepend-icon="section.active ? 'mdi-toggle-switch-off-outline' : 'mdi-toggle-switch'"
-                :title="section.active ? 'Desactivar' : 'Activar'"
+                :title="`${section.active ? 'Desactivar' : 'Activar'} sección${section.concepts ? ' y sus conceptos' : ''}`"
                 @click="toggleSection(section)"
               />
               <v-list-item
                 v-if="canDelete"
                 prepend-icon="mdi-delete"
-                title="Eliminar"
+                title="Eliminar sección"
                 base-color="error"
                 @click="removeSection(section)"
               />
@@ -399,6 +435,18 @@ onMounted(load);
     >
       <span class="font-weight-medium">{{ amountOf(selectedIds.length, "seleccionado", "seleccionados") }}</span>
       <v-spacer />
+      <v-btn
+        v-for="active in [false, true]"
+        v-show="conceptsToSwitch(selectedConcepts, [], active).length"
+        :key="String(active)"
+        :color="active ? 'success' : 'grey-darken-2'"
+        variant="tonal"
+        :prepend-icon="active ? 'mdi-toggle-switch' : 'mdi-toggle-switch-off-outline'"
+        :loading="switching"
+        @click="switchConcepts(conceptsToSwitch(selectedConcepts, [], active), active)"
+      >
+        {{ active ? "Activar" : "Desactivar" }}
+      </v-btn>
       <v-menu>
         <template #activator="{ props: menu }">
           <v-btn

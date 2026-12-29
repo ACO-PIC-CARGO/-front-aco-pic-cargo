@@ -178,3 +178,11 @@ test("una sesión sin datos del flete grupal no muestra ese aviso", async () => 
 
   expect(mostrarAvisoVigenciaFlete).not.toHaveBeenCalled();
 });
+
+test("abre sin fallar si la sesión se cerró en otra pestaña", async () => {
+  sessionStorage.removeItem("dataUser");
+  sessionStorage.removeItem("dataBranch");
+  await mountDashboard();
+  expect(wrapper!.exists()).toBe(true);
+  expect(mostrarAvisoVigenciaFlete).not.toHaveBeenCalled();
+});

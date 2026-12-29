@@ -127,6 +127,16 @@ onMounted(async () => {
             NUEVO
           </v-btn>
           <v-btn
+            v-if="can('listUser', 'NUEVO')"
+            size="small"
+            class="ml-1"
+            color="teal"
+            prepend-icon="mdi-microsoft-excel"
+            @click="router.push({ name: 'cargaMasivaUsuarios' })"
+          >
+            CARGA MASIVA
+          </v-btn>
+          <v-btn
             size="small"
             class="mx-1"
             :loading="loadingFiltrar"

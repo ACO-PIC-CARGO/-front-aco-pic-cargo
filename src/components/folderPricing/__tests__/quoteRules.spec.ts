@@ -62,7 +62,7 @@ describe("quoteSaveProblem", () => {
   test.each(["", undefined])("a quote without a status (%p) asks for one and points to the default status setting", (idStatus) => {
     const problem = quoteSaveProblem({ idStatus, opcionCostos: [opcion()], containers: [] });
     expect(problem).toContain("estado");
-    expect(problem).toContain("Configuración");
+    expect(problem).toContain("Estados de cotizaciones");
   });
 
   test("names the option whose transit time is not a whole number of days", () => {

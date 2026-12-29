@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import type { UsuarioSesion } from "@/types/sesion";
+import { storedSessionRow } from "@/utils/sesion";
 
 const nameUser = ref<string | undefined>("");
 const acronynO = ref("o");
@@ -11,12 +12,13 @@ onMounted(() => {
 });
 
 function _proccessName() {
-  const dataUser: UsuarioSesion[] = JSON.parse(sessionStorage.getItem("dataUser") as string);
-  const namelong = dataUser[0]!.names.split(" ");
+  const user = storedSessionRow<UsuarioSesion>("dataUser");
+  if (!user) return;
+  const namelong = user.names.split(" ");
   nameUser.value = (namelong[0] as unknown as UsuarioSesion).nombrecompleto;
-  imagePath.value = dataUser[0]!.path;
+  imagePath.value = user.path;
 
-  if (dataUser[0]!.id_sex == 1) {
+  if (user.id_sex == 1) {
     acronynO.value = "o";
   } else {
     acronynO.value = "a";

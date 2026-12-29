@@ -10,7 +10,7 @@ import { useSecuritysStore } from "@/stores/securitys";
 import { useSubscriptionsStore } from "@/stores/subscriptions";
 import type { Incoterm } from "@/types/cotizacion";
 import type { ItemMenu, SucursalSesion, UsuarioSesion } from "@/types/sesion";
-import { clearSession } from "@/utils/sesion";
+import { clearSession, storedSessionRow } from "@/utils/sesion";
 import { logoutSession } from "@/api/sessionRefresh";
 import SesionesActivas from "@/components/comun/SesionesActivas.vue";
 import MiPerfil from "@/components/comun/MiPerfil.vue";
@@ -38,9 +38,9 @@ const rutasResumen = [
 const dialogTutorial = ref(false);
 const dialogSesiones = ref(false);
 const mostrarFlag = ref(true);
-const branch: SucursalSesion = JSON.parse(sessionStorage.getItem("dataBranch") as string)[0];
-const sucursal: string = JSON.parse(sessionStorage.getItem("dataBranch") as string)[0].trade_name;
-const person = ref<UsuarioSesion>(JSON.parse(sessionStorage.getItem("dataUser") as string)[0]);
+const branch = storedSessionRow<SucursalSesion>("dataBranch") ?? ({} as SucursalSesion);
+const sucursal = branch.trade_name;
+const person = ref(storedSessionRow<UsuarioSesion>("dataUser") ?? ({} as UsuarioSesion));
 const dialogPerfil = ref(false);
 
 // Mi perfil guardó el nombre: se ve al instante y queda en la sesión guardada

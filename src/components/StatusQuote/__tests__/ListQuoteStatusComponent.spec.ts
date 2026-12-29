@@ -113,3 +113,27 @@ test("cancelar la eliminación no modifica el estado", async () => {
   expect(update).not.toHaveBeenCalled();
   expect(store.statusQuoteList[0]?.status).toBe(1);
 });
+
+test("la estrella marca el estado por defecto y vuelve a cargar el listado", async () => {
+  const store = await mountScreen();
+  store.statusQuoteList = [
+    { id: 1, code: "01", name: "Pendiente", status: 1, defaultstatus: true },
+    { id: 2, code: "02", name: "En curso", status: 1, defaultstatus: false },
+    { id: 3, code: "03", name: "Cerrado", status: 0, defaultstatus: false },
+  ];
+  await flushPromises();
+  const rows = [...document.querySelectorAll("tbody tr")];
+  expect(rows.map((row) => row.textContent?.includes("Por defecto"))).toEqual([true, false, false]);
+  expect(rows[2]?.querySelector('button[aria-label="Usar por defecto"]')).toBeNull();
+
+  const choose = vi.spyOn(store, "setDefaultQuoteStatus").mockResolvedValue(true);
+  vi.mocked(store.GetListQuoteStatus).mockClear();
+  rows[0]!.querySelector<HTMLElement>('button[aria-label="Estado por defecto"]')!.click();
+  await flushPromises();
+  expect(choose).not.toHaveBeenCalled();
+
+  rows[1]!.querySelector<HTMLElement>('button[aria-label="Usar por defecto"]')!.click();
+  await flushPromises();
+  expect(choose).toHaveBeenCalledWith(2);
+  expect(store.GetListQuoteStatus).toHaveBeenCalledTimes(1);
+});

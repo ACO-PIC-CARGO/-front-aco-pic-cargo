@@ -6,6 +6,7 @@ import Swal from "sweetalert2";
 import moment from "moment";
 import axios from "@/api/http";
 import FileSequenceInstructivo from "../../comun/FileSequenceInstructivo.vue";
+import FechasMasterCotizacion from "@/components/comun/FechasMasterCotizacion.vue";
 import MasterSelectDialog from "@/components/comun/MasterSelectDialog.vue";
 import AprobarDestinoDialog from "@/components/comun/AprobarDestinoDialog.vue";
 import QuoteInTrafficNotice from "@/components/folderTraffic/QuoteInTrafficNotice.vue";
@@ -939,6 +940,13 @@ function getProveedor(element: OpcionCosto) {
           · Exp. House: {{ pricingStore.listInstructivo[0]!.code_house || "--" }}
         </v-btn>
       </div>
+      <FechasMasterCotizacion
+        v-if="pricingStore.aprobadoflag && pricingStore.listInstructivo[0]!.code_master"
+        :key="pricingStore.listInstructivo[0]!.code_master"
+        tipo="pricing"
+        :quote-id="String(route.params.id)"
+        :editable="can('lstQuote', 'MODIFICAR')"
+      />
 
       <div class="ie-acciones">
         <v-btn

@@ -12,6 +12,15 @@ export class SessionEndedError extends Error {
 export const isSessionEndedError = (error: unknown): boolean =>
   error instanceof SessionEndedError || (isAxiosError(error) && error.response?.status === 401);
 
+// Primera fila guardada, o undefined si la sesión ya no está (p. ej. se cerró en otra pestaña).
+export const storedSessionRow = <Row>(key: "dataUser" | "dataBranch"): Row | undefined => {
+  try {
+    return (JSON.parse(sessionStorage.getItem(key) as string) as Row[] | null)?.[0];
+  } catch {
+    return undefined;
+  }
+};
+
 const firstSessionRow = <Row>(key: string): Row => {
   const rows = JSON.parse(sessionStorage.getItem(key) as string) as Row[] | null;
   if (!rows?.[0]) throw new SessionEndedError();

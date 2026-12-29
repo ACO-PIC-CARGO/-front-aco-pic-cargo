@@ -6,7 +6,7 @@ import type { ApiResponse } from "@/types/api";
 import type { FiltroEstadoCotizacion, PosicionMaximaEstado } from "@/types/catalogos";
 import type { EstadoCotizacion } from "@/types/cotizacion";
 import { showRejectedResponse } from "@/utils/rejectedResponse";
-import { request } from "@/utils/request";
+import { notifySuccess, request } from "@/utils/request";
 import { sessionBranchId, sessionBranchIdOrEmpty } from "@/utils/sesion";
 
 export const useQuoteStatusStore = defineStore("QuoteStatus", () => {
@@ -82,6 +82,17 @@ export const useQuoteStatusStore = defineStore("QuoteStatus", () => {
     } catch (error) {
       console.error(error);
     }
+  }
+
+  async function setDefaultQuoteStatus(id: EstadoCotizacion["id"]): Promise<boolean> {
+    const response = await request({
+      method: "put",
+      url: import.meta.env.VITE_URL_MAIN + "configurar_estatus_defecto",
+      data: { id_estatus_defecto: id },
+    });
+    if (response.estadoflag) notifySuccess(response.mensaje!);
+    else showRejectedResponse(response);
+    return !!response.estadoflag;
   }
 
   async function MaxPositionQuoteStatus(): Promise<void> {
@@ -272,6 +283,7 @@ export const useQuoteStatusStore = defineStore("QuoteStatus", () => {
     StatusFilter,
     StatusModel,
     GetListQuoteStatus,
+    setDefaultQuoteStatus,
     MaxPositionQuoteStatus,
     getValidatePositionQuoteStatus,
     getValidatePositionSelectQuoteStatus,

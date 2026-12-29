@@ -82,6 +82,18 @@ beforeEach(async () => {
 
 afterEach(() => wrapper.unmount());
 
+test("the menu still renders when the session was closed in another tab", () => {
+  wrapper.unmount();
+  sessionStorage.clear();
+
+  wrapper = mount(MenuHost, {
+    global: { plugins: [createVuetify({ components, directives }), createPinia(), router] },
+    attachTo: document.body,
+  });
+
+  expect(wrapper.findComponent(ListMenu).exists()).toBe(true);
+});
+
 test("opening a group closes the other groups of its own level and keeps the rest", async () => {
   wrapper.unmount();
   sessionStorage.setItem(
