@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pedirDatosCliente, pedirDatosProveedor } from "@/composables/useDatosContacto";
 import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAppStore } from "@/stores/app";
@@ -242,6 +243,7 @@ onMounted(async () => {
           item-value="id"
           label="Proveedor"
           v-model="housesStore.house_id_agente"
+          @update:model-value="pedirDatosProveedor"
           menu-icon=""
         >
           <template #append-inner>
@@ -267,6 +269,7 @@ onMounted(async () => {
           item-value="id"
           label="Cliente HBL"
           v-model="appStore.house_id_consigner"
+          @update:model-value="pedirDatosCliente"
           menu-icon=""
         >
           <template #append-inner>
@@ -313,6 +316,7 @@ onMounted(async () => {
           item-value="id"
           label="Consigne HBL"
           v-model="housesStore.house_id_consigner_real"
+          @update:model-value="pedirDatosCliente"
           menu-icon=""
         >
           <template #append-inner>
@@ -338,6 +342,7 @@ onMounted(async () => {
           item-value="id"
           label="Notify HBL"
           v-model="housesStore.house_id_notify"
+          @update:model-value="pedirDatosCliente"
           menu-icon=""
         >
           <template #append-inner>

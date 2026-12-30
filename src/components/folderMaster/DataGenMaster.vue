@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pedirDatosProveedor } from "@/composables/useDatosContacto";
 import { serverSearchText } from "@/utils/serverSearch";
 import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
@@ -650,7 +651,7 @@ onMounted(async () => {
             item-value="id"
             placeholder="Seleccionar"
             :model-value="appStore.master_id_agente || null"
-            @update:model-value="(val) => (appStore.master_id_agente = val)"
+            @update:model-value="(val) => { appStore.master_id_agente = val; pedirDatosProveedor(val); }"
           />
         </MasterField>
       </v-col>
@@ -669,7 +670,7 @@ onMounted(async () => {
             item-value="id"
             placeholder="Seleccionar"
             :model-value="mastersStore.master_id_coloader || null"
-            @update:model-value="(val) => (mastersStore.master_id_coloader = val)"
+            @update:model-value="(val) => { mastersStore.master_id_coloader = val; pedirDatosProveedor(val); }"
           />
         </MasterField>
       </v-col>
@@ -688,7 +689,7 @@ onMounted(async () => {
             item-value="id"
             placeholder="Seleccionar"
             :model-value="mastersStore.master_id_naviera || null"
-            @update:model-value="(val) => (mastersStore.master_id_naviera = val)"
+            @update:model-value="(val) => { mastersStore.master_id_naviera = val; pedirDatosProveedor(val); }"
           />
         </MasterField>
       </v-col>

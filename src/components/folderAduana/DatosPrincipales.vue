@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { pedirDatosCliente } from "@/composables/useDatosContacto";
 import { chosenOptionTitle } from "@/utils/selectOptions";
 import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useAppStore } from "@/stores/app";
-import Swal from "sweetalert2";
 import { useEntitiesStore } from "@/stores/entities";
 import { usePricingStore } from "@/stores/pricing";
 import { useAduanaStore } from "@/stores/aduana";
@@ -91,18 +91,14 @@ function abrirModalCliente() {
   appStore.itemsEntities = [];
   appStore._getEntitiesCliente();
 }
-function guardarCliente(e: unknown, { item }: { item: ClienteListado }) {
-  if (!item.phone) {
-    Swal.fire({
-      icon: "warning",
-      title: "¡Advertencia!",
-      text: "El cliente seleccionado no tiene un número de teléfono registrado. Por favor, seleccione otro cliente o puede actualizar luego en el fichero de cliente.",
-    });
-  }
+async function guardarCliente(e: unknown, { item }: { item: ClienteListado }) {
   aduanaStore.datosPrincipales.id_entitie = item.id;
   aduanaStore.datosPrincipales.nombre = item.nombrecompleto;
   aduanaStore.datosPrincipales.telefono = item.phone;
   buscarClienteDialog.value = false;
+  // Si completó los datos en el aviso, se usa el teléfono nuevo
+  const datos = await pedirDatosCliente(item.id);
+  if (datos?.telefono && aduanaStore.datosPrincipales.id_entitie === item.id) aduanaStore.datosPrincipales.telefono = datos.telefono;
 }
 async function continuarDatosCarga() {
   if ((await frmDatosPrincipales.value!.validate()).valid) {

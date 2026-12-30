@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pedirDatosCliente } from "@/composables/useDatosContacto";
 import { ref, watch } from "vue";
 import Swal from "sweetalert2";
 import { useAppStore } from "@/stores/app";
@@ -59,6 +60,7 @@ async function save() {
       <v-card-text>
         <v-autocomplete
           v-model="clientId"
+          @update:model-value="pedirDatosCliente"
           :items="appStore.clientes"
           item-title="namelong"
           item-value="id"

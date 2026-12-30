@@ -171,13 +171,6 @@ function abrirModalCliente() {
   buscarClienteDialog.value = true;
 }
 function guardarCliente(item: ClienteListado) {
-  if (!item.phone) {
-    Swal.fire({
-      icon: "warning",
-      title: "¡Advertencia!",
-      text: "El cliente seleccionado no tiene un número de teléfono registrado. Por favor, seleccione otro cliente o puede actualizar luego en el fichero de cliente.",
-    });
-  }
   pricingStore.datosPrincipales.id_entitie = item.id;
   pricingStore.datosPrincipales.nombre = item.nombrecompleto;
   pricingStore.datosPrincipales.telefono = item.phone;

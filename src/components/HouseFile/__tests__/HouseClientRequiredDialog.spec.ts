@@ -70,8 +70,10 @@ test("saves the chosen client and confirms it", async () => {
   await pickClient();
   await save();
 
-  const [config] = httpMock.mock.calls[0]!;
-  expect(config).toMatchObject({ method: "put", url: "setHouseEdit", data: { id: 2856, id_consigner: 31 } });
+  const configs = httpMock.mock.calls.map(([config]) => config);
+  // al elegirlo también se revisa si le faltan datos de contacto
+  expect(configs[0]).toMatchObject({ method: "get", params: { id: 31, tipo: "cliente" } });
+  expect(configs[1]).toMatchObject({ method: "put", url: "setHouseEdit", data: { id: 2856, id_consigner: 31 } });
   expect(vi.mocked(Swal.fire).mock.calls[0]![0]).toMatchObject({ icon: "success", text: "House actualizado éxitosamente" });
   expect(wrapper!.emitted("saved")).toHaveLength(1);
   expect(wrapper!.emitted("update:modelValue")).toEqual([[false]]);

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, shallowRef } from "vue";
+import { pedirDatosProveedor } from "@/composables/useDatosContacto";
 import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { usePermissions } from "@/composables/usePermissions";
 import { useAduanaQuoteStore } from "@/stores/aduanaQuote";
@@ -42,6 +43,7 @@ const search = useDebouncedSearch((text: string | null) => {
 function choose(chosen: ProviderOption | null) {
   providerId.value = chosen?.id ?? null;
   provider.value = chosen?.name ?? null;
+  void pedirDatosProveedor(chosen);
 }
 </script>
 

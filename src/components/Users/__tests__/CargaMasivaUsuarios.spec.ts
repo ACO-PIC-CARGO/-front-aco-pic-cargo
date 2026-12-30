@@ -5,7 +5,8 @@ import { createVuetify } from "vuetify";
 import * as components from "vuetify/components";
 import * as directives from "vuetify/directives";
 import CargaMasivaUsuarios from "@/components/Users/CargaMasivaUsuarios.vue";
-import { COLUMNAS, enGrupos, matrizDeTexto } from "@/components/Users/usersBulkLoad";
+import { enGrupos, matrizDeTexto } from "@/components/comun/cargaMasiva";
+import { COLUMNAS } from "@/components/Users/usersBulkLoad";
 import { URL_MAIN, accepted, httpMock } from "@/stores/__tests__/catalogHttp";
 
 vi.mock("@/api/http", () => ({ default: vi.fn() }));

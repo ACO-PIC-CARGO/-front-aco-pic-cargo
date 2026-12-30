@@ -94,6 +94,7 @@ onMounted(async () => {
       :can-edit="can('listProveedor', 'MODIFICAR')"
       :can-delete="can('listProveedor', 'ELIMINAR')"
       @create="cambiarRuta({ nameRuta: 'nuevoProveedor' })"
+      @bulk-load="router.push({ name: 'cargaMasivaProveedores' })"
       @filter="entitiesStore.filtrarProveedor = !entitiesStore.filtrarProveedor"
       @export="exportProveedor()"
       @phones="(item) => obtenerTelContactoProveedor(item.id)"

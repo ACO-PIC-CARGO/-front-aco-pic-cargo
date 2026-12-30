@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pedirDatosCliente } from "@/composables/useDatosContacto";
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAppStore } from "@/stores/app";
@@ -1135,6 +1136,7 @@ onMounted(async () => {
             item-value="id"
             label="Cliente HBL"
             v-model="appStore.house_id_consigner"
+            @update:model-value="pedirDatosCliente"
             :error-messages="error"
             menu-icon=""
           >

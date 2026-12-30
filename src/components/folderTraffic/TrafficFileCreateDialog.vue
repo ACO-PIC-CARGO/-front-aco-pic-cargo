@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pedirDatosCliente } from "@/composables/useDatosContacto";
 import { ref, shallowRef, watch } from "vue";
 import { useRouter } from "vue-router";
 import Swal from "sweetalert2";
@@ -118,10 +119,11 @@ async function create() {
         Nuevo embarque
       </v-card-title>
       <v-card-text class="px-6">
-        <v-row dense>
+        <v-row density="compact">
           <v-col cols="12">
             <v-autocomplete
               v-model="form.id_consigner"
+              @update:model-value="pedirDatosCliente"
               :items="appStore.clientes"
               item-title="namelong"
               item-value="id"

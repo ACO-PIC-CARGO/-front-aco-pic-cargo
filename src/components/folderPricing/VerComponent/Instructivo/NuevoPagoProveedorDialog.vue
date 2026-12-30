@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pedirDatosProveedor } from "@/composables/useDatosContacto";
 import { computed, nextTick, ref, watch } from "vue";
 import { useDisplay } from "vuetify";
 import moment from "moment";
@@ -615,6 +616,7 @@ const pasos = [
                 </div>
                 <v-autocomplete
                   v-model="shipperId"
+                  @update:model-value="pedirDatosProveedor"
                   :items="shippers"
                   item-title="namelong"
                   item-value="id"

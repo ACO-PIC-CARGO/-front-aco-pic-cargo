@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pedirDatosProveedor } from "@/composables/useDatosContacto";
 import { onMounted, ref, useTemplateRef } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAppStore } from "@/stores/app";
@@ -508,6 +509,7 @@ onMounted(async () => {
               <v-autocomplete
                 :items="appStore.provedores"
                 v-model="item.id_entitie"
+                @update:model-value="pedirDatosProveedor"
                 item-title="namelong"
                 placeholder="Proveedor"
                 item-value="id"

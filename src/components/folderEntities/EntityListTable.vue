@@ -28,6 +28,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   create: [];
+  bulkLoad: [];
   filter: [];
   export: [];
   phones: [item: EntidadListado];
@@ -95,6 +96,15 @@ watch(pageCount, (count) => {
           @click="emit('create')"
         >
           {{ newLabel }}
+        </v-btn>
+        <v-btn
+          v-if="canCreate"
+          class="entity-list__btn entity-list__btn--bulk"
+          prepend-icon="mdi-microsoft-excel"
+          variant="flat"
+          @click="emit('bulkLoad')"
+        >
+          Carga masiva
         </v-btn>
         <v-btn
           class="entity-list__btn entity-list__btn--filter"
@@ -376,6 +386,11 @@ watch(pageCount, (count) => {
 
 .entity-list__btn--new {
   background: #0f7b5f !important;
+  color: #fff !important;
+}
+
+.entity-list__btn--bulk {
+  background: #00796b !important;
   color: #fff !important;
 }
 

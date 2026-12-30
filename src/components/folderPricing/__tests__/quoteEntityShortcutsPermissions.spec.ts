@@ -46,7 +46,8 @@ const newClientShown = () => {
   if (picker.exists()) return picker.props("canCreate") === true;
   return wrapper!.text().replace(/\s+/g, " ").toUpperCase().includes("NUEVO CLIENTE");
 };
-const newProviderShown = () => wrapper!.find('v-icon-stub[icon="mdi-plus"]').exists();
+// El "+" de la cabecera del diálogo "Nuevo Costo" (.nc-header) es decorativo.
+const newProviderShown = () => wrapper!.findAll('v-icon-stub[icon="mdi-plus"]').some((icon) => !icon.element.closest(".nc-header"));
 
 describe.each([
   ["Nuevo cliente on a new quote", PricingDatosPrincipales, "newQuote", "newQuote", "NUEVO", { buscarClienteDialog: true }, newClientShown],

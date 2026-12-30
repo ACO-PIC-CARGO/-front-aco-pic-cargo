@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pedirDatosProveedor } from "@/composables/useDatosContacto";
 import ProveedorNotaPago from "@/components/comun/ProveedorNotaPago.vue";
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
 import ExpedienteVarios from "@/components/folderRequests/ExpedienteVarios.vue";
@@ -3777,6 +3778,7 @@ watch(
                     item-title="namelong"
                     item-value="id"
                     v-model="egresos.id_proveedor"
+                    @update:model-value="pedirDatosProveedor"
                     label="Proveedor"
                     :rules="[(v) => !!v || 'Dato requerido']"
                     :disabled="!!egresos.pagado"

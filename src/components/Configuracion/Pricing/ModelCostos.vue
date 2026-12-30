@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pedirDatosProveedor } from "@/composables/useDatosContacto";
 import { serverSearchText } from "@/utils/serverSearch";
 import { computed, ref, useTemplateRef } from "vue";
 import { storeToRefs } from "pinia";
@@ -336,6 +337,7 @@ const panelesAbiertos = computed(() => {
                     item-value="id"
                     :items="proveedorStore.lstProveedores"
                     v-model="item.id_proveedor"
+                    @update:model-value="pedirDatosProveedor"
                     @update:search="recargarProveedores"
                     hide-details
                     variant="outlined"
@@ -448,6 +450,7 @@ const panelesAbiertos = computed(() => {
                   item-value="id"
                   :items="proveedorStore.lstProveedores"
                   v-model="fromDataService.id_proveedor"
+                  @update:model-value="pedirDatosProveedor"
                   @update:search="recargarProveedores"
                   :rules="[(v) => !!v || 'Dato requerido']"
                 />

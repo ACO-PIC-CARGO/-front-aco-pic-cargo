@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pedirDatosProveedor } from "@/composables/useDatosContacto";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useAppStore } from "@/stores/app";
 import axios from '@/api/http';
@@ -536,7 +537,7 @@ onMounted(async () => {
           item-title="namelong"
           style="font-size: 20pt"
           clearable
-          @update:model-value="listarPagosXControlGasto()"
+          @update:model-value="(id) => { listarPagosXControlGasto(); pedirDatosProveedor(id); }"
         />
         <v-spacer />
       </v-row>

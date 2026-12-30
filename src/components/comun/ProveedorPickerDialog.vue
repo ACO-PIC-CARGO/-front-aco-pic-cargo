@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent, shallowRef, watch } from "vue";
 import { useDisplay } from "vuetify";
+import { pedirDatosProveedor } from "@/composables/useDatosContacto";
 import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
 import { buscarProveedores } from "@/components/ComunicacionProveedor/comunicacionProveedor";
 import type { ProveedorBuscado } from "@/components/ComunicacionProveedor/comunicacionProveedor";
@@ -69,6 +70,7 @@ function onOptions(options: { page: number; itemsPerPage: number }) {
 function choose(provider: ProveedorBuscado) {
   emit("select", provider);
   open.value = false;
+  void pedirDatosProveedor(provider.id);
 }
 
 // El recién creado (o el existente que la ficha detectó por su nombre) se busca por id y queda elegido

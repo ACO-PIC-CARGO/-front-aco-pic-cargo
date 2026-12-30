@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pedirDatosCliente } from "@/composables/useDatosContacto";
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAppStore } from "@/stores/app";
@@ -672,6 +673,7 @@ onMounted(async () => {
                 item-value="id"
                 label="Cliente"
                 v-model="id_cliente"
+                @update:model-value="pedirDatosCliente"
                 :disabled="radio == ''"
                 :rules="[(v) => !!v || 'Dato requerido']"
                 menu-icon=""

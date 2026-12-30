@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pedirDatosCliente, pedirDatosProveedor } from "@/composables/useDatosContacto";
 import { computed, onMounted } from "vue";
 import { storeToRefs } from "pinia";
 import { useRoute, useRouter } from "vue-router";
@@ -198,6 +199,7 @@ onMounted(async () => {
         <v-autocomplete
           v-if="editing"
           v-model="form.id_proveedor"
+          @update:model-value="pedirDatosProveedor"
           :items="appStore.itemsProveedorRolShipper"
           item-title="namelong"
           item-value="id"
@@ -220,6 +222,7 @@ onMounted(async () => {
         <v-autocomplete
           v-if="editing"
           v-model="form.id_consigner"
+          @update:model-value="pedirDatosCliente"
           :items="appStore.clientes"
           item-title="namelong"
           item-value="id"
@@ -259,6 +262,7 @@ onMounted(async () => {
         <v-autocomplete
           v-if="editing"
           v-model="form.id_consigner_real"
+          @update:model-value="pedirDatosCliente"
           :items="appStore.clientes"
           item-title="namelong"
           item-value="id"
@@ -281,6 +285,7 @@ onMounted(async () => {
         <v-autocomplete
           v-if="editing"
           v-model="form.id_notify"
+          @update:model-value="pedirDatosCliente"
           :items="appStore.clientes"
           item-title="namelong"
           item-value="id"

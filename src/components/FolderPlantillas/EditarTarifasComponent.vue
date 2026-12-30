@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pedirDatosProveedor } from "@/composables/useDatosContacto";
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAppStore } from "@/stores/app";
@@ -1291,6 +1292,7 @@ function limpiarTarifas() {
             <v-autocomplete
               :items="appStore.itemsProveedorList"
               v-model="frmNuevoCosto.id_proveedor"
+              @update:model-value="pedirDatosProveedor"
               :rules="[(v) => !!v || 'Dato obligatorio']"
               label="Proveedor*"
               item-title="namelong"

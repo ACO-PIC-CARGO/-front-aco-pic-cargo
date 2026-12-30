@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pedirDatosProveedor } from "@/composables/useDatosContacto";
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useAppStore } from "@/stores/app";
 import { usePermissions } from "@/composables/usePermissions";
@@ -658,6 +659,7 @@ onMounted(async () => {
               item-value="id"
               label="Proveedor"
               v-model="id_proveedor"
+              @update:model-value="pedirDatosProveedor"
               :disabled="radio == ''"
               :rules="[(v) => !!v || 'Datos Requerido']"
             />

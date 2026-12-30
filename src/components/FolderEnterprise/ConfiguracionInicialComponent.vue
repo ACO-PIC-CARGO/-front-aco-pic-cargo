@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pedirDatosProveedor } from "@/composables/useDatosContacto";
 import { defineAsyncComponent, nextTick, onMounted, ref, useTemplateRef } from "vue";
 import { useRouter } from "vue-router";
 import { useAppStore } from "@/stores/app";
@@ -777,6 +778,7 @@ function reponerCero(valor: CostoConfig) {
                     <v-autocomplete
                       :items="appStore.itemsProveedorList"
                       v-model="item.id_proveedor"
+                      @update:model-value="pedirDatosProveedor"
                       density="compact"
                       hide-details
                       class="my-2"
@@ -965,6 +967,7 @@ function reponerCero(valor: CostoConfig) {
             <v-autocomplete
               :items="appStore.itemsEntities"
               v-model="frmNuevoCosto.id_proveedor"
+              @update:model-value="pedirDatosProveedor"
               :rules="[(v) => !!v || 'Dato obligatorio']"
               label="Proveedor*"
               item-title="namelong"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pedirDatosProveedor } from "@/composables/useDatosContacto";
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
 import moment from "moment";
@@ -2544,6 +2545,7 @@ watch(() => datosManuales.value.agregarOtros, () => {
                     >
                       <v-autocomplete
                         v-model="fila.id"
+                        @update:model-value="pedirDatosProveedor"
                         :items="opcionesShipper(fila.id)"
                         item-title="namelong"
                         item-value="id"

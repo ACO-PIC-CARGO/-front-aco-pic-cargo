@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pedirDatosProveedor } from "@/composables/useDatosContacto";
 import { serverSearchText } from "@/utils/serverSearch";
 import { computed, nextTick, onMounted, ref, useTemplateRef } from "vue";
 import { useRouter } from "vue-router";
@@ -1160,6 +1161,7 @@ onMounted(() => {
                   item-value="id"
                   :items="proveedorStore.lstProveedores"
                   v-model="valor.id_proveedor"
+                  @update:model-value="pedirDatosProveedor"
                   @update:search="recargarProveedores"
                   hide-details
                   menu-icon=""

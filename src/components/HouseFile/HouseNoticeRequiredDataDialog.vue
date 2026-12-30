@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pedirDatosProveedor } from "@/composables/useDatosContacto";
 import { ref, watch } from "vue";
 import { useAppStore } from "@/stores/app";
 import { useHouseEditStore } from "@/stores/houseEdit";
@@ -110,6 +111,7 @@ async function save() {
           <v-col cols="12">
             <v-autocomplete
               v-model="houseEdit.form.id_proveedor"
+              @update:model-value="pedirDatosProveedor"
               :items="appStore.itemsProveedorRolShipper"
               item-title="namelong"
               item-value="id"

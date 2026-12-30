@@ -9,6 +9,7 @@ import type { ApiResponse } from "@/types/api";
 import type { VersionSistema } from "@/types/version";
 import { checkForUpdate } from "@/utils/swUpdate";
 import VisorArchivoDialog from "@/components/comun/VisorArchivoDialog.vue";
+import DatosContactoDialog from "@/components/comun/DatosContactoDialog.vue";
 
 const ControlServices = defineAsyncComponent(
   () => import("@/components/ServicesControl.vue"),
@@ -1140,6 +1141,7 @@ function mostrarBtnGuardar() {
     />
     <!-- celular / tablet: los soportes se ven en un modal, no en otra pestaña -->
     <VisorArchivoDialog />
+    <DatosContactoDialog />
   </v-app>
 </template>
 

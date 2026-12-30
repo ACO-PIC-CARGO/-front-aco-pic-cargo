@@ -3,6 +3,7 @@ import { shallowRef, watch } from "vue";
 import { useAppStore } from "@/stores/app";
 import { useEntitiesStore } from "@/stores/entities";
 import { useDebouncedSearch } from "@/composables/useDebouncedSearch";
+import { pedirDatosCliente } from "@/composables/useDatosContacto";
 import { request } from "@/utils/request";
 import type { ClienteListado } from "@/types/entidades";
 
@@ -78,9 +79,12 @@ function onOptions(options: { page: number; itemsPerPage: number }) {
   void load();
 }
 
-function choose(client: ClienteListado) {
+async function choose(client: ClienteListado) {
   emit("select", client);
   open.value = false;
+  // Si completó los datos en el aviso, la pantalla recibe el teléfono nuevo
+  const datos = await pedirDatosCliente(client.id);
+  if (datos?.telefono) emit("select", { ...client, phone: datos.telefono });
 }
 
 watch(open, (isOpen) => {

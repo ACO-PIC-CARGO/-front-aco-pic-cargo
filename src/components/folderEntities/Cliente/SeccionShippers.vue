@@ -4,6 +4,7 @@ import { useAppStore } from "@/stores/app";
 import Swal from "sweetalert2";
 import { useEntitiesStore } from "@/stores/entities";
 import type { ProveedorShipper, ShipperCliente } from "@/types/entidades";
+import { pedirDatosProveedor } from "@/composables/useDatosContacto";
 import { removeRow } from "../removeRow";
 import { entityEditAllowed } from "@/components/folderEntities/entityEditAllowed";
 import ClienteCard from "./ClienteCard.vue";
@@ -79,6 +80,7 @@ function aceptar() {
           nombrecompleto: item.namelong,
           producto: item.producto,
         });
+        void pedirDatosProveedor(item.id);
       }
     });
 

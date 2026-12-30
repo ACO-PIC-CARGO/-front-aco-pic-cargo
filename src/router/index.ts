@@ -90,6 +90,13 @@ const routes = [
           import("@/views/folderEntities/Proveedor/NuevoProveedor.vue"),
       },
       {
+        path: "folderEntities/carga-masiva-proveedores",
+        name: "cargaMasivaProveedores",
+        meta: { menuRoute: "listProveedor" },
+        component: () =>
+          import("@/views/folderEntities/Proveedor/CargaMasivaProveedor.vue"),
+      },
+      {
         path: "folderEntities/ver-proveedor/:id",
         name: "verProveedor",
         meta: { menuRoute: "listProveedor" },
@@ -115,6 +122,13 @@ const routes = [
         meta: { menuRoute: "listClientes" },
         component: () =>
           import("../views/folderEntities/Cliente/NuevoCliente.vue"),
+      },
+      {
+        path: "folderEntities/carga-masiva-clientes",
+        name: "cargaMasivaClientes",
+        meta: { menuRoute: "listClientes" },
+        component: () =>
+          import("@/views/folderEntities/Cliente/CargaMasivaCliente.vue"),
       },
       {
         path: "folderEntities/ver-cliente/:id",

@@ -92,7 +92,7 @@ test("a client created from the dialog is chosen without reloading every client"
   useAppStore().registroClienteFlag = !useAppStore().registroClienteFlag;
   await flushPromises();
 
-  expect(lastParams()).toEqual({ page: 1, limit: 10, id: 77 });
+  expect(request).toHaveBeenCalledWith(expect.objectContaining({ params: { page: 1, limit: 10, id: 77 } }));
   expect(dialog.emitted("select")).toEqual([[created]]);
   expect(dialog.emitted("update:modelValue")).toEqual([[false]]);
 });

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pedirDatosProveedor } from "@/composables/useDatosContacto";
 import { serverSearchText } from "@/utils/serverSearch";
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
@@ -1376,6 +1377,7 @@ onMounted(async () => {
                           item-value="id"
                           :items="appStore.provedores"
                           v-model="valor.id_proveedor"
+                          @update:model-value="pedirDatosProveedor"
                           @update:search="recargarProveedores"
                           hide-details
                           menu-icon=""
@@ -1718,6 +1720,7 @@ onMounted(async () => {
                           item-value="id"
                           :items="appStore.provedores"
                           v-model="valor.id_proveedor"
+                          @update:model-value="pedirDatosProveedor"
                           @update:search="recargarProveedores"
                           menu-icon=""
                           hide-details
@@ -2061,6 +2064,7 @@ onMounted(async () => {
                           item-value="id"
                           :items="appStore.provedores"
                           v-model="valor.id_proveedor"
+                          @update:model-value="pedirDatosProveedor"
                           @update:search="recargarProveedores"
                           hide-details
                           menu-icon=""
@@ -2404,6 +2408,7 @@ onMounted(async () => {
                           item-value="id"
                           :items="appStore.provedores"
                           v-model="valor.id_proveedor"
+                          @update:model-value="pedirDatosProveedor"
                           @update:search="recargarProveedores"
                           hide-details
                           menu-icon=""
@@ -2748,6 +2753,7 @@ onMounted(async () => {
                           item-value="id"
                           :items="appStore.provedores"
                           v-model="valor.id_proveedor"
+                          @update:model-value="pedirDatosProveedor"
                           @update:search="recargarProveedores"
                           hide-details
                           menu-icon=""
@@ -3090,6 +3096,7 @@ onMounted(async () => {
                           item-value="id"
                           :items="appStore.provedores"
                           v-model="valor.id_proveedor"
+                          @update:model-value="pedirDatosProveedor"
                           @update:search="recargarProveedores"
                           hide-details
                           menu-icon=""
@@ -3434,6 +3441,7 @@ onMounted(async () => {
                           item-value="id"
                           :items="appStore.provedores"
                           v-model="valor.id_proveedor"
+                          @update:model-value="pedirDatosProveedor"
                           @update:search="recargarProveedores"
                           hide-details
                           menu-icon=""
@@ -3731,6 +3739,7 @@ onMounted(async () => {
                   item-value="id"
                   :items="appStore.provedores"
                   v-model="fromDataService.id_proveedor"
+                  @update:model-value="pedirDatosProveedor"
                   @update:search="recargarProveedores"
                   :rules="[(v) => !!v || 'Dato requerido']"
                 />

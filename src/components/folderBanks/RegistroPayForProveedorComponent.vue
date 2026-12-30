@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pedirDatosProveedor } from "@/composables/useDatosContacto";
 import "@/styles/bank-form.css";
 import {
   computed,
@@ -937,7 +938,7 @@ onMounted(async () => {
               v-model="proveedor"
               :clearable="!desdeSolicitud"
               :readonly="desdeSolicitud"
-              @update:model-value="obtenerListado()"
+              @update:model-value="(id) => { obtenerListado(); pedirDatosProveedor(id); }"
               hide-details
               :error-messages="errorMesage.proveedor"
             />

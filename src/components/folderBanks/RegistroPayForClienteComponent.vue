@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pedirDatosCliente } from "@/composables/useDatosContacto";
 import "@/styles/bank-form.css";
 import {
   computed,
@@ -949,7 +950,7 @@ onMounted(async () => {
               v-model="cliente"
               :clearable="!solicitud"
               :readonly="!!solicitud"
-              @update:model-value="obtenerListado()"
+              @update:model-value="(id) => { obtenerListado(); pedirDatosCliente(id); }"
               hide-details
               :error-messages="errorMesage.cliente"
             />
