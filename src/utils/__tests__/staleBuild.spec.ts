@@ -1,49 +1,95 @@
-import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { isReloadingIntoNewBuild, reloadIntoNewBuild } from "@/utils/staleBuild";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import Swal from "sweetalert2";
 
-const realLocation = window.location;
-const reload = vi.fn();
-Object.defineProperty(window, "location", { value: { reload }, configurable: true });
-afterAll(() => Object.defineProperty(window, "location", { value: realLocation, configurable: true }));
+vi.mock("sweetalert2", () => ({
+  default: { fire: vi.fn(async () => ({ isConfirmed: false })), isVisible: vi.fn(() => false), showLoading: vi.fn() },
+}));
 
 const failedChunkLoad = () => new Event("vite:preloadError", { cancelable: true });
 const NOW = Date.parse("2026-11-10T14:00:00Z");
+const reload = vi.fn();
+
+// Cada recarga vuelve a cargar el módulo, como hace el navegador.
+const failAfterPageLoad = async (now: number) => {
+  vi.resetModules();
+  const page = await import("@/utils/staleBuild");
+  const event = failedChunkLoad();
+  page.reloadIntoNewBuild(event, now, reload);
+  return { event, page };
+};
+
+const useUpEveryReload = async () => {
+  await failAfterPageLoad(NOW);
+  await failAfterPageLoad(NOW + 1_000);
+  await failAfterPageLoad(NOW + 7_000);
+  vi.runAllTimers();
+  reload.mockClear();
+  vi.mocked(Swal.fire).mockClear();
+};
 
 describe("a screen whose files belong to a build replaced by a deploy", () => {
   beforeEach(() => {
     sessionStorage.clear();
-    reload.mockClear();
+    vi.clearAllMocks();
+    vi.useFakeTimers();
   });
+  afterEach(() => vi.useRealTimers());
 
-  test("reloads the page so the new build loads, and keeps the error from surfacing", () => {
-    const event = failedChunkLoad();
-
-    reloadIntoNewBuild(event, NOW);
+  test("reloads the page at once and keeps the error from surfacing", async () => {
+    const { event, page } = await failAfterPageLoad(NOW);
 
     expect(reload).toHaveBeenCalledTimes(1);
     expect(event.defaultPrevented).toBe(true);
+    expect(page.isReloadingIntoNewBuild()).toBe(true);
+    expect(Swal.fire).not.toHaveBeenCalled();
   });
 
-  test("marks the page as reloading, so what fails before it unloads is not reported", () => {
-    reloadIntoNewBuild(failedChunkLoad(), NOW);
+  test("the other files of the same screen share that reload", async () => {
+    const { page } = await failAfterPageLoad(NOW);
+    const second = failedChunkLoad();
 
-    expect(isReloadingIntoNewBuild()).toBe(true);
+    page.reloadIntoNewBuild(second, NOW + 5, reload);
+
+    expect(second.defaultPrevented).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  test("lets the error surface when the page already reloaded within the last minute, so a file missing from the new build is not a reload loop", () => {
-    reloadIntoNewBuild(failedChunkLoad(), NOW);
-    const event = failedChunkLoad();
+  test("a second failure tells the user and waits for the deploy to finish before reloading", async () => {
+    await failAfterPageLoad(NOW);
+    const { event } = await failAfterPageLoad(NOW + 1_000);
 
-    reloadIntoNewBuild(event, NOW + 30_000);
+    expect(event.defaultPrevented).toBe(true);
+    expect(Swal.fire).toHaveBeenCalledTimes(1);
+    expect(reload).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(5_000);
+    expect(reload).toHaveBeenCalledTimes(2);
+  });
+
+  test("after three reloads it stops, lets the error surface and offers to try again", async () => {
+    await useUpEveryReload();
+
+    const { event } = await failAfterPageLoad(NOW + 23_000);
+    vi.runAllTimers();
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+    expect(Swal.fire).toHaveBeenCalledWith(expect.objectContaining({ confirmButtonText: "Volver a intentar" }));
+  });
+
+  test("trying again reloads the page", async () => {
+    await useUpEveryReload();
+    vi.mocked(Swal.fire).mockResolvedValueOnce({ isConfirmed: true } as Awaited<ReturnType<typeof Swal.fire>>);
+
+    await failAfterPageLoad(NOW + 23_000);
+    await vi.runAllTimersAsync();
 
     expect(reload).toHaveBeenCalledTimes(1);
-    expect(event.defaultPrevented).toBe(false);
   });
 
-  test("reloads again for a later deploy", () => {
-    reloadIntoNewBuild(failedChunkLoad(), NOW);
+  test("reloads at once again for a later deploy", async () => {
+    await failAfterPageLoad(NOW);
 
-    reloadIntoNewBuild(failedChunkLoad(), NOW + 61_000);
+    await failAfterPageLoad(NOW + 61_000);
 
     expect(reload).toHaveBeenCalledTimes(2);
   });
