@@ -113,3 +113,26 @@ test.each([
     expect(wrapper.text()).toContain(todas ? "3 proveedores listos" : "2 proveedores listos");
   },
 );
+
+test.each([["ESTADOS UNIDOS"], [null]])("en clientes escoge el país correcto o lo deja en blanco (%s)", async (elegido) => {
+  wrapper.unmount();
+  const pais = ["ESTADOS UNIDOS", "VENEZUELA"];
+  httpMock.mockImplementation(async (config) => {
+    const filas = (config.data as { filas?: { fila: number; valores: Record<string, string> }[] }).filas
+      ?? [{ fila: 52, valores: { documento: "11111", pais: "ESTADOS UNIDOS DE NORTEAMERICA" } }];
+    const revisadas = filas.map(({ fila, valores }) => ({
+      fila, valores, avisos: [], errores: !valores.pais || pais.includes(valores.pais) ? {} : { pais: `«${valores.pais}» no está en la lista.` },
+    }));
+    return { data: { ...accepted(revisadas), listas: { pais } } };
+  });
+  wrapper = mount(CargaMasivaEntidades, { props: { tipo: "cliente" }, global: { plugins: [createVuetify({ components, directives })] } });
+  wrapper.findComponent({ name: "VFileInput" }).vm.$emit("update:modelValue", new File(["x"], "c.xlsx"));
+  await vi.waitFor(() => expect(wrapper.text()).toContain("no está en la lista"));
+
+  const combos = wrapper.findAllComponents({ name: "VAutocomplete" });
+  expect(combos).toHaveLength(1);
+  combos[0]!.vm.$emit("update:modelValue", elegido);
+  await flushPromises();
+  expect(envios().at(-1)![0]!.valores).toMatchObject({ documento: "11111", pais: elegido ?? "" });
+  expect(wrapper.text()).toContain("1 cliente listo");
+});

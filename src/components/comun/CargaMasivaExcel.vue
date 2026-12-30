@@ -43,7 +43,7 @@ const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno
 const headers = [
   { title: "Fila", key: "fila", width: 70 },
   { title: "Revisión", key: "revision", sortable: false, minWidth: 260 },
-  ...config.columnas.map(({ key, titulo }) => ({ title: titulo, key: `valores.${key}`, sortable: false, minWidth: key === config.corregible ? 210 : key === config.escogible ? 260 : 150 })),
+  ...config.columnas.map(({ key, titulo }) => ({ title: titulo, key: `valores.${key}`, sortable: false, minWidth: key === config.corregible ? 210 : config.escogibles?.includes(key) ? 260 : 150 })),
 ];
 const headersResultado = [
   { title: "Fila", key: "fila", width: 70 },
@@ -175,9 +175,8 @@ function corregir({ fila: numero }: FilaCarga, evento: Event) {
 }
 
 /** Escoge el valor correcto o lo deja en blanco (es opcional); si otras filas traen el mismo valor equivocado, ofrece cambiarlas de una vez. */
-async function escoger({ fila: numero }: FilaCarga, elegido: string | null) {
+async function escoger({ fila: numero }: FilaCarga, campo: string, elegido: string | null) {
   const nuevo = elegido ?? "";
-  const campo = config.escogible!;
   const fila = buscarFila(numero);
   const anterior = fila.valores[campo] ?? "";
   if (nuevo === anterior) return;
@@ -430,7 +429,7 @@ function otroArchivo() {
           </div>
         </template>
         <template
-          v-for="{ key } in config.columnas"
+          v-for="{ key, titulo } in config.columnas"
           :key="key"
           #[`item.valores.${key}`]="{ item }"
         >
@@ -448,11 +447,11 @@ function otroArchivo() {
             @change="corregir(item, $event)"
           />
           <v-autocomplete
-            v-else-if="key === config.escogible && listas[key]?.length"
+            v-else-if="config.escogibles?.includes(key) && listas[key]?.length"
             :model-value="item.valores[key] || null"
             :items="listas[key]"
-            :aria-label="`Tipo de la fila ${item.fila}`"
-            placeholder="Sin tipo (opcional)"
+            :aria-label="`${titulo} de la fila ${item.fila}`"
+            placeholder="En blanco"
             clearable
             persistent-placeholder
             no-data-text="No hay opciones con ese texto"
@@ -461,7 +460,7 @@ function otroArchivo() {
             hide-details
             :error="Boolean(item.errores[key])"
             :disabled="Boolean(proceso)"
-            @update:model-value="escoger(item, $event)"
+            @update:model-value="escoger(item, key, $event)"
           />
           <span
             v-else

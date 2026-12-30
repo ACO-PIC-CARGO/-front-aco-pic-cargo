@@ -36,8 +36,8 @@ export interface ConfigCarga {
   porEnvio?: number;
   /** Columna que se puede corregir en la tabla; identifica a la ficha, así que no se repite entre filas. */
   corregible?: string;
-  /** Columna que se corrige escogiendo de la lista que manda el servidor en `listas`. */
-  escogible?: string;
+  /** Columnas que se corrigen escogiendo de la lista que manda el servidor en `listas`. */
+  escogibles?: string[];
   /** Qué se puede corregir en la tabla, para explicarlo en pantalla. */
   ayudaCorregir?: string;
   leyendo: string;
