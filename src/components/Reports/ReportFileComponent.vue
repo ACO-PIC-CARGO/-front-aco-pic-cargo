@@ -50,6 +50,13 @@ const headers = [
   { title: "Telex", key: "house_telex" },
   { title: "OPERADOR / FECHAS", key: "datos_operador" },
 ] as const;
+// color de la fila según arrival_status (1 = ya llegó, 2 = llega en 5 días o menos); los demás van sin color
+const leyenda = [
+  { estado: 1, color: "#FF6B6B", texto: "Ya llegado" },
+  { estado: 2, color: "#FDDD0C", texto: "Próximos a llegar (5 días)" },
+];
+const colorFila = (estado: unknown): string | undefined =>
+  leyenda.find((item) => item.estado === Number(estado))?.color;
 const loading = ref(false);
 const resumenOperador = ref<Record<string, ResumenOperador> | never[]>([]);
 
@@ -214,29 +221,19 @@ function getColor(color: string): string {
           GENERAR PDF
         </v-btn>
         <v-spacer />
-        - Leyenda
-        <span
-          style="
-            background: #00ea80;
-            width: 20px;
-            height: 20px;
-            border-radius: 250px;
-            margin-left: 10px;
-            margin-right: 20px;
-          "
-        />
-        Cargas Llegadas |
-        <span
-          style="
-            background: #fddd0c;
-            width: 20px;
-            height: 20px;
-            border-radius: 250px;
-            margin-left: 10px;
-            margin-right: 20px;
-          "
-        />
-        Cargas a 5 días de llegar
+        <div class="control-file__legend">
+          <span
+            v-for="item in leyenda"
+            :key="item.texto"
+            class="control-file__legend-item"
+          >
+            <span
+              class="control-file__legend-dot"
+              :style="{ backgroundColor: item.color }"
+            />
+            {{ item.texto }}
+          </span>
+        </div>
       </v-card-title>
 
       <v-data-table
@@ -253,7 +250,7 @@ function getColor(color: string): string {
         density="compact"
       >
         <template #item="{ item }">
-          <tr :style="{ backgroundColor: item.background }">
+          <tr :style="{ backgroundColor: colorFila(item.arrival_status) }">
             <td width="25%">
               <p class="ma-0">
                 <b>{{ item.code_master }}</b>
@@ -430,6 +427,24 @@ function getColor(color: string): string {
 </template>
 
 <style lang="scss" scoped>
+.control-file__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+  font-size: 15px;
+}
+.control-file__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.control-file__legend-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
 .div_table__Main p {
   margin: 0px;
   font-size: 13px;

@@ -7,6 +7,7 @@ import {
   marcarAvisoSoportePagoVisto,
   posponerAvisoSoportePago,
   esAvisoIndividual,
+  grupoAviso,
   type SoportePagoAviso,
 } from "./soportePagoAviso";
 
@@ -34,7 +35,13 @@ export function useSoportePagoAvisoInbox(socket: AvisoSource) {
     if (queue.value.some((queued) => String(queued.aviso_id) === id)) return;
     if (!queue.value.length) shownAt = Date.now();
     // "Solicitud modificada" y los avisos de expediente van primero (se ven solos, nunca en la tabla)
+    // y los del mismo grupo van seguidos: primero todos los de Tráfico, luego los de Operaciones (o al revés)
     if (esAvisoIndividual(aviso.tipo)) {
+      const ultimo = queue.value.map((queued) => grupoAviso(queued.tipo)).lastIndexOf(grupoAviso(aviso.tipo));
+      if (ultimo >= 0) {
+        queue.value.splice(ultimo + 1, 0, aviso);
+        return;
+      }
       const posicion = queue.value.findIndex((queued) => !esAvisoIndividual(queued.tipo));
       if (posicion === 0) shownAt = Date.now();
       if (posicion >= 0) {
@@ -116,10 +123,16 @@ export function useSoportePagoAvisoInbox(socket: AvisoSource) {
     return aviso;
   }
 
-  // varios avisos (tabla): "Cerrar" los deja todos vistos
+  // avisos del grupo que se está mostrando
+  const delGrupo = computed(() => {
+    const [primero] = queue.value;
+    return primero ? queue.value.filter((queued) => grupoAviso(queued.tipo) === grupoAviso(primero.tipo)) : [];
+  });
+
+  // varios avisos (tabla): "Cerrar" deja vistos los que se ven en ella
   function dismissAll(): SoportePagoAviso[] {
     if (!queue.value.length || Date.now() - shownAt < DISMISS_GUARD_MS) return [];
-    const todos = queue.value;
+    const todos = delGrupo.value;
     pestanas.atendido(...todos.map((aviso) => aviso.aviso_id));
     todos.forEach((aviso) => {
       handled.add(String(aviso.aviso_id));
@@ -127,14 +140,15 @@ export function useSoportePagoAvisoInbox(socket: AvisoSource) {
         // Si falla, el aviso vuelve a salir la próxima vez que se abra ACO.
       });
     });
-    queue.value = [];
+    queue.value = queue.value.filter((queued) => !todos.includes(queued));
+    shownAt = Date.now();
     return todos;
   }
 
   return {
     current: computed(() => queue.value[0] ?? null),
-    avisos: computed(() => queue.value),
-    pendientes: computed(() => queue.value.length),
+    avisos: delGrupo,
+    pendientes: computed(() => delGrupo.value.length),
     dismiss,
     dismissAll,
     postpone,

@@ -1102,6 +1102,7 @@ function faltantesPagoProveedor(): string[] {
     ...((esPlataforma.value || esTransferenciaInternacional.value) && !docFacturaPago.value?.flag
       ? ["Factura Comercial / Proforma"]
       : []),
+    ...(esPlataforma.value && vacio(d.linkDePagoAlibaba) ? [`Link de pago de ${plataforma.value}`] : []),
     ...(esPlataforma.value && !d.contratoAlibaba ? [`Contrato de ${plataforma.value} (PDF)`] : []),
     ...(esTransferenciaInternacional.value && !d.capturaDatosBancarios ? ["Captura de los Datos Bancarios del Proveedor"] : []),
     ...(esPlataformaTransferencia.value && !docComprobanteTransferencia.value?.flag
@@ -3396,7 +3397,7 @@ watch(() => datosManuales.value.agregarOtros, () => {
                         <span class="pg-field__icon"><v-icon>mdi-link-variant</v-icon></span>
                         <div class="pg-field__main">
                           <div class="pg-field__label">
-                            Link de pago
+                            Link de pago <span class="pg-req">*</span><span class="pg-badge">Obligatorio</span>
                           </div>
                           <div class="pg-field__hint">
                             Pega el enlace de pago de {{ plataforma }}.
@@ -3404,6 +3405,7 @@ watch(() => datosManuales.value.agregarOtros, () => {
                           <v-text-field
                             v-model="datosManuales.linkDePagoAlibaba"
                             placeholder="https:// ..."
+                            :rules="[(v: string) => !!String(v ?? '').trim() || `Pega el link de pago de ${plataforma}`]"
                           />
                         </div>
                       </div>

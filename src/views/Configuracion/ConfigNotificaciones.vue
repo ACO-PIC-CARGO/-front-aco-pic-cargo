@@ -41,8 +41,8 @@ const MODULOS: { codigo: Notificacion["modulo"]; titulo: string; icono: string }
   { codigo: "PAGO_INSTRUCTIVO", titulo: "Pagos a proveedores del instructivo", icono: "mdi-file-document-check-outline" },
   { codigo: "PAGO_CG", titulo: "Pagos directos desde el Control de Gastos", icono: "mdi-cash-minus" },
   { codigo: "EXPEDIENTE", titulo: "Aprobación de cotizaciones", icono: "mdi-folder-check-outline" },
-  // aviso emergente de cada cotización nueva del bot y de la calculadora de fletes
-  { codigo: "COTIZACION", titulo: "Cotizaciones del bot y de la calculadora", icono: "mdi-robot-outline" },
+  // aviso emergente de cada cotización nueva del bot, de la calculadora de fletes y de Aduanas
+  { codigo: "COTIZACION", titulo: "Cotizaciones del bot, de la calculadora y de Aduanas", icono: "mdi-robot-outline" },
   // no es una alerta: quiénes pueden enviar solicitudes de tareas desde el sobre de la cabecera
   { codigo: "TAREA", titulo: "Solicitudes de tareas", icono: "mdi-clipboard-check-outline" },
 ];

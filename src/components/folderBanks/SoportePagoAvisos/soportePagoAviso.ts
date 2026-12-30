@@ -21,6 +21,9 @@ export const esAvisoModificada = (tipo: string) => tipo.startsWith("MODIFICADA_"
 export const esAvisoExpediente = (tipo: string) => tipo === "EXP_CREADO" || tipo === "EXP_TRAFICO";
 // se muestran solos (nunca en la tabla de varias alertas)
 export const esAvisoIndividual = (tipo: string) => esAvisoModificada(tipo) || esAvisoExpediente(tipo);
+// cada grupo se muestra completo y con su propio contador: Tráfico no se mezcla con Operaciones (expediente creado)
+export const grupoAviso = (tipo: string) =>
+  esAvisoExpediente(tipo) ? tipo : esAvisoModificada(tipo) ? "MODIFICADA" : "PAGOS";
 
 // datos de los avisos de expediente
 export interface AvisoExpedienteDatos {

@@ -248,6 +248,13 @@ const routes = [
         component: () => import("../views/Gerencia/AlertasRegistro.vue"),
       },
       {
+        // Mis alertas (final del menú lateral): la misma pantalla, solo con las del usuario que inició sesión
+        path: "mis-alertas",
+        name: "misAlertas",
+        props: { soloMias: true },
+        component: () => import("../views/Gerencia/AlertasRegistro.vue"),
+      },
+      {
         path: "folderReports/traffic",
         name: "reportsTraffic",
         component: () => import("../views/folderTraffic/ReportTrafficView.vue"),

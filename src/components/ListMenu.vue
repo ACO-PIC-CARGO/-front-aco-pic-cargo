@@ -451,6 +451,14 @@ watch(actualizarCostosFlag, () => {
     </v-treeview>
 
     <v-divider />
+    <!-- fija para todos: solo las alertas del usuario que inició sesión -->
+    <v-list-item
+      :to="{ name: 'misAlertas' }"
+      prepend-icon="mdi-bell-check-outline"
+      title="MIS ALERTAS"
+      class="mis-alertas"
+    />
+    <v-divider />
     <div class="">
       <v-btn
         color="blue-grey"

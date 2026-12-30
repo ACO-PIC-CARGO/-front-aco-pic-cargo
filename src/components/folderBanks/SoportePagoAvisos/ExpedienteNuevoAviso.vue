@@ -56,7 +56,7 @@ const puedeVerInstructivo = computed(() => !!datos.value.id_quote);
       <span
         v-if="pendientes > 1"
         class="exn__contador"
-        :title="`${pendientes} avisos pendientes`"
+        :title="`${pendientes} avisos pendientes de ${trafico ? 'Tráfico' : 'expedientes creados'}`"
       >1 / {{ pendientes }}</span>
       <v-btn
         icon="mdi-close"

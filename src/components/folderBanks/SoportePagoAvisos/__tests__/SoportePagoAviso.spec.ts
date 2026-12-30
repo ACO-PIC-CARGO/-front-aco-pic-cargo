@@ -100,3 +100,25 @@ test("Ver más tarde lo deja pospuesto en el servidor y vuelve a salir a las 4 h
   await flushPromises();
   expect(inbox.current.value?.aviso_id).toBe("5");
 });
+
+test("Tráfico y Operaciones no se mezclan: cada grupo sale seguido y con su propio contador", async () => {
+  pendientes([
+    aviso(1, { tipo: "EXP_TRAFICO" }), aviso(2, { tipo: "EXP_CREADO" }), aviso(3, { tipo: "SOPORTE_SUBIDO" }),
+    aviso(4, { tipo: "EXP_TRAFICO" }), aviso(5, { tipo: "EXP_CREADO" }), aviso(6, { tipo: "EXP_CREADO" }),
+  ]);
+  const { inbox, push } = montar();
+  await flushPromises();
+  push(aviso(7, { tipo: "EXP_TRAFICO" }));
+
+  const vistos: string[] = [];
+  while (inbox.current.value) {
+    vistos.push(`${inbox.current.value.tipo} ${inbox.current.value.aviso_id} de ${inbox.pendientes.value}`);
+    listo();
+    inbox.dismiss();
+  }
+  expect(vistos).toEqual([
+    "EXP_TRAFICO 1 de 3", "EXP_TRAFICO 4 de 2", "EXP_TRAFICO 7 de 1",
+    "EXP_CREADO 2 de 3", "EXP_CREADO 5 de 2", "EXP_CREADO 6 de 1",
+    "SOPORTE_SUBIDO 3 de 1",
+  ]);
+});

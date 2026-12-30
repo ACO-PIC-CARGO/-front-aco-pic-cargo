@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // GERENCIA > REPORTES > ALERTAS ENVIADAS: a quién se le envió cada aviso emergente, si lo vio (con la imagen de lo
 // que le apareció en pantalla) y qué botón pulsó. Sirve para responder "no me llegó la notificación".
+// MIS ALERTAS (soloMias): la misma pantalla con las del usuario que inició sesión (lo limita el servidor).
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useDisplay } from "vuetify";
 import moment from "moment";
@@ -31,7 +32,10 @@ interface UsuarioAlerta {
   registros: number | string;
 }
 
+const { soloMias = false } = defineProps<{ soloMias?: boolean }>();
+
 const url = (path: string) => import.meta.env.VITE_URL_MAIN + path;
+const base = computed(() => url(soloMias ? "mis_alertas" : "alertas_registro"));
 const { smAndDown, xs } = useDisplay();
 
 const TIPOS = [
@@ -124,7 +128,8 @@ const mensajeError = ref("");
 const pagina = ref(1);
 const porPagina = ref(25);
 
-const columnas = computed(() => [
+const columnas = computed(() => TODAS_LAS_COLUMNAS.filter((columna) => !soloMias || columna.key !== "usuario"));
+const TODAS_LAS_COLUMNAS = [
   { title: "Fecha y hora", key: "fecha", sortable: false, width: 170 },
   { title: "Usuario", key: "usuario", sortable: false },
   { title: "Tipo de aviso", key: "tipo", sortable: false },
@@ -133,7 +138,7 @@ const columnas = computed(() => [
   { title: "Acción", key: "accion", sortable: false },
   { title: "Conectado", key: "conectadoflag", sortable: false, align: "center" as const, width: 100 },
   { title: "Imagen", key: "imagen", sortable: false, align: "center" as const, width: 80 },
-]);
+];
 
 async function cargar() {
   if (errorFechas.value) return;
@@ -142,7 +147,7 @@ async function cargar() {
   try {
     const respuesta = await request<Registro>({
       method: "get",
-      url: url("alertas_registro"),
+      url: base.value,
       params: {
         id_user: filtros.id_user || undefined,
         desde: filtros.desde || undefined,
@@ -228,13 +233,13 @@ async function verImagen(registro: Registro) {
     const detalle = rowsOf(
       await request<{ datos: Record<string, unknown> | null; tiene_captura: boolean }>({
         method: "get",
-        url: url(`alertas_registro/${registro.id}/detalle`),
+        url: `${base.value}/${registro.id}/detalle`,
       }),
     )[0];
     imagen.datos = detalle?.datos ?? null;
     if (registro.tiene_captura) {
       try {
-        const { data } = await axios.get<Blob>(url(`alertas_registro/${registro.id}/captura`), { responseType: "blob" });
+        const { data } = await axios.get<Blob>(`${base.value}/${registro.id}/captura`, { responseType: "blob" });
         imagen.url = URL.createObjectURL(data);
       } catch {
         imagen.error = "La imagen de este aviso ya no está disponible.";
@@ -255,8 +260,17 @@ watch(
   },
 );
 
+// de ALERTAS ENVIADAS a MIS ALERTAS (o al revés) la pantalla se reutiliza: se vacía y se carga la que corresponde
+watch(() => soloMias, () => {
+  registros.value = [];
+  total.value = 0;
+  imagen.abierta = false;
+  limpiar();
+  if (!soloMias) void buscarUsuarios(null);
+});
+
 onMounted(() => {
-  void buscarUsuarios(null);
+  if (!soloMias) void buscarUsuarios(null);
 });
 onBeforeUnmount(() => {
   clearTimeout(temporizadorUsuarios);
@@ -278,10 +292,12 @@ onBeforeUnmount(() => {
       </v-icon>
       <div>
         <h1 class="alr__titulo">
-          Alertas enviadas
+          {{ soloMias ? "Mis alertas" : "Alertas enviadas" }}
         </h1>
         <p class="alr__sub">
-          A quién se le envió cada aviso, si le apareció en pantalla (con la imagen) y qué botón pulsó.
+          {{ soloMias
+            ? "Los avisos que te llegaron, los que te aparecieron en pantalla (con la imagen) y qué botón pulsaste."
+            : "A quién se le envió cada aviso, si le apareció en pantalla (con la imagen) y qué botón pulsó." }}
         </p>
       </div>
     </header>
@@ -294,7 +310,7 @@ onBeforeUnmount(() => {
       temporary
     >
       <PanelFiltros
-        titulo="ALERTAS ENVIADAS"
+        :titulo="soloMias ? 'MIS ALERTAS' : 'ALERTAS ENVIADAS'"
         icono="mdi-bell-check-outline"
         :cargando="cargando"
         @aceptar="aceptarFiltros"
@@ -302,6 +318,7 @@ onBeforeUnmount(() => {
         @cerrar="panelAbierto = false"
       >
         <v-autocomplete
+          v-if="!soloMias"
           v-model="borrador.id_user"
           :items="usuarios"
           item-title="nombre"
@@ -505,7 +522,7 @@ onBeforeUnmount(() => {
           <v-icon color="primary">
             mdi-monitor-eye
           </v-icon>
-          <span class="alr__img-titulo">Lo que le apareció a {{ imagen.registro?.usuario }}</span>
+          <span class="alr__img-titulo">{{ soloMias ? "Lo que te apareció" : `Lo que le apareció a ${imagen.registro?.usuario ?? ""}` }}</span>
           <v-spacer />
           <v-btn
             icon="mdi-close"

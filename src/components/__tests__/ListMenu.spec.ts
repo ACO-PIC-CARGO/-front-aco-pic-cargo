@@ -65,6 +65,7 @@ beforeEach(async () => {
       { path: "/", name: "Main", component: { template: "<div />" } },
       { path: "/clientes", name: "listClientes", component: { template: "<div />" } },
       { path: "/proveedores", name: "listProveedor", component: { template: "<div />" } },
+      { path: "/mis-alertas", name: "misAlertas", component: { template: "<div />" } },
       { path: "/cotizacion/:id", name: "editQuote", component: { template: "<div />" } },
       { path: "/cotizacion/nueva", name: "newQuote", component: { template: "<div />" } },
       { path: "/calculadora/ver_cotizacion", name: "VerCotizacionCalculadora", component: { template: "<div />" } },
@@ -215,4 +216,14 @@ test("the quote summary shows nothing, not raw ids, for data whose options are n
 
   const shown = [...document.querySelectorAll(".datosPricing .v-select__selection, .datosPricing .v-autocomplete__selection")].map((el) => el.textContent?.trim());
   expect(shown.filter(Boolean)).toEqual([]);
+});
+
+test("MIS ALERTAS está siempre al final del menú, antes de VER TUTORIAL, y abre las alertas propias", async () => {
+  const texto = wrapper.text();
+  expect(texto.indexOf("MIS ALERTAS")).toBeGreaterThan(texto.indexOf("FICHEROS"));
+  expect(texto.indexOf("MIS ALERTAS")).toBeLessThan(texto.indexOf("VER TUTORIAL"));
+
+  await wrapper.find(".mis-alertas").trigger("click");
+  await settle();
+  expect(router.currentRoute.value.name).toBe("misAlertas");
 });

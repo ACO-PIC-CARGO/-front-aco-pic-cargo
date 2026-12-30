@@ -627,7 +627,7 @@ async function exportarPDF() {
     {
       method: "get",
       url: import.meta.env.VITE_URL_MAIN + "exportarPDFCXP",
-      params: { ...currentFilters(), tipo_reporte: res.value, nombre_impuesto: enterprisesStore.impuesto.nombre_impuesto },
+      params: { ...currentFilters(), tipo_reporte: res.value, nombre_impuesto: enterprisesStore.impuesto.nombre_impuesto, moneda: moneda.value },
     },
     `Reporte CxP - ${Date.now()}.pdf`,
   );

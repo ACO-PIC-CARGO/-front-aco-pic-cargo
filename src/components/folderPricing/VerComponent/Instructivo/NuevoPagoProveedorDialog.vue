@@ -364,13 +364,25 @@ const bancoFilas = computed(() => {
   if (esTransferencia.value) return CAMPOS_BANCO.map((c) => ({ ...c, valor: String(pago.value[c.key] ?? "") }));
   if (esPlataforma.value) {
     return [
-      { key: "linkDePagoAlibaba", label: `Link de pago de ${nombrePlataforma.value}`, icon: "mdi-link-variant", valor: String(pago.value.linkDePagoAlibaba ?? "") },
       { key: "numeroContratoAlibaba", label: "N.° de contrato", icon: "mdi-pound-box-outline", valor: String(pago.value.numeroContratoAlibaba ?? "") },
     ];
   }
   if (esOtros.value) return [{ key: "metodoPagoOtro", label: "Método de pago", icon: "mdi-cash-multiple", valor: String(pago.value.metodoPagoOtro ?? "") }];
   return [];
 });
+
+// Link de pago de Alibaba / Made in China: se puede cambiar (nunca vaciar) y el cambio se replica en el instructivo.
+const linkPago = computed<string>({
+  get: () => String(pago.value.linkDePagoAlibaba ?? ""),
+  set: (valor) => {
+    pago.value.linkDePagoAlibaba = valor ?? "";
+  },
+});
+const linkOriginal = ref("");
+watch(pago, (d) => {
+  linkOriginal.value = String(pagoDelInstructivo(shipperId.value ?? 0).linkDePagoAlibaba ?? d.linkDePagoAlibaba ?? "").trim();
+});
+const linkCambiado = computed(() => esPlataforma.value && !!linkPago.value.trim() && linkPago.value.trim() !== linkOriginal.value);
 
 // ---------- Validaciones ----------
 const vacio = (valor: unknown) => !String(valor ?? "").trim();
@@ -449,6 +461,7 @@ function solicitarPago() {
     ...faltanCliente(),
     ...faltanMonto(),
     ...faltanDocumentos(),
+    ...(esPlataforma.value && vacio(pago.value.linkDePagoAlibaba) ? [`Link de pago de ${nombrePlataforma.value}`] : []),
     ...(confirmaBancos.value ? [] : ["Confirma que los datos bancarios se mantienen y el monto es correcto"]),
   ];
   if (faltantes.length) {
@@ -459,6 +472,7 @@ function solicitarPago() {
   documentosListos.value = true;
   const datosPago = copia(pago.value);
   datosPago.tipoDocumentoPago = TIPO_DOCUMENTO_FIJO;
+  if (esPlataforma.value) datosPago.linkDePagoAlibaba = String(datosPago.linkDePagoAlibaba ?? "").trim();
   if (esAlipay.value) {
     datosPago.monto = Number(datosPago.montoUSD);
     datosPago.monedaPago = "USD";
@@ -997,6 +1011,30 @@ const pasos = [
                   <span class="np-sub__num">3.3</span> Confirmar Datos Bancarios del Proveedor
                 </div>
                 <div class="np-sub__body">
+                  <template v-if="esPlataforma">
+                    <div class="np-dato">
+                      <span class="np-dato__icon"><v-icon size="20">mdi-link-variant</v-icon></span>
+                      <span class="np-dato__label">Link de pago de {{ nombrePlataforma }} <span class="np-req">*</span></span>
+                      <v-text-field
+                        v-model="linkPago"
+                        class="np-dato__valor"
+                        placeholder="https:// ..."
+                        variant="outlined"
+                        density="compact"
+                        hide-details="auto"
+                        :rules="[(v: string) => !!String(v ?? '').trim() || `Pega el link de pago de ${nombrePlataforma}`]"
+                      />
+                    </div>
+                    <v-alert
+                      v-if="linkCambiado"
+                      type="info"
+                      variant="tonal"
+                      density="compact"
+                      class="mb-2"
+                    >
+                      El nuevo link de pago también se guardará en el instructivo, en el lugar del anterior.
+                    </v-alert>
+                  </template>
                   <div
                     v-for="fila in bancoFilas"
                     :key="fila.key"
