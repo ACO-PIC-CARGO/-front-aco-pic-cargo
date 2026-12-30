@@ -136,3 +136,27 @@ test.each([["ESTADOS UNIDOS"], [null]])("en clientes escoge el país correcto o 
   expect(envios().at(-1)![0]!.valores).toMatchObject({ documento: "11111", pais: elegido ?? "" });
   expect(wrapper.text()).toContain("1 cliente listo");
 });
+
+test("al escribir un documento de relleno envía también los ya numerados y muestra el número que le tocó", async () => {
+  await escribir(3, "RUC O RIF-1");
+  httpMock.mockImplementation(async (config) => ({
+    data: accepted((config.data as { filas: Enviada[] }).filas.map(({ fila, valores }) => ({
+      fila, errores: {}, avisos: [], valores: { documento: fila === 2 ? "RUC O RIF-2" : valores.documento },
+    }))),
+  }));
+  await escribir(2, "RUC O RIF");
+  expect(envios().at(-1)!.map(({ fila }) => fila)).toEqual([2, 3]);
+  expect(campo(2).element.value).toBe("RUC O RIF-2");
+});
+
+test("se puede ordenar por la columna Revisión: los errores primero o al final", async () => {
+  await escribir(2, "J9");
+  await escribir(3, "");
+  const orden = () => wrapper.findAll("tbody tr").map((tr) => tr.find("td").text());
+  const titulo = wrapper.findAll("th").find((th) => th.text().includes("Revisión"))!;
+  expect(orden()).toEqual(["2", "3", "4"]);
+  await titulo.trigger("click");
+  expect(orden()[0]).toBe("3");
+  await titulo.trigger("click");
+  expect(orden().at(-1)).toBe("3");
+});

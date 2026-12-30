@@ -40,9 +40,14 @@ const registrados = computed(() => resultados.value.filter((r) => r.registrado).
 const sinLugar = computed(() => lugares.value !== null && correctas.value.length > lugares.value);
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
+// Al ordenar: primero los errores (los iguales juntos), luego las que tienen aviso y al final las listas
+const ordenRevision = (fila: FilaCarga) => {
+  if (conError(fila)) return `1 ${Object.values(fila.errores).join(" ")}`;
+  return fila.avisos.length ? `2 ${fila.avisos.join(" ")}` : "3";
+};
 const headers = [
   { title: "Fila", key: "fila", width: 70 },
-  { title: "Revisión", key: "revision", sortable: false, minWidth: 260 },
+  { title: "Revisión", key: "revision", value: (fila: FilaCarga) => ordenRevision(fila), minWidth: 260 },
   ...config.columnas.map(({ key, titulo }) => ({ title: titulo, key: `valores.${key}`, sortable: false, minWidth: key === config.corregible ? 210 : config.escogibles?.includes(key) ? 260 : 150 })),
 ];
 const headersResultado = [
@@ -124,8 +129,12 @@ async function revisarOtraVez(numeros: number[], documentosAnteriores: string[])
     ...filas.value.filter(({ fila }) => cambiadas.has(fila)).map(documento),
   ]);
   claves.delete("");
-  const porRevisar = filas.value.filter((fila) => cambiadas.has(fila.fila) || claves.has(documento(fila)));
+  // El servidor numera los repetidos ("J-123-1"): necesita ver el mismo documento y los que ya tienen número
+  const esDeLaSerie = (suya: string) =>
+    [...claves].some((clave) => suya.startsWith(clave) && /^\d*$/.test(suya.slice(clave.length)));
+  const porRevisar = filas.value.filter((fila) => cambiadas.has(fila.fila) || esDeLaSerie(documento(fila)));
   if (!porRevisar.length) return true;
+  const enviados = new Map(porRevisar.map((fila) => [fila.fila, fila.valores[config.corregible!]]));
   const respuesta = await request<FilaCarga>({
     method: "post",
     url: `${urlCarga}/validar`,
@@ -137,8 +146,12 @@ async function revisarOtraVez(numeros: number[], documentosAnteriores: string[])
   }
   const revisadas = new Map(respuesta.data.map((fila) => [fila.fila, fila]));
   for (const fila of filas.value) {
-    const { errores, avisos } = revisadas.get(fila.fila) ?? fila;
-    Object.assign(fila, { errores, avisos });
+    const revisada = revisadas.get(fila.fila);
+    if (!revisada) continue;
+    Object.assign(fila, { errores: revisada.errores, avisos: revisada.avisos });
+    // el servidor pudo numerarlo; si lo volvieron a escribir mientras tanto, vale lo escrito
+    const campo = config.corregible!;
+    if (fila.valores[campo] === enviados.get(fila.fila)) fila.valores[campo] = revisada.valores[campo] ?? "";
   }
   return true;
 }
@@ -164,6 +177,11 @@ function cambiar(campo: string, porCambiar: FilaCarga[], nuevo: string) {
     });
   });
 }
+
+// Al entrar al combo, lo que se escribe reemplaza al valor actual; si no, buscaría «Estados Unidosmex»
+const seleccionarTexto = ({ target }: FocusEvent) => {
+  if (target instanceof HTMLInputElement) requestAnimationFrame(() => target.select());
+};
 
 const buscarFila = (numero: number) => filas.value.find(({ fila }) => fila === numero)!;
 
@@ -452,6 +470,7 @@ function otroArchivo() {
             :items="listas[key]"
             :aria-label="`${titulo} de la fila ${item.fila}`"
             placeholder="En blanco"
+            auto-select-first
             clearable
             persistent-placeholder
             no-data-text="No hay opciones con ese texto"
@@ -460,6 +479,7 @@ function otroArchivo() {
             hide-details
             :error="Boolean(item.errores[key])"
             :disabled="Boolean(proceso)"
+            @focusin="seleccionarTexto"
             @update:model-value="escoger(item, key, $event)"
           />
           <span
