@@ -1,7 +1,7 @@
 import { test, expect } from "./fixtures.mjs";
 import { outsideInert, pickOption } from "./support/fields.mjs";
 import { acknowledge, waitForPageToSettle } from "./support/page.mjs";
-import { fillNewUserData } from "./support/users.mjs";
+import { fillNewUserData, fillNewUserPassword } from "./support/users.mjs";
 
 const PASSWORD = "Clave-E2e-2026";
 const uniqueEmail = (label) => `e2e.m8.${label}.${Date.now()}@example.com`;
@@ -9,17 +9,18 @@ const uniqueEmail = (label) => `e2e.m8.${label}.${Date.now()}@example.com`;
 const rowWith = (page, text) => page.getByRole("row").filter({ hasText: text });
 const tab = (page, name) => page.getByRole("tab", { name });
 
-async function addRole(page, label, role) {
-  await pickOption(page, label, role);
-  await page.getByRole("button", { name: "Agregar" }).click();
+async function addRole(page, role) {
+  await pickOption(page, "Selecciona un rol", role);
+  await page.getByRole("button", { name: "Asignar rol" }).click();
 }
 
 async function createUser(page, email, roles) {
   await page.goto("/home/usuarios/nuevo");
   await waitForPageToSettle(page);
-  await fillNewUserData(page, { email, password: PASSWORD });
+  await fillNewUserData(page, { email });
   await page.getByRole("button", { name: "Siguiente" }).click();
-  for (const role of roles) await addRole(page, "Módulo", role);
+  await fillNewUserPassword(page, PASSWORD);
+  for (const role of roles) await addRole(page, role);
   await page.getByRole("button", { name: "Guardar" }).click();
   await acknowledge(page, /registro correcto/i);
   await expect(page).toHaveURL(/\/home\/usuarios\/listado$/);
@@ -59,26 +60,28 @@ test("filtering the list by e-mail shows only the users of the session company",
   await expect(rowWith(page, "e2e")).not.toHaveCount(0);
 });
 
-test("Nuevo refuses a short password and a different confirmation, then moves on to Módulos", async ({ page }) => {
+test("Nuevo moves on to Acceso y permisos, then refuses a short password and a different confirmation", async ({ page }) => {
   const email = uniqueEmail("clave");
   await page.goto("/home/usuarios/nuevo");
   await waitForPageToSettle(page);
 
-  await fillNewUserData(page, { email, password: "1234567" });
   await page.getByRole("button", { name: "Siguiente" }).click();
+  await expect(tab(page, "Información personal")).toHaveAttribute("aria-selected", "true");
+
+  await fillNewUserData(page, { email });
+  await page.getByRole("button", { name: "Siguiente" }).click();
+  await expect(tab(page, "Acceso y permisos")).toHaveAttribute("aria-selected", "true");
+
+  await fillNewUserPassword(page, "1234567");
+  await page.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByText("La clave debe tener al menos 8 caracteres.")).toBeVisible();
-  await expect(tab(page, "Datos del Usuario")).toHaveAttribute("aria-selected", "true");
 
-  await page.getByLabel("Clave*", { exact: true }).fill(PASSWORD);
-  await page.getByLabel("Confirmar Clave*", { exact: true }).fill(`${PASSWORD}x`);
-  await page.getByRole("button", { name: "Siguiente" }).click();
+  await fillNewUserPassword(page, PASSWORD, `${PASSWORD}x`);
+  await page.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByText(/las claves no coinciden/i)).toBeVisible();
-  await expect(tab(page, "Datos del Usuario")).toHaveAttribute("aria-selected", "true");
 
-  await page.getByLabel("Confirmar Clave*", { exact: true }).fill(PASSWORD);
-  await page.getByRole("button", { name: "Siguiente" }).click();
-  await expect(tab(page, "Módulos a Usar")).toHaveAttribute("aria-selected", "true");
-  await addRole(page, "Módulo", "MASTER PRICING");
+  await fillNewUserPassword(page, PASSWORD);
+  await addRole(page, "MASTER PRICING");
   await page.getByRole("button", { name: "Guardar" }).click();
   await acknowledge(page, /registro correcto/i);
   await expect(page).toHaveURL(/\/home\/usuarios\/listado$/);
@@ -89,6 +92,7 @@ test("Editar switches a user off and back on", async ({ page }) => {
   await createUser(page, email, ["MASTER PRICING"]);
   const editorUrl = await openEditor(page, email);
 
+  await tab(page, "Acceso y permisos").click();
   const activeSwitch = page.getByRole("checkbox", { name: "Activo" });
   await expect(activeSwitch).toBeChecked();
   await activeSwitch.uncheck();
@@ -97,6 +101,7 @@ test("Editar switches a user off and back on", async ({ page }) => {
 
   await page.goto(editorUrl);
   await waitForPageToSettle(page);
+  await tab(page, "Acceso y permisos").click();
   const inactiveSwitch = page.getByRole("checkbox", { name: "Inactivo" });
   await expect(inactiveSwitch).not.toBeChecked();
   await inactiveSwitch.check();
@@ -110,22 +115,22 @@ test("removing a role in Editar removes that role and keeps the others", async (
   const email = uniqueEmail("roles");
   await createUser(page, email, ["MASTER PRICING", "MASTER OPERATIVO"]);
   const editorUrl = await openEditor(page, email);
-  const roleRows = (name) => rowWith(page, name);
+  const removeRole = (name) => page.getByRole("button", { name: `Quitar ${name}` });
 
-  await tab(page, "Módulos a Usar").click();
-  await addRole(page, "Posición", "MASTER ADMINISTRATIVO");
-  await roleRows("MASTER PRICING").getByRole("button").click();
-  await roleRows("MASTER ADMINISTRATIVO").getByRole("button").click();
+  await tab(page, "Acceso y permisos").click();
+  await addRole(page, "MASTER ADMINISTRATIVO");
+  await removeRole("MASTER PRICING").click();
+  await removeRole("MASTER ADMINISTRATIVO").click();
 
-  await expect(roleRows("MASTER OPERATIVO")).toHaveCount(1);
-  await expect(roleRows("MASTER PRICING")).toHaveCount(0);
-  await expect(roleRows("MASTER ADMINISTRATIVO")).toHaveCount(0);
+  await expect(removeRole("MASTER OPERATIVO")).toHaveCount(1);
+  await expect(removeRole("MASTER PRICING")).toHaveCount(0);
+  await expect(removeRole("MASTER ADMINISTRATIVO")).toHaveCount(0);
   await saveEditor(page);
 
   await page.goto(editorUrl);
   await waitForPageToSettle(page);
-  await tab(page, "Módulos a Usar").click();
-  await expect(roleRows("MASTER OPERATIVO")).toHaveCount(1);
-  await expect(roleRows("MASTER PRICING")).toHaveCount(0);
-  await expect(roleRows("MASTER ADMINISTRATIVO")).toHaveCount(0);
+  await tab(page, "Acceso y permisos").click();
+  await expect(removeRole("MASTER OPERATIVO")).toHaveCount(1);
+  await expect(removeRole("MASTER PRICING")).toHaveCount(0);
+  await expect(removeRole("MASTER ADMINISTRATIVO")).toHaveCount(0);
 });

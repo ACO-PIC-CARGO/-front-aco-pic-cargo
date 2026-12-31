@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import type { AxiosError } from "axios";
+import moment from "moment";
 import Swal from "sweetalert2";
 import axios from "@/api/http";
 import router from "@/router";
@@ -14,6 +15,7 @@ import type {
   UsuarioPosicion,
   UsuarioSucursal,
 } from "@/types/seguridad";
+import { downloadExcel } from "@/utils/pdfDownload";
 import { showRejectedResponse } from "@/utils/rejectedResponse";
 import { request } from "@/utils/request";
 
@@ -60,19 +62,24 @@ export const useUserStore = defineStore("user", () => {
   const sucursales = ref<UsuarioSucursal[]>([]);
   const positions = ref<UsuarioPosicion[]>([]);
 
+  const listParams = () => ({
+    users: filtros.value.users || "",
+    nombrecompleto: filtros.value.nombrecompleto || "",
+    id_document: filtros.value.id_document || "",
+    document: filtros.value.document || "",
+    phone: filtros.value.phone || "",
+    email: filtros.value.email || "",
+    status: filtros.value.status === "null" ? "" : filtros.value.status,
+  });
+  // Los filtros del listado en pantalla: lo escrito en el panel sin pulsar Filtrar no cuenta para el Excel
+  let appliedParams = listParams();
+
   async function GetListUsers(): Promise<void> {
+    appliedParams = listParams();
     const config = {
       method: "get",
       url: import.meta.env.VITE_URL_MAIN + "listar_usuarios",
-      params: {
-        users: filtros.value.users || "",
-        nombrecompleto: filtros.value.nombrecompleto || "",
-        id_document: filtros.value.id_document || "",
-        document: filtros.value.document || "",
-        phone: filtros.value.phone || "",
-        email: filtros.value.email || "",
-        status: filtros.value.status === "null" ? "" : filtros.value.status,
-      },
+      params: appliedParams,
       headers: { "Content-Type": "application/json" },
     };
 
@@ -91,6 +98,12 @@ export const useUserStore = defineStore("user", () => {
         console.error(error);
       });
   }
+
+  const exportarUsuarios = (buscar: string): Promise<boolean> =>
+    downloadExcel(
+      { method: "get", url: import.meta.env.VITE_URL_MAIN + "exportar_usuarios", params: { ...appliedParams, buscar } },
+      `Listado de usuarios ${moment().format("DD-MM-YYYY")}.xlsx`,
+    );
 
   async function GetVerUsers(): Promise<void> {
     const config = {
@@ -229,6 +242,7 @@ export const useUserStore = defineStore("user", () => {
     sucursales,
     positions,
     GetListUsers,
+    exportarUsuarios,
     GetVerUsers,
     validateUserUsuario,
     validateEmailUsuario,

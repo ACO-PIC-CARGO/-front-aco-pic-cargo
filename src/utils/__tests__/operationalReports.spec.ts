@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { recentYears, reportDay, yearMonths } from "@/utils/operationalReports";
+import { recentYears, registeredYears, reportDay, yearMonths } from "@/utils/operationalReports";
 
 const month = (mes: string, total_pr: number) => ({
   mes,
@@ -32,5 +32,13 @@ describe("operational reports helpers", () => {
     const thisYear = new Date().getFullYear();
 
     expect(recentYears()).toEqual(Array.from({ length: 10 }, (_, index) => thisYear - index));
+  });
+
+  test("the registered years come from table_year, newest first and without repeats", () => {
+    const rows = [{ description: "2026" }, { description: "2028" }, { description: "2027" }, { description: "2026" }];
+
+    expect(registeredYears(rows)).toEqual([2028, 2027, 2026]);
+    expect(registeredYears([{ description: null }])).toEqual([]);
+    expect(registeredYears(undefined)).toEqual([]);
   });
 });

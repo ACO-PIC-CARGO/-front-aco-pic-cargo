@@ -6,7 +6,7 @@ import { credentials, SESSION_FILE } from "./support/env.mjs";
 import { submitLogin } from "./support/login.mjs";
 import { acknowledge, waitForPageToSettle } from "./support/page.mjs";
 import { reportAppVersionAsServerVersion } from "./support/server-version.mjs";
-import { fillNewUserData } from "./support/users.mjs";
+import { fillNewUserData, fillNewUserPassword } from "./support/users.mjs";
 
 const API = process.env.E2E_API_URL ?? "http://localhost:9200/";
 const PASSWORD = "Clave-E2e-2026";
@@ -86,10 +86,11 @@ test("a role with two screens gives its user exactly those screens and refuses t
 
     await page.goto("/home/usuarios/nuevo");
     await waitForPageToSettle(page);
-    await fillNewUserData(page, { email, password: PASSWORD });
+    await fillNewUserData(page, { email });
     await page.getByRole("button", { name: "Siguiente" }).click();
-    await pickOption(page, "Módulo", roleName);
-    await page.getByRole("button", { name: "Agregar" }).click();
+    await fillNewUserPassword(page, PASSWORD);
+    await pickOption(page, "Selecciona un rol", roleName);
+    await page.getByRole("button", { name: "Asignar rol" }).click();
     await page.getByRole("button", { name: "Guardar" }).click();
     await acknowledge(page, /registro correcto/i);
     const userFilters = new URLSearchParams({ users: "", nombrecompleto: "", id_document: "", document: "", phone: "", email, status: "" });

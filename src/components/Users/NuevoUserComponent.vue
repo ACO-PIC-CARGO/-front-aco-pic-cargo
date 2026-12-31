@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { onBeforeMount, onMounted, ref, useTemplateRef } from "vue";
+// Nuevo usuario: mismo diseño que Editar / Ver (FichaUsuario). Cada pestaña es su propio formulario, para que
+// "Siguiente" revise solo los datos personales.
+import { computed, onBeforeMount, onMounted, ref, useTemplateRef } from "vue";
+import { useRouter } from "vue-router";
 import { useAppStore } from "@/stores/app";
 import Swal from "sweetalert2";
 import { useRolesStore } from "@/stores/roles";
@@ -7,8 +10,11 @@ import { useSecuritysStore } from "@/stores/securitys";
 import { useUserStore } from "@/stores/user";
 import type { RoleOption } from "@/types/roles";
 import type { SucursalSesion } from "@/types/sesion";
+import FormatFecha from "@/components/comun/FormatFecha.vue";
+import FichaUsuario, { type PestanaFicha } from "./FichaUsuario.vue";
 import { matchesPassword, passwordRules } from "./passwordRules";
 
+const router = useRouter();
 const appStore = useAppStore();
 const userStore = useUserStore();
 const rolesStore = useRolesStore();
@@ -16,13 +22,12 @@ const securitysStore = useSecuritysStore();
 
 const verClave = ref(false);
 const confirverClave = ref(false);
-const mostrarflag = ref(false);
-const tab = ref("datos");
-const headersPosition = [
-  { title: "Código", key: "code" },
-  { title: "Módulo", key: "name" },
-  { title: "Acción", key: "action" },
-] as const;
+const tab = ref<PestanaFicha>("personal");
+// campos con borde, compactos y con el mensaje de error solo cuando hay error (igual que Editar)
+const CAMPO = { variant: "outlined", density: "compact", color: "teal", hideDetails: "auto" } as const;
+const requerido = (v: unknown) => !!v || "Dato Requerido";
+const correoValido = (v: unknown) =>
+  !String(v ?? "").trim() || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(v).trim()) || "Escribe un correo válido (ej. nombre@empresa.com)";
 
 const itemPositon = ref<RoleOption | "">("");
 const errPosition = ref("");
@@ -33,11 +38,16 @@ const errSucursal = ref("");
 const loadingEstado = ref(false);
 const loadingCity = ref(false);
 const loadingDistrito = ref(false);
-const snackbar = ref(false);
 const frmDatos = useTemplateRef("frmDatos");
-const frmPosicion = useTemplateRef("frmPosicion");
+const frmAcceso = useTemplateRef("frmAcceso");
 // Not bound to the template.
 const frmSucursal = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null);
+
+const activo = computed(() => userStore.model.status == 1);
+const subtitulo = computed(
+  () => userStore.positions.map((rol) => rol.name).join(" · ") || "Completa los datos y asígnale un rol",
+);
+const volverAlListado = () => router.push({ name: "listUser" });
 
 onBeforeMount(() => {
   userStore.model = {
@@ -62,6 +72,7 @@ onBeforeMount(() => {
     address: "",
     birthday: "",
     email: "",
+    email_corporativo: "",
   };
   userStore.sucursales = [];
   userStore.positions = [];
@@ -76,7 +87,6 @@ onMounted(async () => {
     rolesStore.fetchRoleOptions(),
     securitysStore.CargarBranch(),
   ]);
-  mostrarflag.value = true;
   appStore.spiner = false;
   frmDatos.value!.resetValidation();
 });
@@ -169,15 +179,20 @@ async function agregarSucursal() {
     }
   }
 }
-async function agregarPosicion() {
+// se revisa aquí (no con rules, para que el combo vacío no frene el Guardar)
+function agregarPosicion() {
   errPosition.value = "";
-  if ((await frmPosicion.value!.validate()).valid) {
-    if (userStore.positions.some((v) => v.id == (itemPositon.value as RoleOption).id)) {
-      errPosition.value = "La posición ya se encuentra asignada.";
-    } else {
-      userStore.positions.push(itemPositon.value as RoleOption);
-    }
+  if (!itemPositon.value) {
+    errPosition.value = "Elige un rol";
+    return;
   }
+  const selected = itemPositon.value as RoleOption;
+  if (userStore.positions.some((v) => v.id == selected.id)) {
+    errPosition.value = "Este rol ya está asignado al usuario.";
+    return;
+  }
+  userStore.positions.push(selected);
+  itemPositon.value = "";
 }
 
 async function ObtenerEstados(id_pais: number | string | undefined) {
@@ -206,13 +221,13 @@ function eliminarSucursal(index: number) {
   userStore.sucursales.splice(index, 1);
 }
 async function continuar() {
-  tab.value = (await frmDatos.value!.validate()).valid ? "posicion" : "datos";
+  tab.value = (await frmDatos.value!.validate()).valid ? "acceso" : "personal";
 }
 async function guardarUsuario() {
   if ((await frmDatos.value!.validate()).valid) {
+    if (!(await frmAcceso.value!.validate()).valid) return false;
     if (userStore.positions.length == 0) {
-      errPosition.value = "Es necesario asignar al menos una Position, al usuario";
-      tab.value = "posicion";
+      errPosition.value = "Es necesario asignar al menos un rol al usuario.";
       return false;
     }
     // if (this.$store.state.user.sucursales.length == 0) {
@@ -225,7 +240,7 @@ async function guardarUsuario() {
     await userStore.setUsers();
     appStore.spiner = false;
   } else {
-    tab.value = "datos";
+    tab.value = "personal";
   }
 }
 
@@ -243,454 +258,443 @@ const vNoSpaces = (el: HTMLElement) => {
 </script>
 
 <template>
-  <v-card class="cardDatos pa-4">
-    <v-tabs
-      v-model="tab"
-      bg-color="teal-darken-4"
-      color="white"
-      grow
-      stacked
-    >
-      <v-tab
-        base-color="rgba(255, 255, 255, 0.6)"
-        value="datos"
-      >
-        Datos del Usuario
-      </v-tab>
-
-      <v-tab
-        base-color="rgba(255, 255, 255, 0.6)"
-        value="posicion"
-      >
-        Módulos a Usar
-      </v-tab>
-
-      <!-- <v-tab base-color="rgba(255, 255, 255, 0.6)" value="sucursal"> Sucursal </v-tab> -->
-    </v-tabs>
-    <v-card-actions class="justify-end px-5 pt-4 pb-0">
+  <FichaUsuario
+    v-model:tab="tab"
+    titulo="Nuevo usuario"
+    :nombres="userStore.model.names"
+    :apellido-paterno="userStore.model.surname"
+    :apellido-materno="userStore.model.second_surname"
+    sin-nombre="Nuevo usuario"
+    :subtitulo="subtitulo"
+    :activo="activo"
+  >
+    <template #acciones>
       <v-btn
-        v-if="tab == 'posicion'"
+        variant="outlined"
+        class="us__btn"
+        prepend-icon="mdi-arrow-left"
+        @click="volverAlListado"
+      >
+        Volver al listado
+      </v-btn>
+      <v-btn
+        v-if="tab === 'acceso'"
+        class="us__btn us__btn--verde"
+        prepend-icon="mdi-content-save"
         @click="guardarUsuario()"
-        color="success"
-        size="small"
       >
         Guardar
       </v-btn>
       <v-btn
         v-else
+        class="us__btn us__btn--verde"
+        append-icon="mdi-arrow-right"
         @click="continuar()"
-        color="success"
-        variant="outlined"
-        size="small"
       >
         Siguiente
       </v-btn>
-    </v-card-actions>
-    <v-tabs-window v-model="tab">
-      <v-tabs-window-item
-        value="datos"
-        class="px-5 items"
+    </template>
+
+    <template #personal>
+      <v-form
+        ref="frmDatos"
+        @submit.prevent
       >
-        <v-form ref="frmDatos">
-          <!-- <v-row>
-            <v-col cols="4">
-              <v-text-field
-                label="Alias del Usuario (*)"
-                id="users"
-                v-model="$store.state.user.model.users"
-                v-on:blur="validarUser()"
-                :error-messages="errUsers"
-                v-no-spaces
-                :rules="[
-                  (v) => !!v || 'Dato Requerido',
-                  (v) =>
-                    (!!v && v.length <= 255) ||
-                    'El USUARIO no puede exceder los 255 caracteres.',
-                ]"
-              ></v-text-field>
-            </v-col>
-          </v-row> -->
-          <v-row class="align-sm-center">
-            <v-col cols="4">
-              <v-autocomplete
-                :items="appStore.itemsDocumentsPais"
-                item-title="description"
-                item-value="id"
-                label="Tipo de Documento (*)"
-                v-model="userStore.model.id_document"
-                @update:model-value="validarDocument()"
-                :rules="[(v) => !!v || 'Dato Requerido']"
-              />
-            </v-col>
-            <v-col cols="4">
-              <v-text-field
-                label="Documento (*)"
-                v-model="userStore.model.document"
-                :rules="[(v) => !!v || 'Dato Requerido']"
-                @blur="validarDocument()"
-              />
-            </v-col>
-          </v-row>
-          <v-row>
-            <v-col cols="4">
-              <v-text-field
-                v-model="userStore.model.names"
-                :rules="[(v) => !!v || 'Dato Requerido']"
-                label="Nombres (*)"
-              />
-            </v-col>
-            <v-col cols="4">
-              <v-text-field
-                v-model="userStore.model.surname"
-                :rules="[(v) => !!v || 'Dato Requerido']"
-                label="Apellido Paterno (*)"
-              />
-            </v-col>
-            <v-col cols="4">
-              <v-text-field
-                v-model="userStore.model.second_surname"
-                :rules="[(v) => !!v || 'Dato Requerido']"
-                label="Apellido Materno (*)"
-              />
-            </v-col>
-            <v-col cols="4">
-              <v-text-field
-                label="Teléfono (*)"
-                v-model="userStore.model.phone"
-                :rules="[
-                  (v) => !!v || 'Dato Requerido',
-                  (v) => /^[0-9]+$/.test(v) || 'Ingrese solo números',
-                ]"
-              />
-            </v-col>
-            <v-col cols="4">
-              <v-text-field
-                label="Correo (*)"
-                v-model="userStore.model.email"
-                :rules="[
-                  (v) => !!v || 'Dato requerido',
-                  (v) =>
-                    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ||
-                    'Debe ser un correo valido',
-                ]"
-                @blur="validarEmail()"
-                :error-messages="errEmail"
-              />
-            </v-col>
-            <v-col cols="4">
-              <v-text-field
-                type="date"
-                label="Fecha Nacimiento"
-                v-model="userStore.model.birthday"
-              />
-            </v-col>
-            <v-col cols="4">
-              <v-text-field
-                :type="verClave == false ? 'password' : 'text'"
-                label="Clave*"
-                v-model="userStore.model.clave"
-                :append-inner-icon="!verClave ? 'mdi-eye' : 'mdi-eye-off'"
-                @click:append-inner="verClave = !verClave"
-                :rules="passwordRules"
-              />
-            </v-col>
-            <v-col cols="4">
-              <v-text-field
-                :type="confirverClave == false ? 'password' : 'text'"
-                label="Confirmar Clave*"
-                v-model="userStore.model.confirmclave"
-                :append-inner-icon="!confirverClave ? 'mdi-eye' : 'mdi-eye-off'"
-                @click:append-inner="confirverClave = !confirverClave"
-                :rules="[matchesPassword(() => userStore.model.clave)]"
-              />
-            </v-col>
-          </v-row>
-          <v-row>
-            <v-col cols="4">
-              <v-autocomplete
-                :items="appStore.itemsSex"
-                item-title="name"
-                item-value="id"
-                label="Sexo (*)"
-                :rules="[(v) => !!v || 'Dato Requerido']"
-                :item-props="(item) => ({ disabled: item.status != 1 })"
-                v-model="userStore.model.id_sex"
-              />
-            </v-col>
-            <v-col cols="4">
-              <!-- @vue-expect-error the Pais type does not declare status -->
-              <v-autocomplete
-                label="Pais (*)"
-                :items="appStore.itemsPais"
-                v-model="userStore.model.id_pais"
-                item-title="name"
-                item-value="id"
-                @update:model-value="ObtenerEstados(userStore.model.id_pais)"
-                :item-props="(item) => ({ disabled: item.status != 1 })"
-                :rules="[(v) => !!v || 'Dato Requerido']"
-              />
-            </v-col>
-            <v-col
-              cols="4"
-              v-if="userStore.model.id_pais"
-            >
-              <v-autocomplete
-                label="Estado (Región)"
-                :items="appStore.itemsState"
-                v-model="userStore.model.id_state"
-                item-title="name"
-                item-value="id"
-                :loading="loadingEstado"
-                @update:model-value="ObtenerCity(userStore.model.id_state)"
-                :item-props="(item) => ({ disabled: item.status != 1 })"
-              />
-            </v-col>
-            <v-col
-              cols="4"
-              v-if="userStore.model.id_state"
-            >
-              <v-autocomplete
-                label="Ciudad"
-                :items="appStore.itemsCity"
-                v-model="userStore.model.id_city"
-                item-title="name"
-                item-value="id"
-                :loading="loadingEstado"
-                @update:model-value="ObtenerDistrito(userStore.model.id_city)"
-                :item-props="(item) => ({ disabled: item.status != 1 })"
-              />
-            </v-col>
-            <v-col
-              cols="4"
-              v-if="userStore.model.id_city"
-            >
-              <v-autocomplete
-                label="Distrito"
-                :items="appStore.itemsTown"
-                v-model="userStore.model.id_town"
-                item-title="name"
-                item-value="id"
-                :loading="loadingDistrito"
-                :item-props="(item) => ({ disabled: item.status != 1 })"
-              />
-            </v-col>
-            <v-col cols="4">
-              <v-text-field
-                v-model="userStore.model.address"
-                label="Dirección (*)"
-                :rules="[(v) => !!v || 'Dato Requerido']"
-              />
-            </v-col>
-            <!-- <v-col cols="4">
-              <v-text-field
-                v-model="$store.state.user.model.socialprincipal"
-                label="URL Red Social Principal"
-                
-              ></v-text-field>
-            </v-col>
-            <v-col cols="4">
-              <v-text-field
-                v-model="$store.state.user.model.socialsecundary"
-                label="URL Red Social Alternativa"
-                
-              ></v-text-field>
-            </v-col> -->
+        <div class="us__grid">
+          <div class="us__c3">
+            <label
+              class="us__label"
+              for="us-id_document"
+            >Tipo de documento (*)</label>
+            <v-autocomplete
+              id="us-id_document"
+              v-model="userStore.model.id_document"
+              :items="appStore.itemsDocumentsPais"
+              item-title="description"
+              item-value="id"
+              :rules="[requerido]"
+              placeholder="Seleccione el tipo"
+              v-bind="CAMPO"
+              @update:model-value="validarDocument()"
+            />
+          </div>
+          <div class="us__c3">
+            <label
+              class="us__label"
+              for="us-document"
+            >N.º de documento (*)</label>
+            <v-text-field
+              id="us-document"
+              v-model="userStore.model.document"
+              :rules="[requerido]"
+              placeholder="Ingrese documento"
+              v-bind="CAMPO"
+              @blur="validarDocument()"
+            />
+          </div>
+          <div class="us__c2">
+            <label
+              class="us__label"
+              for="us-names"
+            >Nombres (*)</label>
+            <v-text-field
+              id="us-names"
+              v-model="userStore.model.names"
+              :rules="[requerido]"
+              placeholder="Ingrese nombres"
+              v-bind="CAMPO"
+            />
+          </div>
+          <div class="us__c2">
+            <label
+              class="us__label"
+              for="us-surname"
+            >Apellido paterno (*)</label>
+            <v-text-field
+              id="us-surname"
+              v-model="userStore.model.surname"
+              :rules="[requerido]"
+              placeholder="Ingrese apellido paterno"
+              v-bind="CAMPO"
+            />
+          </div>
+          <div class="us__c2">
+            <label
+              class="us__label"
+              for="us-second_surname"
+            >Apellido materno (*)</label>
+            <v-text-field
+              id="us-second_surname"
+              v-model="userStore.model.second_surname"
+              :rules="[requerido]"
+              placeholder="Ingrese apellido materno"
+              v-bind="CAMPO"
+            />
+          </div>
+          <div class="us__c3">
+            <label
+              class="us__label"
+              for="us-birthday"
+            >Fecha de nacimiento</label>
+            <FormatFecha
+              id="us-birthday"
+              :model-value="userStore.model.birthday || null"
+              label=""
+              placeholder="dd/mm/aaaa"
+              prepend-inner-icon="mdi-calendar-blank-outline"
+              hide-details="auto"
+              :outlined="true"
+              density="compact"
+              clearable
+              @update:model-value="userStore.model.birthday = $event ?? ''"
+            />
+          </div>
+          <div class="us__c3">
+            <label
+              class="us__label"
+              for="us-id_sex"
+            >Sexo (*)</label>
+            <v-autocomplete
+              id="us-id_sex"
+              v-model="userStore.model.id_sex"
+              :items="appStore.itemsSex"
+              item-title="name"
+              item-value="id"
+              :item-props="(item) => ({ disabled: item.status != 1 })"
+              :rules="[requerido]"
+              placeholder="Seleccione"
+              v-bind="CAMPO"
+            />
+          </div>
+          <div class="us__c2">
+            <label
+              class="us__label"
+              for="us-phone"
+            >Teléfono (*)</label>
+            <v-text-field
+              id="us-phone"
+              v-model="userStore.model.phone"
+              :rules="[requerido, (v) => /^[0-9]+$/.test(v) || 'Ingrese solo números']"
+              placeholder="Ingrese teléfono"
+              v-bind="CAMPO"
+            />
+          </div>
+          <div class="us__c2">
+            <label
+              class="us__label"
+              for="us-email"
+            >Correo personal (*)</label>
+            <v-text-field
+              id="us-email"
+              v-model="userStore.model.email"
+              :rules="[requerido, (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) || 'Debe ser un correo valido']"
+              placeholder="nombre@correo.com"
+              :error-messages="errEmail"
+              v-bind="CAMPO"
+              @blur="validarEmail()"
+            />
+          </div>
+          <div class="us__c2">
+            <label
+              class="us__label"
+              for="us-email_corporativo"
+            >Correo corporativo</label>
+            <v-text-field
+              id="us-email_corporativo"
+              v-model="userStore.model.email_corporativo"
+              type="email"
+              :rules="[correoValido]"
+              placeholder="nombre@empresa.com"
+              v-bind="CAMPO"
+            />
+            <p class="us__ayuda">
+              Va en copia oculta (CCO) del Aviso de llegada que envía este usuario. Si lo dejas vacío, se usa el correo personal.
+            </p>
+          </div>
+          <div class="us__c3">
+            <label
+              class="us__label"
+              for="us-id_pais"
+            >País (*)</label>
+            <!-- @vue-expect-error the Pais type does not declare status -->
+            <v-autocomplete
+              id="us-id_pais"
+              v-model="userStore.model.id_pais"
+              :items="appStore.itemsPais"
+              item-title="name"
+              item-value="id"
+              :item-props="(item) => ({ disabled: item.status != 1 })"
+              :rules="[requerido]"
+              placeholder="Seleccione el país"
+              v-bind="CAMPO"
+              @update:model-value="ObtenerEstados(userStore.model.id_pais)"
+            />
+          </div>
+          <div
+            v-if="userStore.model.id_pais"
+            class="us__c3"
+          >
+            <label
+              class="us__label"
+              for="us-id_state"
+            >Estado (Región)</label>
+            <v-autocomplete
+              id="us-id_state"
+              v-model="userStore.model.id_state"
+              :items="appStore.itemsState"
+              item-title="name"
+              item-value="id"
+              :loading="loadingEstado"
+              :item-props="(item) => ({ disabled: item.status != 1 })"
+              placeholder="Seleccione el estado"
+              v-bind="CAMPO"
+              @update:model-value="ObtenerCity(userStore.model.id_state)"
+            />
+          </div>
+          <div
+            v-if="userStore.model.id_state"
+            class="us__c3"
+          >
+            <label
+              class="us__label"
+              for="us-id_city"
+            >Ciudad</label>
+            <v-autocomplete
+              id="us-id_city"
+              v-model="userStore.model.id_city"
+              :items="appStore.itemsCity"
+              item-title="name"
+              item-value="id"
+              :loading="loadingCity"
+              :item-props="(item) => ({ disabled: item.status != 1 })"
+              placeholder="Seleccione la ciudad"
+              v-bind="CAMPO"
+              @update:model-value="ObtenerDistrito(userStore.model.id_city)"
+            />
+          </div>
+          <div
+            v-if="userStore.model.id_city"
+            class="us__c3"
+          >
+            <label
+              class="us__label"
+              for="us-id_town"
+            >Distrito</label>
+            <v-autocomplete
+              id="us-id_town"
+              v-model="userStore.model.id_town"
+              :items="appStore.itemsTown"
+              item-title="name"
+              item-value="id"
+              :loading="loadingDistrito"
+              :item-props="(item) => ({ disabled: item.status != 1 })"
+              placeholder="Seleccione el distrito"
+              v-bind="CAMPO"
+            />
+          </div>
+          <div class="us__c6">
+            <label
+              class="us__label"
+              for="us-address"
+            >Dirección (*)</label>
+            <v-text-field
+              id="us-address"
+              v-model="userStore.model.address"
+              :rules="[requerido]"
+              placeholder="Ingrese dirección"
+              v-bind="CAMPO"
+            />
+          </div>
+        </div>
+      </v-form>
+    </template>
 
-            <v-col
-              cols="12"
-              class="d-flex align-center"
-            >
-              <span class="mr-4">Activo/ Inactivo</span>
-              <v-switch
-                hide-details
-                :label="
-                  userStore.model.status == 1 ? 'Activo' : 'Inactivo'
-                "
-                v-model="userStore.model.status"
-                :value-comparator="(value, checked) => Boolean(value) === checked"
-              />
-            </v-col>
-          </v-row>
-        </v-form>
-      </v-tabs-window-item>
-      <v-tabs-window-item
-        value="posicion"
-        class="px-5 items"
+    <template #acceso>
+      <v-form
+        ref="frmAcceso"
+        @submit.prevent
       >
-        <v-form ref="frmPosicion">
-          <v-row>
-            <v-col
-              cols="4"
-              class="my-auto"
-            >
-              <!-- @vue-expect-error the value starts as an empty string -->
-              <v-autocomplete
-                :items="rolesStore.options"
-                item-title="name"
-                item-value="id"
-                v-model="itemPositon"
-                return-object
-                label="Módulo"
-                placeholder="Módulo"
-                :rules="[(v) => !!v || 'Dato Requerido']"
-                :error-messages="errPosition"
-              />
-            </v-col>
-
-            <v-col
-              cols="4"
-              class="my-auto"
-            >
-              <v-btn
-                @click="agregarPosicion()"
-                size="small"
-                color="success"
-              >
-                Agregar
-              </v-btn>
-            </v-col>
-          </v-row>
-        </v-form>
-        <v-row>
-          <v-col cols="12">
-            <v-data-table
-              :headers="headersPosition"
-              :items="userStore.positions"
-              item-value="id"
-            >
-              <template #[`item.action`]="{ index }">
-                <v-btn
-                  variant="text"
-                  icon
-                  color="red"
-                  @click="eliminarPosicion(index)"
-                >
-                  <v-icon>mdi-delete</v-icon>
-                </v-btn>
-              </template>
-            </v-data-table>
-          </v-col>
-          <v-col cols="12">
-            <v-col cols="12">
-              <p class="py-2">
-                Departamento
-              </p>
-
-              <v-radio-group
-                :rules="[(v) => !!v || 'Dato Requerido']"
-                v-model="userStore.model.departamento"
-              >
-                <v-radio
-                  label="Pricing"
-                  value="1"
-                />
-                <v-radio
-                  label="Operativo"
-                  value="2"
-                />
-              </v-radio-group>
-            </v-col>
-            <v-col cols="12">
-              <p class="justify">
-                ** Nota Importante **
-              </p>
-            </v-col>
-            <v-col cols="12">
-              <p class="justify">
-                Está acción permitirá al usuario ajustar los montos dentro de
-                la liquidación de costos operativos (Control de Gastos). Es
-                necesario porque, aunque inicialmente se cotizan ciertos
-                valores, pueden surgir pequeños ajustes durante la operación
-                que requieren modificación
-              </p>
-            </v-col>
-          </v-col>
-        </v-row>
-      </v-tabs-window-item>
-      <!-- <v-tabs-window-item value="sucursal" class="px-5 py-5 items">
-        <v-form ref="frmSucursal">
-          <v-row>
-            <v-col cols="4" class="my-auto">
-              <v-autocomplete
-                :items="$store.state.securitys.lstSucursal"
-                v-model="itemSucursal"
-                item-text="trade_name"
-                item-value="id"
-                dense
-                placeholder="Sucursal"
-                label="Sucursal"
-                :rules="[(v) => !!v || 'Dato Requerido']"
-                return-object
-                :error-messages="errSucursal"
-              ></v-autocomplete>
-            </v-col>
-            <v-col cols="4" class="my-auto">
-              <v-btn @click="agregarSucursal()" small color="success"
-                >Agregar</v-btn
-              >
-            </v-col>
-          </v-row>
-        </v-form>
-        <v-row>
-          <v-col cols="12">
-            <v-data-table
-              :headers="headersSucursal"
-              :items="$store.state.user.sucursales"
-              item-value="id"
-            >
-              <template v-slot:[`item.action`]="{ index }">
-                <v-btn icon color="red" @click="eliminarSucursal(index)">
-                  <v-icon>mdi-delete</v-icon>
-                </v-btn>
-              </template>
-            </v-data-table>
-          </v-col>
-        </v-row>
-      </v-tabs-window-item> -->
-    </v-tabs-window>
-
-    <v-snackbar
-      v-model="snackbar"
-      variant="outlined"
-      vertical
-      color="info"
-    >
-      El departamento, define como se comportará el usuario para el llendo de
-      montos (Pricing u Operaciones) , en el CONTROL DE GASTOS
-
-      <template #actions>
-        <v-btn
-          variant="text"
-          color="red"
-          @click="snackbar = false"
+        <section
+          id="us-roles"
+          class="us__seccion"
         >
-          Close
-        </v-btn>
-      </template>
-    </v-snackbar>
-  </v-card>
-</template>
+          <h3 class="us__subtitulo">
+            Asignar un rol
+          </h3>
+          <div class="us__agregar">
+            <!-- @vue-expect-error the value starts as an empty string -->
+            <v-autocomplete
+              v-model="itemPositon"
+              :items="rolesStore.options"
+              item-title="name"
+              item-value="id"
+              return-object
+              placeholder="Selecciona un rol"
+              aria-label="Selecciona un rol"
+              :error-messages="errPosition"
+              v-bind="CAMPO"
+              @update:model-value="errPosition = ''"
+            />
+            <v-btn
+              class="us__btn us__btn--verde"
+              prepend-icon="mdi-plus"
+              @click="agregarPosicion()"
+            >
+              Asignar rol
+            </v-btn>
+          </div>
+          <div class="us__asignados">
+            <h4 class="us__asignados-titulo">
+              {{ userStore.positions.length > 1 ? "Roles asignados" : "Rol asignado" }}
+            </h4>
+            <div class="us__chips">
+              <v-chip
+                v-for="(rol, index) in userStore.positions"
+                :key="rol.id"
+                class="us__chip"
+                variant="flat"
+                closable
+                :close-label="`Quitar ${rol.name}`"
+                @click:close="eliminarPosicion(index)"
+              >
+                {{ rol.name }}
+              </v-chip>
+              <span
+                v-if="!userStore.positions.length"
+                class="us__vacio"
+              >
+                El usuario aún no tiene roles. Elige uno y pulsa Asignar rol.
+              </span>
+            </div>
+          </div>
+        </section>
 
-<style scoped>
-.cardDatos {
-  width: 100%;
-  max-width: 100%;
-}
-.items {
-  min-height: 50vh !important;
-}
-.iconDepartamento {
-  cursor: pointer;
-}
-.justify {
-  text-align: justify;
-}
-@media (max-width: 1000px) {
-  .cardDatos {
-    width: 100% !important;
-  }
-  .items {
-    min-height: auto !important;
-  }
-}
-</style>
+        <section class="us__seccion">
+          <h3 class="us__subtitulo">
+            Departamento
+          </h3>
+          <v-radio-group
+            v-model="userStore.model.departamento"
+            :rules="[requerido]"
+            inline
+            color="teal"
+            hide-details="auto"
+          >
+            <v-radio
+              label="Pricing"
+              value="1"
+            />
+            <v-radio
+              label="Operativo"
+              value="2"
+            />
+          </v-radio-group>
+          <div class="us__nota">
+            <v-icon size="20">
+              mdi-information
+            </v-icon>
+            <span>
+              <b>Importante:</b> el departamento permite al usuario ajustar los montos dentro de la liquidación de
+              costos operativos (Control de Gastos): aunque se cotizan ciertos valores, durante la operación pueden
+              surgir pequeños ajustes.
+            </span>
+          </div>
+        </section>
+
+        <section class="us__seccion">
+          <h3 class="us__subtitulo">
+            Cuenta
+          </h3>
+          <div class="us__grid">
+            <div class="us__c3">
+              <label
+                class="us__label"
+                for="us-clave"
+              >Clave (*)</label>
+              <v-text-field
+                id="us-clave"
+                v-model="userStore.model.clave"
+                :type="verClave ? 'text' : 'password'"
+                :append-inner-icon="!verClave ? 'mdi-eye' : 'mdi-eye-off'"
+                :rules="passwordRules"
+                placeholder="Mínimo 8 caracteres"
+                autocomplete="new-password"
+                v-bind="CAMPO"
+                @click:append-inner="verClave = !verClave"
+              />
+            </div>
+            <div class="us__c3">
+              <label
+                class="us__label"
+                for="us-confirmclave"
+              >Confirmar clave (*)</label>
+              <v-text-field
+                id="us-confirmclave"
+                v-model="userStore.model.confirmclave"
+                :type="confirverClave ? 'text' : 'password'"
+                :append-inner-icon="!confirverClave ? 'mdi-eye' : 'mdi-eye-off'"
+                :rules="[matchesPassword(() => userStore.model.clave)]"
+                placeholder="Repite la clave"
+                autocomplete="new-password"
+                v-bind="CAMPO"
+                @click:append-inner="confirverClave = !confirverClave"
+              />
+            </div>
+            <div class="us__c3">
+              <label class="us__label">Estado de la cuenta</label>
+              <v-switch
+                v-model="userStore.model.status"
+                :label="activo ? 'Activo' : 'Inactivo'"
+                :value-comparator="(value, checked) => Boolean(value) === checked"
+                color="teal"
+                density="compact"
+                inset
+                hide-details
+              />
+            </div>
+          </div>
+        </section>
+      </v-form>
+    </template>
+  </FichaUsuario>
+</template>

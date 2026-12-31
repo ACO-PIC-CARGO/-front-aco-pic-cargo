@@ -18,6 +18,7 @@ const search = ref("");
 const loading = ref(false);
 const loadingNuevo = ref(false);
 const loadingFiltrar = ref(false);
+const exporting = ref(false);
 const headers = [
   { title: "Nombre Completo", key: "nombrecompleto" },
   { title: "Nombre de usuario", key: "users" },
@@ -31,6 +32,8 @@ const headers = [
   // { text: "Creación", value: "created_at" },
   { title: "Acciones", key: "action" },
 ] as const;
+// Columnas en las que busca "Buscar"; el Excel busca en las mismas
+const SEARCH_KEYS = ["nombrecompleto", "users", "phone"];
 
 const canAddUsers = computed(() => subscriptionsStore.canAddUsers);
 const userLimitNotice = computed(() => subscriptionsStore.userLimitNotice);
@@ -66,6 +69,11 @@ async function nuevo() {
     return;
   }
   router.push({ name: "registroUser" });
+}
+async function exportar() {
+  exporting.value = true;
+  await userStore.exportarUsuarios(search.value ?? "");
+  exporting.value = false;
 }
 async function eliminar(item: UsuarioListado) {
   Swal.fire({
@@ -103,7 +111,10 @@ onMounted(async () => {
       class="px-5"
     >
       <v-row>
-        <v-col cols="4">
+        <v-col
+          cols="12"
+          md="4"
+        >
           <v-text-field
             label="Buscar"
             placeholder="Buscar"
@@ -113,9 +124,9 @@ onMounted(async () => {
           />
         </v-col>
         <v-col
-          cols="4"
-          offset="4"
-          class="text-right my-auto"
+          cols="12"
+          md="8"
+          class="d-flex flex-wrap justify-end ga-1 my-auto"
         >
           <v-btn
             v-if="can('listUser', 'NUEVO')"
@@ -137,6 +148,18 @@ onMounted(async () => {
             CARGA MASIVA
           </v-btn>
           <v-btn
+            v-if="can('listUser', 'EXPORTAR')"
+            size="small"
+            class="ml-1"
+            color="green-darken-2"
+            prepend-icon="mdi-download"
+            :loading="exporting"
+            :disabled="loading || !userStore.lstUsers.length"
+            @click="exportar()"
+          >
+            DESCARGAR EXCEL
+          </v-btn>
+          <v-btn
             size="small"
             class="mx-1"
             :loading="loadingFiltrar"
@@ -154,6 +177,7 @@ onMounted(async () => {
             item-value="port_beginend_id"
             :loading="loading"
             :search="search"
+            :filter-keys="SEARCH_KEYS"
           >
             <template #[`item.status`]="{ item }">
               <!-- @vue-expect-error compares a boolean with 1 -->

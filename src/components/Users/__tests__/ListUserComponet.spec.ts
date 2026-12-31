@@ -6,12 +6,13 @@ import { createVuetify } from "vuetify";
 import * as components from "vuetify/components";
 import * as directives from "vuetify/directives";
 import ListUserComponet from "@/components/Users/ListUserComponet.vue";
+import { useUserStore } from "@/stores/user";
 import { URL_MAIN, accepted, httpMock } from "@/stores/__tests__/catalogHttp";
 
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
 vi.mock("@/router", () => ({ default: { push: vi.fn() } }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock("sweetalert2", () => ({ default: { fire: vi.fn().mockResolvedValue({ isConfirmed: false }) } }));
+vi.mock("sweetalert2", () => ({ default: { close: vi.fn(), showLoading: vi.fn(), fire: vi.fn().mockResolvedValue({ isConfirmed: false }) } }));
 
 globalThis.ResizeObserver ??= class {
   observe() {}
@@ -50,6 +51,22 @@ test("a user who may only look at users sees no Nuevo, Editar or Eliminar", asyn
 
   expect(shows()).toEqual({ nuevo: false, editar: false, eliminar: false });
   expect(wrapper!.find(".mdi-eye").exists()).toBe(true);
+});
+
+test("Descargar Excel needs Exportar and sends the filters and search on screen", async () => {
+  const button = () => wrapper!.findAll("button").find((item) => item.text().includes("DESCARGAR EXCEL"));
+  await mountList(["VER"]);
+  expect(button()).toBeUndefined();
+  wrapper!.unmount();
+
+  await mountList(["VER", "EXPORTAR"]);
+  useUserStore().filtros.email = "sin aplicar";
+  await wrapper!.find("input").setValue("ana");
+  await button()!.trigger("click");
+  await flushPromises();
+
+  const call = httpMock.mock.calls.map(([config]) => config).find((config) => config.url === URL_MAIN + "exportar_usuarios");
+  expect(call).toMatchObject({ responseType: "blob", params: { status: "1", email: "", buscar: "ana" } });
 });
 
 test("each users action shows only with its own permission", async () => {

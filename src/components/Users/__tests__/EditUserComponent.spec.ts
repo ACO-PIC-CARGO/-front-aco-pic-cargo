@@ -63,9 +63,8 @@ const mountEditor = async (detail: Record<string, unknown>) => {
   return wrapper;
 };
 
-const clickButton = async (wrapper: VueWrapper, name: string, which: "first" | "last" = "first") => {
-  const buttons = wrapper.findAll("button").filter((button) => button.text().trim() === name);
-  await buttons[which === "first" ? 0 : buttons.length - 1]!.trigger("click");
+const clickButton = async (wrapper: VueWrapper, name: string) => {
+  await wrapper.findAll("button").find((button) => button.text().trim() === name)!.trigger("click");
   await flushPromises();
 };
 // cada rol es un chip con su ✕ (Quitar ...)
@@ -90,10 +89,10 @@ test("removing a role removes that role, even when an earlier role is hidden", a
 
 test("a role added and removed before saving is not sent at all", async () => {
   const wrapper = await mountEditor(userDetail());
-  const picker = wrapper.findAllComponents(VAutocomplete).find((field) => field.props("label") === "Rol")!;
+  const picker = wrapper.findAllComponents(VAutocomplete).find((field) => field.props("placeholder") === "Selecciona un rol")!;
   picker.vm.$emit("update:modelValue", { id: 5, code: "05", name: "MASTER SISTEMA", estado: true });
   await flushPromises();
-  await clickButton(wrapper, "Agregar");
+  await clickButton(wrapper, "Asignar rol");
 
   await removeRole(wrapper, "MASTER SISTEMA");
 
@@ -121,10 +120,10 @@ test("a branch added in Editar is sent with its branch id, and removing it befor
   const wrapper = await mountEditor(userDetail({ sucursales: [] }));
   await clickButton(wrapper, "Guardar Cambios");
 
-  const picker = wrapper.findAllComponents(VAutocomplete).find((field) => field.props("label") === "Sucursal")!;
+  const picker = wrapper.findAllComponents(VAutocomplete).find((field) => field.props("placeholder") === "Selecciona una sucursal")!;
   picker.vm.$emit("update:modelValue", branch);
   await flushPromises();
-  await clickButton(wrapper, "Agregar", "last");
+  await clickButton(wrapper, "Agregar");
 
   const store = useUserStore();
   expect(store.sucursales).toEqual([expect.objectContaining({ id_branch: 7, status: true })]);
@@ -137,12 +136,12 @@ test("a branch added in Editar is sent with its branch id, and removing it befor
 
 test("the role picker offers the roles the user may assign, and a role added from it is saved active", async () => {
   const wrapper = await mountEditor(userDetail());
-  const picker = wrapper.findAllComponents(VAutocomplete).find((field) => field.props("label") === "Rol")!;
+  const picker = wrapper.findAllComponents(VAutocomplete).find((field) => field.props("placeholder") === "Selecciona un rol")!;
 
   expect(picker.props("items")).toEqual(roleOptions);
   picker.vm.$emit("update:modelValue", { ...roleOptions[0] });
   await flushPromises();
-  await clickButton(wrapper, "Agregar");
+  await clickButton(wrapper, "Asignar rol");
 
   expect(useUserStore().positions).toContainEqual(expect.objectContaining({ id_position: 6, status: true }));
   expect(wrapper.find(`button[aria-label="Quitar VENTAS"]`).exists()).toBe(true);
@@ -151,13 +150,10 @@ test("the role picker offers the roles the user may assign, and a role added fro
   wrapper.unmount();
 });
 
-test("one screen without tabs: Guardar Cambios sends the edited names and the corporate email", async () => {
+test("two tabs, one form: Guardar Cambios sends the edited names and the corporate email", async () => {
   const wrapper = await mountEditor(userDetail({ email: "ana@gmail.com", email_corporativo: "ana@gmail.com" }));
   vi.mocked(http).mockClear();
-  expect(wrapper.find(".v-tab").exists()).toBe(false);
-  expect(wrapper.text()).toContain("Información Personal");
-  expect(wrapper.text()).toContain("Acceso al Sistema");
-  expect(wrapper.text()).toContain("Roles y Permisos");
+  expect(wrapper.findAll(".v-tab").map((tab) => tab.text())).toEqual(["Información personal", "Acceso y permisos"]);
 
   const store = useUserStore();
   store.model.names = "ANA LUCIA";
@@ -178,11 +174,14 @@ test("one screen without tabs: Guardar Cambios sends the edited names and the co
 test("a malformed corporate email is not sent and its field says why", async () => {
   const wrapper = await mountEditor(userDetail({ email_corporativo: "no-es-correo" }));
   vi.mocked(http).mockClear();
+  await wrapper.findAll(".v-tab").find((tab) => tab.text() === "Acceso y permisos")!.trigger("click");
   await clickButton(wrapper, "Guardar Cambios");
 
   const paths = vi.mocked(http).mock.calls.map(([config]) => (config as unknown as { url: string }).url);
   expect(paths.some((url) => url.endsWith("actualizar_usuario"))).toBe(false);
   expect(wrapper.text()).toContain("Escribe un correo válido");
+  // el error está en la otra pestaña: se abre sola
+  expect(wrapper.find(".v-tab--selected").text()).toBe("Información personal");
   wrapper.unmount();
 });
 
@@ -201,7 +200,7 @@ test("Ver usuario is the same screen, read only: no Guardar, no role picker and 
 
   expect(wrapper.text()).toContain("MASTER OPERATIVO");
   expect(wrapper.findAll("button").some((button) => button.text().includes("Guardar"))).toBe(false);
-  expect(wrapper.findAllComponents(VAutocomplete).some((field) => field.props("label") === "Rol")).toBe(false);
+  expect(wrapper.findAllComponents(VAutocomplete).some((field) => field.props("placeholder") === "Selecciona un rol")).toBe(false);
   expect(wrapper.find('button[aria-label^="Quitar"]').exists()).toBe(false);
   wrapper.unmount();
 });

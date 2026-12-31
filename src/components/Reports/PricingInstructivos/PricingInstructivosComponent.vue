@@ -8,7 +8,8 @@ import router from "@/router";
 import { usePermissions } from "@/composables/usePermissions";
 import FolderTabs from "@/components/comun/FolderTabs.vue";
 import FiltroInstructivos from "./FiltroInstructivos.vue";
-import { activeFilters, amount, cargas, emptyFilter, filterParams, groupByDestino, matchesSearch, salidasText, usd } from "./pricingInstructivos";
+import SalidaMesCards from "./SalidaMesCards.vue";
+import { STATUS_LABEL, activeFilters, amount, cargas, emptyFilter, filterParams, groupByDestino, groupBySalida, matchesSearch, salidasText, sortByFecha, usd } from "./pricingInstructivos";
 import type { Destino, InstructivosFilter, PricingInstructivoRow } from "./pricingInstructivos";
 
 const permissions = usePermissions();
@@ -27,30 +28,40 @@ const filter = ref<InstructivosFilter>(emptyFilter(fechainicio, fechafin));
 const filterOpen = ref(false);
 const filtersCount = computed(() => activeFilters(filter.value));
 
-const tab = ref<Destino>("OPERATIVO");
+// "TODOS" lista juntas las cargas de Operativo y de Tráfico.
+type Vista = Destino | "TODOS";
+const tab = ref<Vista>("TODOS");
 const search = ref("");
 const rows = shallowRef<PricingInstructivoRow[]>([]);
 const loading = ref(false);
 const message = ref("");
 
-const DESTINO_STYLE: Record<Destino, { icon: string; color: string; title: string }> = {
+const VISTA_STYLE: Record<Vista, { icon: string; color: string; title: string }> = {
   OPERATIVO: { icon: "mdi-ferry", color: "#1565c0", title: "Pasaron a Operativo" },
   TRÁFICO: { icon: "mdi-truck-fast-outline", color: "#e65100", title: "Siguen en Tráfico" },
+  TODOS: { icon: "mdi-sigma", color: "#00695c", title: "Total Operativo + Tráfico" },
 };
 
-const groups = computed(() => groupByDestino(rows.value));
+// Las tarjetas por mes suman siempre todo; el mes elegido filtra las pestañas, el total y la tabla.
+const salida = ref<string | null>(null);
+const salidas = computed(() => groupBySalida(rows.value, filter.value.desde, filter.value.hasta));
+const salidaActual = computed(() => salidas.value.find((group) => group.key === salida.value));
+const salidaRows = computed(() => salidaActual.value?.rows ?? rows.value);
+const groups = computed<{ vista: Vista; rows: PricingInstructivoRow[]; ganancia: number }[]>(() => {
+  const destinos = groupByDestino(salidaRows.value).map(({ destino, ...group }) => ({ vista: destino, ...group }));
+  return [...destinos, { vista: "TODOS", rows: salidaRows.value, ganancia: destinos.reduce((sum, group) => sum + group.ganancia, 0) }];
+});
 const tabs = computed(() =>
   groups.value.map((group) => ({
-    value: group.destino,
-    title: DESTINO_STYLE[group.destino].title,
+    value: group.vista,
+    title: VISTA_STYLE[group.vista].title,
     subtitle: loading.value ? "Cargando..." : `${cargas(group.rows.length)} · Ganancia ${usd(group.ganancia)}`,
     details: loading.value ? [] : salidasText(group.rows),
-    icon: DESTINO_STYLE[group.destino].icon,
-    color: DESTINO_STYLE[group.destino].color,
+    icon: VISTA_STYLE[group.vista].icon,
+    color: VISTA_STYLE[group.vista].color,
   })),
 );
-const totalProfit = computed(() => groups.value.reduce((sum, group) => sum + group.ganancia, 0));
-const current = computed(() => groups.value.find((group) => group.destino === tab.value)!);
+const current = computed(() => groups.value.find((group) => group.vista === tab.value)!);
 const visible = computed(() => current.value.rows.filter((row) => matchesSearch(row, search.value)));
 const visibleProfit = computed(() => visible.value.reduce((sum, row) => sum + amount(row.ganancia), 0));
 const rangeText = computed(() => `Fecha de instructivo del ${shortDate(filter.value.desde)} al ${shortDate(filter.value.hasta)}`);
@@ -67,7 +78,8 @@ async function load() {
   });
   if (id !== requestId) return;
   loading.value = false;
-  rows.value = answer.estadoflag ? answer.data : [];
+  salida.value = null;
+  rows.value = answer.estadoflag ? sortByFecha(answer.data) : [];
   message.value = answer.estadoflag ? "" : answer.mensaje ?? "No hay registros para mostrar.";
 }
 
@@ -109,9 +121,10 @@ const emptyText = computed(() => {
   if (loading.value) return "Cargando instructivos...";
   if (message.value) return message.value;
   if (search.value) return "No hay cargas que coincidan con la búsqueda.";
-  return `No hay cargas que pasaran a ${tab.value === "OPERATIVO" ? "Operativo" : "Tráfico"} con los filtros elegidos.`;
+  if (salidaActual.value) return `No hay cargas en "${VISTA_STYLE[tab.value].title}" para la salida elegida: ${salidaActual.value.title}.`;
+  return `No hay cargas en "${VISTA_STYLE[tab.value].title}" con los filtros elegidos.`;
 });
-const columns = computed(() => (showActions ? 14 : 13));
+const columns = computed(() => (showActions ? 15 : 14));
 </script>
 
 <template>
@@ -130,7 +143,7 @@ const columns = computed(() => (showActions ? 14 : 13));
             Instructivos de Pricing
           </h2>
           <div class="text-body-large">
-            Cargas que pasaron a Operativo (incluye las que Tráfico ya envió a Operaciones) y las que siguen en Tráfico. {{ rangeText }}.
+            Cargas que pasaron a Operativo (incluye las que Tráfico ya envió a Operaciones) y las que siguen en Tráfico. {{ rangeText }}. Ganancia según el instructivo, sin IGV.
           </div>
         </div>
       </div>
@@ -161,39 +174,16 @@ const columns = computed(() => (showActions ? 14 : 13));
       </div>
     </div>
 
-    <div class="pricing-instructivos__resumen">
-      <FolderTabs
-        v-model="tab"
-        :items="tabs"
-        class="pricing-instructivos__tabs"
-      />
-      <!-- Operativo + Tráfico -->
-      <div class="pricing-instructivos__totalizador">
-        <v-icon
-          size="28"
-          color="primary"
-        >
-          mdi-sigma
-        </v-icon>
-        <div>
-          <div class="pricing-instructivos__totalizador-titulo">
-            Total Operativo + Tráfico
-          </div>
-          <div v-if="loading">
-            Cargando...
-          </div>
-          <template v-else>
-            <div>{{ cargas(rows.length) }} · Ganancia {{ usd(totalProfit) }}</div>
-            <div
-              v-for="line in salidasText(rows)"
-              :key="line"
-            >
-              {{ line }}
-            </div>
-          </template>
-        </div>
-      </div>
-    </div>
+    <FolderTabs
+      v-model="tab"
+      :items="tabs"
+    />
+
+    <SalidaMesCards
+      v-model="salida"
+      :groups="salidas"
+      :loading="loading"
+    />
 
     <v-card
       border
@@ -212,6 +202,15 @@ const columns = computed(() => (showActions ? 14 : 13));
           hide-details
           class="pricing-instructivos__search"
         />
+        <v-chip
+          v-if="salidaActual"
+          color="primary"
+          closable
+          close-label="Quitar filtro de salida"
+          @click:close="salida = null"
+        >
+          Salida: {{ salidaActual.title }}
+        </v-chip>
         <div class="text-body-large">
           <b>{{ cargas(visible.length) }}</b> · Ganancia <b>{{ usd(visibleProfit) }}</b>
         </div>
@@ -236,6 +235,9 @@ const columns = computed(() => (showActions ? 14 : 13));
               </th>
               <th class="text-center">
                 Expediente
+              </th>
+              <th class="text-center">
+                Status
               </th>
               <th class="text-center">
                 House
@@ -293,6 +295,15 @@ const columns = computed(() => (showActions ? 14 : 13));
                 </td>
                 <td class="text-center text-no-wrap">
                   {{ row.expediente }}
+                </td>
+                <td class="text-center">
+                  <v-chip
+                    size="small"
+                    variant="tonal"
+                    :color="VISTA_STYLE[row.destino].color"
+                  >
+                    {{ STATUS_LABEL[row.destino] }}
+                  </v-chip>
                 </td>
                 <td class="text-center text-no-wrap">
                   {{ row.house }}
@@ -359,7 +370,7 @@ const columns = computed(() => (showActions ? 14 : 13));
                 </td>
               </tr>
               <tr class="pricing-instructivos__total">
-                <td :colspan="12">
+                <td :colspan="13">
                   Total
                 </td>
                 <td class="text-right text-no-wrap">
@@ -404,46 +415,6 @@ const columns = computed(() => (showActions ? 14 : 13));
   flex-wrap: wrap;
 }
 
-.pricing-instructivos__resumen {
-  display: flex;
-  align-items: stretch;
-  flex-wrap: wrap;
-}
-
-.pricing-instructivos__tabs {
-  flex: 0 1 728px;
-  margin-right: 8px;
-}
-
-.pricing-instructivos__totalizador {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex: 0 1 360px;
-  min-width: 260px;
-  margin: 16px 16px 12px 0;
-  padding: 12px 16px;
-  border: 2px solid rgb(var(--v-theme-primary));
-  border-radius: 12px;
-  background: rgb(var(--v-theme-primary), 0.06);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.6;
-}
-
-.pricing-instructivos__totalizador-titulo {
-  font-size: 13px;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-@media (max-width: 1150px) {
-  .pricing-instructivos__totalizador {
-    margin-top: 0;
-    margin-left: 16px;
-  }
-}
-
 .pricing-instructivos__toolbar {
   display: flex;
   align-items: center;
@@ -459,6 +430,11 @@ const columns = computed(() => (showActions ? 14 : 13));
 
 .pricing-instructivos__scroll {
   overflow-x: auto;
+}
+
+/* Menos relleno lateral para que la columna "Ver" entre completa. */
+.pricing-instructivos__table :is(th, td) {
+  padding-inline: 8px !important;
 }
 
 .pricing-instructivos__table thead th {

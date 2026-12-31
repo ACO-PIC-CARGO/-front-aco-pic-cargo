@@ -12,6 +12,7 @@ import { URL_MAIN, accepted, httpMock } from "@/stores/__tests__/catalogHttp";
 
 vi.mock("@/api/http", () => ({ default: vi.fn() }));
 vi.mock("@/router", () => ({ default: { push: vi.fn() } }));
+vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("sweetalert2", () => ({ default: { fire: vi.fn().mockResolvedValue({ isConfirmed: true }) } }));
 
 globalThis.ResizeObserver ??= class {
@@ -49,10 +50,10 @@ test("the role picker offers every role the user may assign, ready to choose", a
     { global: { plugins: [createVuetify({ components, directives }), pinia] }, attachTo: document.body },
   );
   await flushPromises();
-  await wrapper.findAll(".v-tab").find((tab) => tab.text().includes("Módulos a Usar"))!.trigger("click");
+  await wrapper.findAll(".v-tab").find((tab) => tab.text().includes("Acceso y permisos"))!.trigger("click");
   await flushPromises();
 
-  const picker = wrapper.findAllComponents(VAutocomplete).find((field) => field.props("label") === "Módulo")!;
+  const picker = wrapper.findAllComponents(VAutocomplete).find((field) => field.props("placeholder") === "Selecciona un rol")!;
   await picker.find(".v-field").trigger("mousedown");
   await flushPromises();
 
@@ -71,5 +72,6 @@ test("a new user form opens without required-field errors", async () => {
   );
   await flushPromises();
 
-  expect(wrapper.findAll(".v-input--error").map((field) => field.find("label").text())).toEqual([]);
+  expect(wrapper.findAll(".v-input--error").map((field) => field.text())).toEqual([]);
+  expect(wrapper.find('[data-tab="personal"] #us-email_corporativo').exists()).toBe(true);
 });

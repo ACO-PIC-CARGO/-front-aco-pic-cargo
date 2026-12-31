@@ -8,7 +8,7 @@ import { useMasterusuariosStore } from "@/stores/masterusuarios";
 import { useShipmentSubtypeStore } from "@/stores/shipmentSubtype";
 import { chosenOptionTitle } from "@/utils/selectOptions";
 import FormatFecha from "@/components/comun/FormatFecha.vue";
-import { emptyFilter, filterProblem } from "./pricingInstructivos";
+import { emptyFilter, filterProblem, maxHasta } from "./pricingInstructivos";
 import type { InstructivosFilter } from "./pricingInstructivos";
 
 const props = defineProps<{ modelValue: InstructivosFilter; defaults: { desde: string; hasta: string } }>();
@@ -116,7 +116,7 @@ onMounted(async () => {
     <v-card-text>
       <v-row density="compact">
         <v-col cols="12">
-          <b>Fecha de instructivo</b>
+          <b>Fecha de instructivo</b> <span class="text-body-small text-medium-emphasis">(máximo un año)</span>
         </v-col>
         <v-col
           cols="12"
@@ -136,6 +136,7 @@ onMounted(async () => {
             v-model="draft.hasta"
             :dense="true"
             label="Instructivo hasta*"
+            :max="draft.desde ? maxHasta(draft.desde) : undefined"
           />
         </v-col>
       </v-row>

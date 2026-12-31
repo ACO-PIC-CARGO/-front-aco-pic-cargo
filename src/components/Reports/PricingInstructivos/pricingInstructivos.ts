@@ -1,3 +1,5 @@
+import moment from "moment";
+
 export type Destino = "OPERATIVO" | "TRÁFICO";
 
 export interface PricingInstructivoRow {
@@ -32,6 +34,8 @@ export interface DestinoGroup {
 // Primero todo lo que pasó a Operativo y luego todo lo de Tráfico.
 export const DESTINOS: Destino[] = ["OPERATIVO", "TRÁFICO"];
 
+export const STATUS_LABEL: Record<Destino, string> = { OPERATIVO: "Operaciones", TRÁFICO: "Tráfico" };
+
 export const amount = (value: unknown): number => {
   const number = Number(value);
   return Number.isFinite(number) ? number : 0;
@@ -50,10 +54,18 @@ export const matchesSearch = (row: PricingInstructivoRow, search: string): boole
   const words = normalize(search.trim()).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
   const haystack = normalize(
-    [row.quote, row.expediente, row.house, row.nro_mbl, row.cliente, row.vendedor, row.sentido, row.tipo, row.subtipo].join(" "),
+    [row.quote, row.expediente, row.house, row.nro_mbl, STATUS_LABEL[row.destino], row.cliente, row.vendedor, row.sentido, row.tipo, row.subtipo].join(" "),
   );
   return words.every((word) => haystack.includes(word));
 };
+
+// Por fecha de instructivo, de la más antigua a la más reciente; el mismo día, por número de quote.
+export const sortByFecha = (rows: PricingInstructivoRow[]): PricingInstructivoRow[] =>
+  [...rows].sort(
+    (a, b) =>
+      a.fecha_instructivo.localeCompare(b.fecha_instructivo) ||
+      String(a.quote ?? "").localeCompare(String(b.quote ?? ""), "es", { numeric: true }),
+  );
 
 export const groupByDestino = (rows: PricingInstructivoRow[]): DestinoGroup[] =>
   DESTINOS.map((destino) => {
@@ -71,6 +83,39 @@ export const salidasText = (rows: PricingInstructivoRow[]): string[] => {
 };
 
 export const cargas = (count: number): string => `${count.toLocaleString("es-PE")} ${count === 1 ? "carga" : "cargas"}`;
+
+const MONTHS = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+
+export interface SalidaGroup {
+  /** "SIN_FECHA", "YYYY-MM" u "OTROS". */
+  key: string;
+  title: string;
+  rows: PricingInstructivoRow[];
+  ganancia: number;
+}
+
+// Ganancia por mes de salida (ETD del máster), según la fecha de instructivo filtrada:
+// un solo mes muestra ese mes y los 2 siguientes; varios meses, solo los filtrados.
+// "Otros meses" solo aparece si hay cargas fuera de esos meses, para que las tarjetas siempre sumen el total.
+export const groupBySalida = (rows: PricingInstructivoRow[], desde: string | null, hasta: string | null): SalidaGroup[] => {
+  const start = moment(desde ?? undefined).startOf("month");
+  const filtered = moment(hasta ?? undefined).startOf("month").diff(start, "months") + 1;
+  const months = Array.from({ length: filtered > 1 ? filtered : 3 }, (_, offset) => {
+    const month = start.clone().add(offset, "month");
+    return { key: month.format("YYYY-MM"), title: `${MONTHS[month.month()]} ${month.year()}` };
+  });
+  const keyOf = (row: PricingInstructivoRow) => {
+    if (!row.fecha_etd) return "SIN_FECHA";
+    const key = row.fecha_etd.slice(0, 7);
+    return months.some((month) => month.key === key) ? key : "OTROS";
+  };
+  return [{ key: "SIN_FECHA", title: "Sin fecha de salida" }, ...months, { key: "OTROS", title: "Otros meses" }]
+    .map((group) => {
+      const own = rows.filter((row) => keyOf(row) === group.key);
+      return { ...group, rows: own, ganancia: own.reduce((sum, row) => sum + amount(row.ganancia), 0) };
+    })
+    .filter((group) => group.key !== "OTROS" || group.rows.length > 0);
+};
 
 // Filtros del panel derecho: base (fecha de instructivo) + los de Pricing + los de Máster.
 export interface InstructivosFilter {
@@ -135,6 +180,9 @@ const RANGES: [keyof InstructivosFilter, keyof InstructivosFilter, string][] = [
   ["eta_desde", "eta_hasta", "fecha ETA"],
 ];
 
+// Último "hasta" permitido: la fecha de instructivo abarca como máximo un año.
+export const maxHasta = (desde: string): string => moment(desde).add(1, "year").format("YYYY-MM-DD");
+
 export const filterProblem = (filter: InstructivosFilter): string => {
   if (!filter.desde || !filter.hasta) return "Elige la fecha de instructivo desde y hasta.";
   for (const [from, to, label] of RANGES) {
@@ -142,6 +190,7 @@ export const filterProblem = (filter: InstructivosFilter): string => {
     const end = filter[to];
     if (start && end && String(start) > String(end)) return `En la ${label}, "desde" no puede ser mayor que "hasta".`;
   }
+  if (filter.hasta > maxHasta(filter.desde)) return "La fecha de instructivo puede abarcar como máximo un año.";
   return "";
 };
 

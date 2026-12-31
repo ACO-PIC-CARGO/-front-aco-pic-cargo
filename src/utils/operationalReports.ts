@@ -39,3 +39,7 @@ export const yearMonths = (rows: TotalMasterMesReporte[]): TotalMasterMesReporte
 
 export const recentYears = (): number[] =>
   Array.from({ length: YEARS_OFFERED }, (_, index) => new Date().getFullYear() - index);
+
+// Años registrados en table_year (getChargeYear), del más reciente al más antiguo.
+export const registeredYears = (rows: { description?: unknown }[] | null | undefined): number[] =>
+  [...new Set((rows ?? []).map((row) => Number(row.description)).filter(Boolean))].sort((a, b) => b - a);

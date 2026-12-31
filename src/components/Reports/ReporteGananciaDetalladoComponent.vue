@@ -10,7 +10,7 @@ import type {
   HouseDetalleMaster,
   TotalesMasterGeneralAgrupadoReporte,
 } from "@/types/reportes";
-import { recentYears } from "@/utils/operationalReports";
+import { registeredYears } from "@/utils/operationalReports";
 import { usePermissions } from "@/composables/usePermissions";
 
 const appStore = useAppStore();
@@ -22,7 +22,7 @@ const canExport = usePermissions().can("ReporteGananciaDetallado", "EXPORTAR");
 const year = ref(new Date().getFullYear());
 const page = ref(1);
 const itemsPerPage = ref(10);
-const anios = recentYears();
+const anios = computed(() => registeredYears(appStore.year));
 
 const elementPorPage = [
   { value: 10, label: "10" },
@@ -169,6 +169,7 @@ const totalPaginas = computed(() => {
 });
 
 onMounted(() => {
+  appStore._getChargeYear();
   const { code_mes, year: queryYear } = route.query;
   console.log("query", route.query);
   if (code_mes && queryYear) {

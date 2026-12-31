@@ -55,3 +55,18 @@ test.each([
   expect(await offersExport(route, component, label, ["VER"])).toBe(false);
   expect(await offersExport(route, component, label, ["VER", "EXPORTAR"])).toBe(true);
 });
+
+test.each([
+  ["ReporteGanancia", ReporteGananciaComponent],
+  ["ReporteGananciaDetallado", ReporteGananciaDetalladoComponent],
+] as const)("%s offers the years of table_year and starts on the current one", async (route, component) => {
+  const thisYear = new Date().getFullYear();
+  httpMock.mockImplementation(async (config: { url: string }) => ({
+    data: accepted(config.url.endsWith("getChargeYear") ? [{ id: 1, description: String(thisYear + 2) }, { id: 2, description: String(thisYear) }] : []),
+  }));
+  await offersExport(route, component, "", ["VER"]);
+
+  const picker = wrapper!.findAllComponents(components.VSelect).find((select) => select.props("items").includes(thisYear + 2))!;
+  expect(picker.props("items")).toEqual([thisYear + 2, thisYear]);
+  expect(picker.props("modelValue")).toBe(thisYear);
+});

@@ -4,7 +4,7 @@ import { useRouter } from "vue-router";
 import { useAppStore } from "@/stores/app";
 import { useReportesStore } from "@/stores/reportes";
 import type { TotalesMasterAgrupadoReporte, TotalMasterMesReporte } from "@/types/reportes";
-import { recentYears, yearMonths } from "@/utils/operationalReports";
+import { registeredYears, yearMonths } from "@/utils/operationalReports";
 import { usePermissions } from "@/composables/usePermissions";
 
 const appStore = useAppStore();
@@ -18,9 +18,10 @@ const fechaGeneracion = new Date().toLocaleDateString("es-ES", {
   month: "long",
   year: "numeric",
 });
-const listaAnios = recentYears();
+const listaAnios = computed(() => registeredYears(appStore.year));
 
 onMounted(() => {
+  appStore._getChargeYear();
   cargarReporte();
 });
 
